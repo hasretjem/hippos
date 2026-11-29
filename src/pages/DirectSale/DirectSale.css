@@ -980,23 +980,24 @@
 
 .ds-selection-bar {
   margin: 0 16px;
-  background: var(--olive-soft);
-  padding: 8px 14px;
+  background: #F6F7EB;
+  padding: 10px 14px;
   border-radius: var(--r-card);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--olive-dark);
+  font-size: 16px;
+  font-weight: 800;
+  color: #393E41 !important;
 }
-.ds-selection-bar button { background: none; border: none; color: var(--olive-dark); text-decoration: underline; font-weight: 600; cursor: pointer; }
+.ds-selection-bar b { font-weight: 900; color: #B53A26 !important; }
+.ds-selection-bar button { background: none; border: none; color: #B53A26 !important; text-decoration: underline; font-size: 14px; font-weight: 800; cursor: pointer; }
 
 .ds-total-box { padding: 18px 16px 10px; }
 .ds-discount-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--danger); font-weight: 600; margin-bottom: 4px; }
 .ds-total-row { display: flex; justify-content: space-between; align-items: center; }
-.ds-total-row span:first-child { font-size: 14px; font-weight: 700; color: var(--ink-muted-on-dark); text-transform: uppercase; letter-spacing: 0.05em; }
-.ds-total-row span:last-child { font-size: 38px; font-weight: 800; color: var(--olive); line-height: 1; white-space: nowrap; }
+.ds-total-row span:first-child { font-size: 16px; font-weight: 800; color: #F6F7EB !important; text-transform: uppercase; letter-spacing: 0.05em; }
+.ds-total-row span:last-child { font-size: 42px; font-weight: 900; color: var(--olive) !important; line-height: 1; white-space: nowrap; }
 .ds-payment-hint { padding-top: 6px; font-size: 11.5px; text-align: right; color: var(--ink-muted-on-dark); }
 
 .ds-pay-modal-wrap { display: flex; gap: 24px; align-items: flex-start; }
@@ -1503,7 +1504,8 @@
   .ds-order-tools { padding: 6px 12px; }
   .ds-note-btn, .ds-numpad-toggle { height: 48px; font-size: 13px; }
   .ds-total-box { padding: 10px 16px 6px; }
-  .ds-total-row span:last-child { font-size: 26px; }
+  .ds-total-row span:last-child { font-size: 30px; }
+  .ds-selection-bar { font-size: 15px; padding: 8px 12px; }
   .ds-pay-grid { padding: 2px 12px 6px; gap: 14px; }
   .ds-pay-grid button { height: 110px; }
   .ds-pay-grid button .lbl { font-size: 16px; }

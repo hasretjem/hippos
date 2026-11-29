@@ -1380,7 +1380,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
 
           {selectedItems.length > 0 && (
             <div className="ds-selection-bar">
-              <span>{selectedItems.length} ürün seçili — {TL(selectedTotal)}</span>
+              <span>{selectedItems.length} ürün seçili — <b>{TL(selectedTotal)}</b></span>
               <button onClick={handleClearSelection}>Seçimi kaldır</button>
             </div>
           )}
