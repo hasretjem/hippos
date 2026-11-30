@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Upload, Trash2 } from 'lucide-react';
 import SecimKutusu from './SecimKutusu';
 import { MalzemeFormu } from './HamMaddeler';
-import { addanCarpan, fiyatFmt, fmt, malzemeOner, onerilenCarpan, rcApi, sayi, tarihTR, TL, xmlDosyalariniYukle } from './rcOrtak';
+import { carpanOner, fiyatFmt, fmt, malzemeOner, rcApi, sayi, tarihTR, TL, xmlDosyalariniYukle } from './rcOrtak';
 
 // Fatura kalemlerini ham maddelere bağlar. Aynı tedarikçi + ürün bir kez eşlenir; sözlüğe yazılır ve
 // o kalemi taşıyan tüm faturalar (ileride yüklenecekler dahil) otomatik fiyatlanır.
@@ -87,21 +87,31 @@ export default function FaturaEsleme({ onYenile, bildir }) {
     }
   }
 
-  // Önerisi hem malzeme hem çarpan içeren kalemler (toplu eşlenebilir)
-  const oneriler = useMemo(() => {
+  // Öneriler iki turda: (1) malzeme + kesin çarpan; (2) çarpanı bulunamayanlar için malzemenin bilinen
+  // fiyatından (kayıtlı son fiyat ya da 1. turda aynı malzemeye kesin çarpanla düşen kalem) tahmin.
+  const { oneriler, bilinenFiyatlar } = useMemo(() => {
     const harita = new Map();
+    const bilinen = new Map(malzemeler.filter((m) => m.fiyat > 0).map((m) => [m.id, m.fiyat]));
+    const mBul = (id) => malzemeler.find((x) => x.id === id);
     bekleyenler.forEach((g) => {
       const o = malzemeOner(g.urunAdi, malzemeler, sozluk);
       if (!o) return;
-      const m = malzemeler.find((x) => x.id === o.id);
-      const carpan = o.carpan || onerilenCarpan(g.birimKodu, m?.birim) || addanCarpan(g.urunAdi, m?.birim);
-      harita.set(g.anahtar, { ...o, carpan: carpan || null });
+      const c = o.carpan > 0 ? { carpan: Number(o.carpan), kaynak: 'sözlükteki çarpan', kesin: true } : carpanOner(g, mBul(o.id), null);
+      harita.set(g.anahtar, { ...o, ...(c || { carpan: null, kaynak: '', kesin: false }) });
+      if (c && c.kesin && c.carpan > 0 && g.ornekFiyat > 0 && !bilinen.has(o.id)) bilinen.set(o.id, g.ornekFiyat / c.carpan);
     });
-    return harita;
+    bekleyenler.forEach((g) => {
+      const o = harita.get(g.anahtar);
+      if (!o || o.carpan > 0) return;
+      const c = carpanOner(g, mBul(o.id), bilinen.get(o.id));
+      if (c) harita.set(g.anahtar, { ...o, ...c });
+    });
+    return { oneriler: harita, bilinenFiyatlar: bilinen };
   }, [bekleyenler, malzemeler, sozluk]);
+  // Toplu eşleme yalnızca güvenilir öneriler: malzeme adı tam tutuyor + çarpan kesin
   const tamOneriler = bekleyenler.filter((g) => {
     const o = oneriler.get(g.anahtar);
-    return o && o.carpan > 0 && !g.supheli;
+    return o && o.tam && o.kesin && o.carpan > 0 && !g.supheli;
   });
 
   async function topluEsle() {
@@ -206,7 +216,7 @@ export default function FaturaEsleme({ onYenile, bildir }) {
                 <tr><td colSpan={7} className="m2-empty">{faturalar.length ? 'Eşleme bekleyen kalem yok.' : 'Henüz fatura yüklenmedi. XML veya ZIP yükleyin.'}</td></tr>
               )}
               {bekleyenler.map((g) => (
-                <EsleSatiri key={g.anahtar} g={g} malzemeler={malzemeler} oneri={oneriler.get(g.anahtar)} onYeniMalzeme={() => setYeniMalzeme(g)} yeniSecilen={yeniMalzeme && yeniMalzeme.sonuc && yeniMalzeme.anahtar === g.anahtar ? yeniMalzeme.sonuc : null} onYeniTuketildi={() => setYeniMalzeme(null)}
+                <EsleSatiri key={g.anahtar} g={g} malzemeler={malzemeler} oneri={oneriler.get(g.anahtar)} bilinenFiyatlar={bilinenFiyatlar} onYeniMalzeme={() => setYeniMalzeme(g)} yeniSecilen={yeniMalzeme && yeniMalzeme.sonuc && yeniMalzeme.anahtar === g.anahtar ? yeniMalzeme.sonuc : null} onYeniTuketildi={() => setYeniMalzeme(null)}
                   onKaydet={async (body) => {
                     try {
                       const j = await rcApi('xmlSatirEsle', { method: 'POST', body: { xmlId: g.xmlId, satirNo: g.satirNo, ...body } });
@@ -225,20 +235,25 @@ export default function FaturaEsleme({ onYenile, bildir }) {
 
       {faturalar && bolum === 'sozluk' && (
         <div className="m2-table-wrap">
+          <p className="m2-hint" style={{ marginTop: 0 }}>Malzemeyi veya çarpanı değiştirip Kaydet'e basınca o kalemin geçmişteki tüm fiyatları yeniden hesaplanır.</p>
           <table className="m2-table rc-esle-tablo">
             <thead>
-              <tr><th>Tedarikçi</th><th>Ürün</th><th>Malzeme</th><th className="sayi">Çarpan</th><th /></tr>
+              <tr><th>Tedarikçi</th><th>Ürün</th><th style={{ minWidth: 220 }}>Malzeme</th><th>Çarpan</th><th /></tr>
             </thead>
             <tbody>
               {sozluk.length === 0 && <tr><td colSpan={5} className="m2-empty">Sözlük boş.</td></tr>}
-              {sozluk.map((s) => (
-                <tr key={s.id}>
-                  <td>{s.tedarikci}</td>
-                  <td>{s.urunAdi} {s.urunKodu && <small className="rc-sonuk">({s.urunKodu})</small>}</td>
-                  <td>{s.yoksay ? <span className="rc-sonuk">yoksayılıyor</span> : <>{s.malzeme} <small className="rc-sonuk">({s.birim})</small></>}</td>
-                  <td className="sayi">{s.yoksay ? '—' : fmt(s.carpan, 4).replace(/,?0+$/, '')}</td>
-                  <td><button className="rc-ikon-btn" onClick={() => sozlukSil(s.id)} aria-label="Sil"><Trash2 size={15} /></button></td>
-                </tr>
+              {sozluk.map((k) => (
+                <SozlukSatiri key={`${k.id}|${k.malzemeId}|${k.carpan}|${k.yoksay}`} k={k} malzemeler={malzemeler} onSil={() => sozlukSil(k.id)}
+                  onKaydet={async (body) => {
+                    try {
+                      const j = await rcApi('sozlukGuncelle', { method: 'POST', body: { id: k.id, ...body } });
+                      bildir(`Güncellendi — ${j.islenen} fatura satırının fiyatı yeniden hesaplandı`);
+                      await yukle();
+                      onYenile();
+                    } catch (e) {
+                      bildir(e.message, true);
+                    }
+                  }} />
               ))}
             </tbody>
           </table>
@@ -260,10 +275,11 @@ export default function FaturaEsleme({ onYenile, bildir }) {
   );
 }
 
-function EsleSatiri({ g, malzemeler, oneri, onKaydet, onYeniMalzeme, yeniSecilen, onYeniTuketildi }) {
+function EsleSatiri({ g, malzemeler, oneri, bilinenFiyatlar, onKaydet, onYeniMalzeme, yeniSecilen, onYeniTuketildi }) {
   const [malzemeId, setMalzemeId] = useState(oneri ? oneri.id : '');
   const [carpan, setCarpan] = useState(oneri && oneri.carpan ? String(oneri.carpan).replace('.', ',') : '');
   const [oneriAktif, setOneriAktif] = useState(!!oneri);
+  const [carpanBilgi, setCarpanBilgi] = useState(oneri && oneri.carpan ? { kaynak: oneri.kaynak, kesin: oneri.kesin, koli: oneri.koli } : null);
   const [bekliyor, setBekliyor] = useState(false);
   const secenekler = useMemo(() => malzemeler.map((m) => ({ id: m.id, ad: m.ad, grup: m.tur === 'ambalaj' ? 'Ambalaj' : '', ek: m.birim })), [malzemeler]);
   const malzeme = malzemeler.find((m) => m.id === malzemeId);
@@ -280,8 +296,9 @@ function EsleSatiri({ g, malzemeler, oneri, onKaydet, onYeniMalzeme, yeniSecilen
     setMalzemeId(id);
     setOneriAktif(false);
     const m = malzemeler.find((x) => x.id === id);
-    const oner = m ? onerilenCarpan(g.birimKodu, m.birim) || addanCarpan(g.urunAdi, m.birim) : null;
-    setCarpan(oner != null ? String(oner).replace('.', ',') : '');
+    const oner = m ? carpanOner(g, m, bilinenFiyatlar.get(id)) : null;
+    setCarpan(oner ? String(oner.carpan).replace('.', ',') : '');
+    setCarpanBilgi(oner);
   }
 
   const c = sayi(carpan);
@@ -304,15 +321,17 @@ function EsleSatiri({ g, malzemeler, oneri, onKaydet, onYeniMalzeme, yeniSecilen
       <td>
         {malzeme ? (
           <div className="rc-miktar">
-            <input className="m2-input" inputMode="decimal" value={carpan} onChange={(e) => setCarpan(e.target.value)} placeholder="?" />
-            <span>{malzeme.birim}</span>
+            <input className="m2-input" inputMode="decimal" value={carpan} onChange={(e) => { setCarpan(e.target.value); setCarpanBilgi({ kaynak: 'elle girildi', kesin: true, koli: carpanBilgi?.koli }); }} placeholder="?" />
+            <span>{carpanBilgi?.koli ? 'adet / koli' : malzeme.birim}</span>
           </div>
         ) : (
           <span className="rc-sonuk">önce malzeme seçin</span>
         )}
+        {malzeme && carpanBilgi?.kaynak && <div className={`rc-carpan-kaynak ${carpanBilgi.kesin ? '' : 'tahmin'}`}>{carpanBilgi.kesin ? '' : '≈ '}{carpanBilgi.kaynak}</div>}
       </td>
       <td className="sayi">
         {fiyat != null ? <b>{fiyatFmt(fiyat)} ₺/{malzeme.birim}</b> : '—'}
+        {fiyat != null && c !== 1 && <div className="rc-hesap">{fiyatFmt(g.ornekFiyat)} ₺ ÷ {fmt(c, 4).replace(/,?0+$/, '')}</div>}
         {supheliFiyat && <div className="rc-uyari-mini">⚠ son fiyat {fiyatFmt(malzeme.fiyat)} ₺ — çarpanı kontrol edin</div>}
       </td>
       <td className="rc-islem">
@@ -321,6 +340,44 @@ function EsleSatiri({ g, malzemeler, oneri, onKaydet, onYeniMalzeme, yeniSecilen
           setBekliyor(true); await onKaydet({ malzemeId, carpan }); setBekliyor(false);
         }}>Eşle</button>
         <button className="m2-btn sec mini" disabled={bekliyor} title="Nakliye, kira vb. — fiyat okunmasın" onClick={async () => { setBekliyor(true); await onKaydet({ yoksay: true }); setBekliyor(false); }}>Yoksay</button>
+      </td>
+    </tr>
+  );
+}
+
+function SozlukSatiri({ k, malzemeler, onKaydet, onSil }) {
+  const [malzemeId, setMalzemeId] = useState(k.malzemeId || '');
+  const [carpan, setCarpan] = useState(k.yoksay ? '' : String(k.carpan).replace('.', ','));
+  const [yoksay, setYoksay] = useState(k.yoksay);
+  const [bekliyor, setBekliyor] = useState(false);
+  const secenekler = useMemo(() => malzemeler.map((m) => ({ id: m.id, ad: m.ad, grup: m.tur === 'ambalaj' ? 'Ambalaj' : '', ek: m.birim })), [malzemeler]);
+  const malzeme = malzemeler.find((m) => m.id === malzemeId);
+  const c = sayi(carpan);
+  const degisti = yoksay !== k.yoksay || (!yoksay && (malzemeId !== (k.malzemeId || '') || Math.abs(c - Number(k.carpan)) > 1e-9));
+  const gecerli = yoksay || (malzeme && c > 0);
+  return (
+    <tr>
+      <td>{k.tedarikci}</td>
+      <td>{k.urunAdi} {k.urunKodu && <small className="rc-sonuk">({k.urunKodu})</small>}</td>
+      <td className="rc-hucre-sec">
+        {yoksay ? <span className="rc-sonuk">yoksayılıyor</span> : <SecimKutusu secenekler={secenekler} deger={malzemeId} onSec={setMalzemeId} yer="Malzeme seç…" />}
+        <label className="rc-yoksay-sec">
+          <input type="checkbox" checked={yoksay} onChange={(e) => setYoksay(e.target.checked)} /> yoksay
+        </label>
+      </td>
+      <td>
+        {!yoksay && (
+          <div className="rc-miktar">
+            <input className="m2-input" inputMode="decimal" value={carpan} onChange={(e) => setCarpan(e.target.value)} placeholder="?" />
+            <span>{malzeme?.birim || ''}</span>
+          </div>
+        )}
+      </td>
+      <td className="rc-islem">
+        <button className="m2-btn mini" disabled={!degisti || !gecerli || bekliyor} onClick={async () => { setBekliyor(true); await onKaydet(yoksay ? { yoksay: true } : { malzemeId, carpan }); setBekliyor(false); }}>
+          {bekliyor ? '…' : 'Kaydet'}
+        </button>
+        <button className="rc-ikon-btn" onClick={onSil} aria-label="Sil"><Trash2 size={15} /></button>
       </td>
     </tr>
   );

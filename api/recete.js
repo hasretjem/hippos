@@ -235,6 +235,17 @@ function fiyatSatiri(fatura, satir, soz) {
   };
 }
 
+// Bir sözlük anahtarını taşıyan tüm faturaları yeniden işler (önceki fiyatlar silinip güncel eşlemeyle yazılır)
+async function anahtariYenidenIsle(anahtar) {
+  const tum = await hepsiniOku('m2_rc_xml', '*');
+  const ilgili = tum
+    .map((f) => ({ ...f, satirlar: (f.satirlar || []).filter((l) => sozlukAnahtari(f.tedarikci_vkn, f.tedarikci_ad, l.urunKodu, l.urunAdi) === anahtar) }))
+    .filter((f) => f.satirlar.length);
+  const sozluk = await sozlukOku();
+  const islenen = await fiyatlariIsle(ilgili, sozluk, true);
+  return { islenen, faturaSayisi: ilgili.length };
+}
+
 async function sozlukOku() {
   const liste = await hepsiniOku('m2_rc_sozluk', '*');
   return new Map(liste.map((s) => [s.anahtar, s]));
@@ -833,14 +844,32 @@ export default async function handler(req, res) {
         { onConflict: 'anahtar' },
       );
       kontrol(ue);
-      // Aynı anahtarı taşıyan tüm faturaları yeniden işle (önceki yanlış eşleşmenin fiyatları silinip yenisi yazılır)
-      const tum = await hepsiniOku('m2_rc_xml', '*');
-      const ilgili = tum
-        .map((f) => ({ ...f, satirlar: (f.satirlar || []).filter((l) => sozlukAnahtari(f.tedarikci_vkn, f.tedarikci_ad, l.urunKodu, l.urunAdi) === anahtar) }))
-        .filter((f) => f.satirlar.length);
-      const sozluk = await sozlukOku();
-      const islenen = await fiyatlariIsle(ilgili, sozluk, true);
-      return res.status(200).json({ ok: true, islenen, faturaSayisi: ilgili.length });
+      const sonuc = await anahtariYenidenIsle(anahtar);
+      return res.status(200).json({ ok: true, ...sonuc });
+    }
+
+    // Sözlükteki bir eşlemeyi düzelt (malzeme / çarpan / yoksay); o kalemin geçmiş tüm fiyatları yeniden hesaplanır
+    if (resource === 'sozlukGuncelle') {
+      if (!uuidMi(body.id)) throw new Hata(400, 'id geçersiz');
+      const { data: soz, error: se } = await db.from('m2_rc_sozluk').select('*').eq('id', body.id).maybeSingle();
+      kontrol(se);
+      if (!soz) throw new Hata(404, 'Sözlük kaydı bulunamadı');
+      const yoksay = !!body.yoksay;
+      let malzemeId = null;
+      let carpan = 1;
+      if (!yoksay) {
+        if (!uuidMi(body.malzemeId)) throw new Hata(400, 'Malzeme seçin');
+        carpan = sayi(body.carpan);
+        if (!(carpan > 0)) throw new Hata(400, 'Çarpan sıfırdan büyük olmalı (ör. kolide 40 adet → 40)');
+        const { data: m, error: me } = await db.from('m2_rc_malzemeler').select('id').eq('id', body.malzemeId).maybeSingle();
+        kontrol(me);
+        if (!m) throw new Hata(404, 'Malzeme bulunamadı');
+        malzemeId = body.malzemeId;
+      }
+      const { error: ue } = await db.from('m2_rc_sozluk').update({ malzeme_id: malzemeId, carpan, yoksay, guncelleme: new Date().toISOString() }).eq('id', body.id);
+      kontrol(ue);
+      const sonuc = await anahtariYenidenIsle(soz.anahtar);
+      return res.status(200).json({ ok: true, ...sonuc });
     }
 
     if (resource === 'sozlukSil') {

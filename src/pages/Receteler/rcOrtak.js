@@ -105,59 +105,134 @@ export async function xmlDosyalariniYukle(dosyalar, onIlerleme) {
 }
 
 // ---------- Eşleme önerisi ----------
-const BIRIM_KELIME = /\b(\d+([.,]\d+)?)\s*(kg|kgm|gr|grm|g|lt|ltr|l|ml|cl)\b/gi;
-const GURULTU = new Set(['kg', 'gr', 'g', 'lt', 'l', 'ml', 'cl', 'adet', 'ad', 'pk', 'paket', 'koli', 'kutu', 'x', 'li', 'lı', 'lu', 'lü', 've', 'ile', 'taze', 'yeni', 'kampanya']);
+const BIRIM_KELIME = /(?:^|[^a-z0-9])(\d+([.,]\d+)?)\s*(kg|kgm|gr|grm|g|lt|ltr|l|ml|cl)(?![a-zçğıöşü])/gi;
+const GURULTU = new Set(['kg', 'gr', 'g', 'lt', 'l', 'ml', 'cl', 'adet', 'ad', 'pk', 'paket', 'koli', 'kutu', 'x', 'li', 'lu', 've', 'ile', 'taze', 'yeni', 'kampanya', 'yp', 'don']);
+// Aynı şeyi anlatan farklı kelimeler (karşılaştırmadan önce Türkçe harfler sadeleştirilir)
+const ES_ANLAMLI = { pilic: 'tavuk', fileto: 'gogus' };
 
-export function kelimeler(s) {
-  return String(s || '')
+const sadelestir = (s) =>
+  String(s || '')
     .toLocaleLowerCase('tr')
     .normalize('NFC')
-    .replace(/[^a-zçğıöşü0-9 ]/gi, ' ')
+    .replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ö/g, 'o').replace(/ü/g, 'u');
+
+// Karşılaştırma için kelimeler: harfler sadeleşir, "1/2", "1/3" gibi kesirler ve 2+ haneli sayılar (160, 95 gr) korunur.
+export function kelimeler(s) {
+  return sadelestir(s)
+    .replace(/(\d+)\s*\/\s*(\d+)/g, ' $1/$2 ')
+    .replace(/[^a-z0-9/ ]/g, ' ')
     .split(/\s+/)
-    .filter((k) => k.length >= 2 && !/^\d/.test(k) && !GURULTU.has(k));
+    .filter((k) => {
+      if (!k || GURULTU.has(k)) return false;
+      if (/^\d+\/\d+$/.test(k)) return true;
+      if (/^\d+$/.test(k)) return k.length >= 2;
+      if (/^\d/.test(k)) return false; // 500gr, 2kg gibi boy bilgisi
+      return k.length >= 2;
+    })
+    .map((k) => ES_ANLAMLI[k] || k);
 }
 
-// Ürün adındaki paket boyutundan (ör. "KAŞAR 2KG", "SÜT 1 LT", "12X1L AYRAN", "500 GR") malzeme birimi başına çarpan.
-export function addanCarpan(urunAdi, malzemeBirimi) {
-  const ad = String(urunAdi || '').toLocaleLowerCase('tr').replace(/,/g, '.');
-  let adetCarpan = 1;
-  const koli = ad.match(/(\d+)\s*[x*×]\s*\d/);
-  if (koli) adetCarpan = Number(koli[1]) || 1;
-  if (malzemeBirimi === 'adet') return koli ? adetCarpan : null;
-  const m = [...ad.matchAll(BIRIM_KELIME)].pop();
+const koliAdedi = (ad) => {
+  const a = sadelestir(ad).replace(/,/g, '.');
+  const m = a.match(/(\d+)\s*[x*×]\s*\d/) || a.match(/(\d+)\s*'?\s*(li|lu)\b/);
+  const n = m ? Number(m[1]) : 0;
+  return n > 1 ? n : null;
+};
+
+// Ürün adındaki boy bilgisi (son "500 GR", "1,5 LT"...) malzeme biriminde; yoksa null
+function adBoyu(ad, malzemeBirimi) {
+  const a = sadelestir(ad).replace(/,/g, '.');
+  const m = [...a.matchAll(BIRIM_KELIME)].pop();
   if (!m) return null;
-  const deger = Number(m[1].replace(',', '.'));
+  const deger = Number(m[1]);
   const b = m[3].toLowerCase();
   if (!(deger > 0)) return null;
   if (malzemeBirimi === 'kg') {
-    if (['kg', 'kgm'].includes(b)) return deger * adetCarpan;
-    if (['gr', 'grm', 'g'].includes(b)) return (deger / 1000) * adetCarpan;
+    if (['kg', 'kgm'].includes(b)) return deger;
+    if (['gr', 'grm', 'g'].includes(b)) return deger / 1000;
   }
   if (malzemeBirimi === 'lt') {
-    if (['lt', 'ltr', 'l'].includes(b)) return deger * adetCarpan;
-    if (b === 'ml') return (deger / 1000) * adetCarpan;
-    if (b === 'cl') return (deger / 100) * adetCarpan;
+    if (['lt', 'ltr', 'l'].includes(b)) return deger;
+    if (b === 'ml') return deger / 1000;
+    if (b === 'cl') return deger / 100;
+  }
+  return null;
+}
+
+// Geriye uyumluluk: adından çarpan (koli adedi × boy)
+export function addanCarpan(urunAdi, malzemeBirimi) {
+  const koli = koliAdedi(urunAdi) || 1;
+  if (malzemeBirimi === 'adet') return koli > 1 ? koli : null;
+  const boy = adBoyu(urunAdi, malzemeBirimi);
+  return boy ? yuvarla4(boy * koli) : null;
+}
+
+const yuvarla4 = (n) => Math.round(n * 10000) / 10000;
+const OLCU_BIRIMLERI = new Set(['KGM', 'GRM', 'LTR', 'MLT']);
+
+// Çarpan önerisi: { carpan, kaynak, kesin, koli }
+//   1) Fatura birimi zaten kg/lt ise (KGM, LTR...) → o birim esas (kesin)
+//   2) Adında paket bilgisi varsa (40*160 GR, 12X200ML, 8'Lİ) → koli içi adet / toplam ağırlık (kesin)
+//   3) Fatura birimi adet ve malzeme adet → 1 (kesin)
+//   4) Adında boy varsa (500 GR) → (kesin)
+//   5) Malzemenin bilinen fiyatından tahmin (kesin değil, onay ister)
+export function carpanOner(g, malzeme, bilinenFiyat) {
+  if (!malzeme) return null;
+  const birim = String(g.birimKodu || '').toUpperCase();
+  const mb = malzeme.birim;
+  if (OLCU_BIRIMLERI.has(birim)) {
+    const c = onerilenCarpan(birim, mb);
+    if (c) return { carpan: c, kaynak: `faturada ${birim === 'KGM' || birim === 'GRM' ? 'kg' : 'lt'}`, kesin: true };
+  }
+  const koli = koliAdedi(g.urunAdi);
+  if (koli) {
+    if (mb === 'adet') return { carpan: koli, kaynak: `koli içi ${koli} adet (adından)`, kesin: true, koli: true };
+    const boy = adBoyu(g.urunAdi, mb);
+    if (boy) return { carpan: yuvarla4(koli * boy), kaynak: `${koli} × ${fmt(boy * (mb === 'kg' || mb === 'lt' ? 1000 : 1), 0)} ${mb === 'kg' ? 'gr' : 'ml'} (adından)`, kesin: true };
+  }
+  if (mb === 'adet') {
+    const c = onerilenCarpan(birim, mb);
+    if (c) return { carpan: c, kaynak: 'faturada adet', kesin: true };
+  }
+  const boy = adBoyu(g.urunAdi, mb);
+  if (boy) return { carpan: yuvarla4(boy), kaynak: 'adındaki boy', kesin: true };
+  if (bilinenFiyat > 0 && g.ornekFiyat > 0) {
+    const oran = g.ornekFiyat / bilinenFiyat;
+    const adaylar = mb === 'adet' ? [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 24, 25, 30, 40, 48, 50, 60, 70, 80, 100] : [0.1, 0.2, 0.25, 0.4, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30];
+    let en = null;
+    adaylar.forEach((a) => {
+      const sapma = Math.abs(oran / a - 1);
+      if (!en || sapma < en.sapma) en = { a, sapma };
+    });
+    if (en && en.sapma <= 0.2) return { carpan: en.a, kaynak: `fiyattan tahmin (≈${fiyatFmt(bilinenFiyat)} ₺/${mb})`, kesin: false };
   }
   return null;
 }
 
 // Fatura kalemi için malzeme önerisi: önce sözlükte aynı ürün adı (başka tedarikçi), sonra kelime benzerliği.
+// Dönen { id, carpan?, neden, tam } — tam: malzeme adının bütün kelimeleri tuttu.
 export function malzemeOner(urunAdi, malzemeler, sozluk) {
   const hedef = kelimeler(urunAdi).join(' ');
   if (!hedef) return null;
   const ayni = (sozluk || []).find((s) => s.malzemeId && !s.yoksay && kelimeler(s.urunAdi).join(' ') === hedef);
-  if (ayni && malzemeler.some((m) => m.id === ayni.malzemeId)) return { id: ayni.malzemeId, carpan: ayni.carpan, neden: 'sözlükte aynı ürün' };
-  const urunK = new Set(kelimeler(urunAdi));
+  if (ayni && malzemeler.some((m) => m.id === ayni.malzemeId)) return { id: ayni.malzemeId, carpan: ayni.carpan, neden: 'sözlükte aynı ürün', tam: true };
+  const urunK = kelimeler(urunAdi);
+  const tutar = (k) =>
+    urunK.includes(k) || (!/\d/.test(k) && urunK.some((u) => !/\d/.test(u) && u.length >= 4 && k.length >= 4 && (u.startsWith(k) || k.startsWith(u))));
   let en = null;
   for (const m of malzemeler) {
     const mk = kelimeler(m.ad);
     if (!mk.length) continue;
-    const tutar = (k) => urunK.has(k) || [...urunK].some((u) => u.length >= 4 && k.length >= 4 && (u.startsWith(k) || k.startsWith(u)));
-    // Malzeme adının ilk (ana) kelimesi mutlaka geçmeli: "Ezine Peynir" → "Kaşar Peyniri" önerilmesin
-    if (!tutar(mk[0])) continue;
+    // Malzeme adının ilk harfli (ana) kelimesi mutlaka geçmeli: "Ezine Peynir" → "Kaşar Peyniri" önerilmesin
+    const ana = mk.find((k) => !/\d/.test(k));
+    if (ana && !tutar(ana)) continue;
+    // Kesir/gramaj çelişkisi: malzemede "1/1" var, üründe başka bir kesir varsa bu malzeme değil
+    const kesirM = mk.filter((k) => k.includes('/'));
+    const kesirU = urunK.filter((k) => k.includes('/'));
+    if (kesirM.length && kesirU.length && !kesirM.some((k) => kesirU.includes(k))) continue;
     const tutan = mk.filter(tutar).length;
     const skor = tutan / mk.length + tutan * 0.01;
-    if (!en || skor > en.skor) en = { id: m.id, skor };
+    if (!en || skor > en.skor) en = { id: m.id, skor, tam: tutan === mk.length };
   }
-  return en && en.skor >= 0.5 ? { id: en.id, carpan: null, neden: 'isim benzerliği' } : null;
+  return en && en.skor >= 0.5 ? { id: en.id, carpan: null, neden: en.tam ? 'isim tutuyor' : 'isim benzerliği', tam: en.tam } : null;
 }
