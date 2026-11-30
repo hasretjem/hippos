@@ -420,6 +420,32 @@ export default async function handler(req, res) {
       });
     }
 
+    // Raporlar > Ürün Maliyetleri: tüm malzemeler + tüm alış satırları (hesaplar tarayıcıda yapılır)
+    if (resource === 'maliyetTablosu' && req.method === 'GET') {
+      const [v, urunler, alislar] = await Promise.all([
+        veriYukle(),
+        urunleriOku(),
+        hepsiniOku('m2_rc_fiyatlar', 'id,malzeme_id,tarih,birim_fiyat,miktar,toplam_tutar,kaynak,firma_adi,fatura_no,ettn', { kolon: 'tarih', artan: true }),
+      ]);
+      const urunAdlari = new Map(urunler.map((p) => [Number(p.id), p.ad]));
+      const kullanim = kullanimHaritasi(v, urunAdlari);
+      return res.status(200).json({
+        malzemeler: v.malzemeler.map((m) => ({ id: m.id, ad: m.ad, birim: m.birim, tur: m.tur, aktif: m.aktif, kullanan: [...(kullanim.get(m.id) || [])].sort((a, b) => a.localeCompare(b, 'tr')) })),
+        alislar: alislar.map((g) => ({
+          id: g.id,
+          m: g.malzeme_id,
+          t: g.tarih,
+          f: Number(g.birim_fiyat),
+          q: g.miktar != null ? Number(g.miktar) : null,
+          tt: g.toplam_tutar != null ? Number(g.toplam_tutar) : null,
+          k: g.kaynak,
+          fi: g.firma_adi || '',
+          no: g.fatura_no || '',
+          e: g.ettn || null,
+        })),
+      });
+    }
+
     // Son 30 günün satış adedi × birim kâr (en kârlı / en az kârlı ürünler)
     if (resource === 'karlilik' && req.method === 'GET') {
       const gun = Math.min(365, Math.max(1, Number(q.gun) || 30));
@@ -778,7 +804,7 @@ export default async function handler(req, res) {
         const sozluk = await sozlukOku();
         islenenFiyat = await fiyatlariIsle(yeniler.map((y) => ({ ...y, satirlar: y.satirlar })), sozluk);
       }
-      return res.status(200).json({ ok: true, okunan: okunan.length, eklenen: yeniler.length, mukerrer: okunan.length - yeniler.length, satisAtlandi, hatalar, islenenFiyat });
+      return res.status(200).json({ ok: true, yeniEttnler: yeniler.map((y) => y.ettn), okunan: okunan.length, eklenen: yeniler.length, mukerrer: okunan.length - yeniler.length, satisAtlandi, hatalar, islenenFiyat });
     }
 
     // Bir fatura satırını malzemeye bağla (veya "yoksay"); sözlüğe yazar, aynı kalemi taşıyan TÜM faturalara uygular

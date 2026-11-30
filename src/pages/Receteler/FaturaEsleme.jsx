@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Upload, Trash2 } from 'lucide-react';
 import SecimKutusu from './SecimKutusu';
 import { MalzemeFormu } from './HamMaddeler';
-import { fiyatFmt, fmt, onerilenCarpan, rcApi, sayi, tarihTR, TL, xmlDosyalariniYukle } from './rcOrtak';
+import { addanCarpan, fiyatFmt, fmt, malzemeOner, onerilenCarpan, rcApi, sayi, tarihTR, TL, xmlDosyalariniYukle } from './rcOrtak';
 
 // Fatura kalemlerini ham maddelere bağlar. Aynı tedarikçi + ürün bir kez eşlenir; sözlüğe yazılır ve
 // o kalemi taşıyan tüm faturalar (ileride yüklenecekler dahil) otomatik fiyatlanır.
@@ -13,6 +13,9 @@ export default function FaturaEsleme({ onYenile, bildir }) {
   const [bolum, setBolum] = useState('bekleyen');
   const [yukleniyor, setYukleniyor] = useState(false);
   const [yeniMalzeme, setYeniMalzeme] = useState(null); // { ad, anahtar }
+  const [ilerleme, setIlerleme] = useState(null); // { gonderilen, toplam }
+  const [ozetKutu, setOzetKutu] = useState(null); // son yüklemenin özeti
+  const [topluEsleniyor, setTopluEsleniyor] = useState(false);
   const dosyaRef = useRef(null);
 
   async function yukle() {
@@ -60,17 +63,66 @@ export default function FaturaEsleme({ onYenile, bildir }) {
     e.target.value = '';
     if (!dosyalar.length) return;
     setYukleniyor(true);
+    setOzetKutu(null);
     try {
-      const j = await xmlDosyalariniYukle(dosyalar);
-      const mesaj = [`${j.eklenen} yeni fatura`, j.mukerrer ? `${j.mukerrer} zaten yüklüydü` : '', j.satisAtlandi ? `${j.satisAtlandi} satış faturası atlandı` : '', j.islenenFiyat ? `${j.islenenFiyat} fiyat otomatik işlendi` : '', j.hatalar.length ? `${j.hatalar.length} dosyada hata` : ''].filter(Boolean).join(' · ');
-      bildir(mesaj, j.hatalar.length > 0);
+      const j = await xmlDosyalariniYukle(dosyalar, setIlerleme);
+      const mesaj = [`${j.eklenen} yeni fatura`, j.mukerrer ? `${j.mukerrer} zaten yüklüydü` : '', j.satisAtlandi ? `${j.satisAtlandi} satış faturası atlandı` : '', j.islenenFiyat ? `${j.islenenFiyat} kalem otomatik fiyatlandı` : '', j.hatalar.length ? `${j.hatalar.length} dosyada hata` : ''].filter(Boolean).join(' · ');
+      bildir(mesaj || 'Yüklenecek fatura bulunamadı', j.hatalar.length > 0);
+      let zamlar = [];
+      if (j.yeniEttnler.length && j.islenenFiyat) {
+        try {
+          zamlar = zamlariBul(await rcApi('maliyetTablosu'), new Set(j.yeniEttnler));
+        } catch {
+          zamlar = [];
+        }
+      }
+      setOzetKutu({ ...j, mesaj, zamlar });
       await yukle();
       onYenile();
     } catch (err) {
       bildir(err.message, true);
     } finally {
       setYukleniyor(false);
+      setIlerleme(null);
     }
+  }
+
+  // Önerisi hem malzeme hem çarpan içeren kalemler (toplu eşlenebilir)
+  const oneriler = useMemo(() => {
+    const harita = new Map();
+    bekleyenler.forEach((g) => {
+      const o = malzemeOner(g.urunAdi, malzemeler, sozluk);
+      if (!o) return;
+      const m = malzemeler.find((x) => x.id === o.id);
+      const carpan = o.carpan || onerilenCarpan(g.birimKodu, m?.birim) || addanCarpan(g.urunAdi, m?.birim);
+      harita.set(g.anahtar, { ...o, carpan: carpan || null });
+    });
+    return harita;
+  }, [bekleyenler, malzemeler, sozluk]);
+  const tamOneriler = bekleyenler.filter((g) => {
+    const o = oneriler.get(g.anahtar);
+    return o && o.carpan > 0 && !g.supheli;
+  });
+
+  async function topluEsle() {
+    if (!tamOneriler.length) return;
+    const liste = tamOneriler.map((g) => `• ${g.urunAdi} → ${malzemeler.find((m) => m.id === oneriler.get(g.anahtar).id)?.ad} (×${oneriler.get(g.anahtar).carpan})`).join('\n');
+    if (!window.confirm(`Aşağıdaki ${tamOneriler.length} kalem önerildiği gibi eşlensin mi?\n\n${liste}`)) return;
+    setTopluEsleniyor(true);
+    let tamam = 0;
+    for (const g of tamOneriler) {
+      const o = oneriler.get(g.anahtar);
+      try {
+        await rcApi('xmlSatirEsle', { method: 'POST', body: { xmlId: g.xmlId, satirNo: g.satirNo, malzemeId: o.id, carpan: o.carpan } });
+        tamam++;
+      } catch (e) {
+        bildir(`${g.urunAdi}: ${e.message}`, true);
+      }
+    }
+    setTopluEsleniyor(false);
+    bildir(`${tamam} kalem eşlendi`);
+    await yukle();
+    onYenile();
   }
 
   async function sozlukSil(id) {
@@ -93,14 +145,45 @@ export default function FaturaEsleme({ onYenile, bildir }) {
           Sözlük <b>{sozluk.length}</b>
         </button>
         <span className="rc-bosluk" />
+        {bolum === 'bekleyen' && tamOneriler.length > 0 && (
+          <button className="m2-btn sec mini" disabled={topluEsleniyor || yukleniyor} onClick={topluEsle}>
+            {topluEsleniyor ? 'Eşleniyor…' : `Önerilen ${tamOneriler.length} kalemi eşle`}
+          </button>
+        )}
         <input ref={dosyaRef} type="file" accept=".zip,.xml" multiple hidden onChange={yukleDosya} />
         <button className="m2-btn mini" disabled={yukleniyor} onClick={() => dosyaRef.current?.click()}>
-          <Upload size={14} style={{ verticalAlign: '-2px' }} /> {yukleniyor ? 'Yükleniyor…' : 'XML / ZIP yükle'}
+          <Upload size={14} style={{ verticalAlign: '-2px' }} /> {yukleniyor ? (ilerleme && ilerleme.toplam ? `Yükleniyor ${ilerleme.gonderilen}/${ilerleme.toplam}` : 'Yükleniyor…') : 'ZIP / XML yükle'}
         </button>
       </div>
       <p className="m2-hint" style={{ marginTop: 0 }}>
         Faturalar yalnızca fiyat okumak için kullanılır; fiş/fatura kaydı otomatik açılmaz. Her kalem bir kez eşlenir: seçtiğiniz malzeme ve birim çarpanıyla aynı kalemi taşıyan tüm faturalar (sonradan yüklenenler dahil) otomatik fiyatlanır. Fiyat = satır tutarı (KDV + iskonto dahil) ÷ (miktar × çarpan).
       </p>
+
+      {ozetKutu && (
+        <div className="rc-yukleme-ozet">
+          <div className="rc-yo-bas">
+            <b>Son yükleme</b>
+            <button className="rc-ikon-btn" onClick={() => setOzetKutu(null)} aria-label="Kapat">✕</button>
+          </div>
+          <p>{ozetKutu.mesaj || 'Yeni fatura yok'}</p>
+          {ozetKutu.zamlar.length > 0 && (
+            <div className="rc-yo-zam">
+              <b>Önceki alıma göre %10'dan fazla değişenler</b>
+              {ozetKutu.zamlar.map((z) => (
+                <div key={z.id} className={z.yuzde > 0 ? 'artti' : 'azaldi'}>
+                  {z.ad}: {fiyatFmt(z.onceki)} → <b>{fiyatFmt(z.yeni)} ₺/{z.birim}</b> ({z.yuzde > 0 ? '+' : ''}%{fmt(z.yuzde, 1)}) <small>{z.firma}</small>
+                </div>
+              ))}
+            </div>
+          )}
+          {ozetKutu.hatalar.length > 0 && (
+            <div className="rc-yo-hata">
+              {ozetKutu.hatalar.slice(0, 8).map((h, i) => <div key={i}>{h.dosya}: {h.hata}</div>)}
+              {ozetKutu.hatalar.length > 8 && <div>… ve {ozetKutu.hatalar.length - 8} hata daha</div>}
+            </div>
+          )}
+        </div>
+      )}
 
       {faturalar === null && <p className="m2-empty">Yükleniyor…</p>}
 
@@ -123,7 +206,7 @@ export default function FaturaEsleme({ onYenile, bildir }) {
                 <tr><td colSpan={7} className="m2-empty">{faturalar.length ? 'Eşleme bekleyen kalem yok.' : 'Henüz fatura yüklenmedi. XML veya ZIP yükleyin.'}</td></tr>
               )}
               {bekleyenler.map((g) => (
-                <EsleSatiri key={g.anahtar} g={g} malzemeler={malzemeler} onYeniMalzeme={() => setYeniMalzeme(g)} yeniSecilen={yeniMalzeme && yeniMalzeme.sonuc && yeniMalzeme.anahtar === g.anahtar ? yeniMalzeme.sonuc : null} onYeniTuketildi={() => setYeniMalzeme(null)}
+                <EsleSatiri key={g.anahtar} g={g} malzemeler={malzemeler} oneri={oneriler.get(g.anahtar)} onYeniMalzeme={() => setYeniMalzeme(g)} yeniSecilen={yeniMalzeme && yeniMalzeme.sonuc && yeniMalzeme.anahtar === g.anahtar ? yeniMalzeme.sonuc : null} onYeniTuketildi={() => setYeniMalzeme(null)}
                   onKaydet={async (body) => {
                     try {
                       const j = await rcApi('xmlSatirEsle', { method: 'POST', body: { xmlId: g.xmlId, satirNo: g.satirNo, ...body } });
@@ -177,9 +260,10 @@ export default function FaturaEsleme({ onYenile, bildir }) {
   );
 }
 
-function EsleSatiri({ g, malzemeler, onKaydet, onYeniMalzeme, yeniSecilen, onYeniTuketildi }) {
-  const [malzemeId, setMalzemeId] = useState('');
-  const [carpan, setCarpan] = useState('');
+function EsleSatiri({ g, malzemeler, oneri, onKaydet, onYeniMalzeme, yeniSecilen, onYeniTuketildi }) {
+  const [malzemeId, setMalzemeId] = useState(oneri ? oneri.id : '');
+  const [carpan, setCarpan] = useState(oneri && oneri.carpan ? String(oneri.carpan).replace('.', ',') : '');
+  const [oneriAktif, setOneriAktif] = useState(!!oneri);
   const [bekliyor, setBekliyor] = useState(false);
   const secenekler = useMemo(() => malzemeler.map((m) => ({ id: m.id, ad: m.ad, grup: m.tur === 'ambalaj' ? 'Ambalaj' : '', ek: m.birim })), [malzemeler]);
   const malzeme = malzemeler.find((m) => m.id === malzemeId);
@@ -194,13 +278,16 @@ function EsleSatiri({ g, malzemeler, onKaydet, onYeniMalzeme, yeniSecilen, onYen
 
   function sec(id) {
     setMalzemeId(id);
+    setOneriAktif(false);
     const m = malzemeler.find((x) => x.id === id);
-    const oner = m ? onerilenCarpan(g.birimKodu, m.birim) : null;
+    const oner = m ? onerilenCarpan(g.birimKodu, m.birim) || addanCarpan(g.urunAdi, m.birim) : null;
     setCarpan(oner != null ? String(oner).replace('.', ',') : '');
   }
 
   const c = sayi(carpan);
   const fiyat = malzeme && c > 0 && g.ornekFiyat ? g.ornekFiyat / c : null;
+  // Mevcut son fiyattan 3 kat sapma → büyük ihtimalle çarpan yanlış
+  const supheliFiyat = fiyat != null && malzeme && malzeme.fiyat > 0 && (fiyat / malzeme.fiyat > 3 || fiyat / malzeme.fiyat < 1 / 3);
 
   return (
     <tr>
@@ -212,6 +299,7 @@ function EsleSatiri({ g, malzemeler, onKaydet, onYeniMalzeme, yeniSecilen, onYen
       <td className="sayi">{g.ornekFiyat != null ? `${TL(g.ornekFiyat)}` : '—'}<div className="rc-sonuk">{tarihTR(g.ornekTarih)}</div></td>
       <td className="rc-hucre-sec">
         <SecimKutusu secenekler={secenekler} deger={malzemeId} onSec={sec} yer="Malzeme seç…" onYeni={onYeniMalzeme} yeniEtiket="+ Yeni malzeme tanımla" />
+        {oneriAktif && malzemeId && <div className="rc-oneri">öneri · {oneri.neden}</div>}
       </td>
       <td>
         {malzeme ? (
@@ -223,11 +311,41 @@ function EsleSatiri({ g, malzemeler, onKaydet, onYeniMalzeme, yeniSecilen, onYen
           <span className="rc-sonuk">önce malzeme seçin</span>
         )}
       </td>
-      <td className="sayi">{fiyat != null ? <b>{fiyatFmt(fiyat)} ₺/{malzeme.birim}</b> : '—'}</td>
+      <td className="sayi">
+        {fiyat != null ? <b>{fiyatFmt(fiyat)} ₺/{malzeme.birim}</b> : '—'}
+        {supheliFiyat && <div className="rc-uyari-mini">⚠ son fiyat {fiyatFmt(malzeme.fiyat)} ₺ — çarpanı kontrol edin</div>}
+      </td>
       <td className="rc-islem">
-        <button className="m2-btn mini" disabled={!malzeme || !(c > 0) || bekliyor} onClick={async () => { setBekliyor(true); await onKaydet({ malzemeId, carpan }); setBekliyor(false); }}>Eşle</button>
+        <button className="m2-btn mini" disabled={!malzeme || !(c > 0) || bekliyor} onClick={async () => {
+          if (supheliFiyat && !window.confirm(`Hesaplanan fiyat (${fiyatFmt(fiyat)} ₺/${malzeme.birim}) son fiyattan (${fiyatFmt(malzeme.fiyat)} ₺) çok farklı. Çarpan doğru mu? Yine de eşlensin mi?`)) return;
+          setBekliyor(true); await onKaydet({ malzemeId, carpan }); setBekliyor(false);
+        }}>Eşle</button>
         <button className="m2-btn sec mini" disabled={bekliyor} title="Nakliye, kira vb. — fiyat okunmasın" onClick={async () => { setBekliyor(true); await onKaydet({ yoksay: true }); setBekliyor(false); }}>Yoksay</button>
       </td>
     </tr>
   );
+}
+
+// Yeni yüklenen faturalarla gelen fiyatlardan, aynı malzemenin önceki alımına göre %10'dan fazla değişenler
+export function zamlariBul(veri, yeniEttnler) {
+  const mMap = new Map(veri.malzemeler.map((m) => [m.id, m]));
+  const grup = new Map();
+  veri.alislar.forEach((a) => {
+    if (!grup.has(a.m)) grup.set(a.m, []);
+    grup.get(a.m).push(a);
+  });
+  const sonuc = [];
+  grup.forEach((liste, mid) => {
+    const sirali = [...liste].sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
+    const yeniler = sirali.filter((a) => a.e && yeniEttnler.has(a.e));
+    if (!yeniler.length) return;
+    const son = yeniler[yeniler.length - 1];
+    const onceki = [...sirali].reverse().find((a) => !(a.e && yeniEttnler.has(a.e)) && a.t <= son.t);
+    if (!onceki || !(onceki.f > 0)) return;
+    const yuzde = ((son.f - onceki.f) / onceki.f) * 100;
+    if (Math.abs(yuzde) < 10) return;
+    const m = mMap.get(mid);
+    sonuc.push({ id: mid, ad: m?.ad || '?', birim: m?.birim || '', onceki: onceki.f, yeni: son.f, yuzde, firma: son.fi });
+  });
+  return sonuc.sort((a, b) => b.yuzde - a.yuzde);
 }
