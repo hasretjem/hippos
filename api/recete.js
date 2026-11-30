@@ -433,6 +433,17 @@ export default async function handler(req, res) {
       });
     }
 
+    // Fatura Girişi: en son fatura tarihi ve son yükleme zamanı (nerede kaldığımı görmek için)
+    if (resource === 'xmlSonTarih' && req.method === 'GET') {
+      const [a, b] = await Promise.all([
+        db.from('m2_rc_xml').select('tarih').not('tarih', 'is', null).order('tarih', { ascending: false }).limit(1),
+        db.from('m2_rc_xml').select('yuklenme').order('yuklenme', { ascending: false }).limit(1),
+      ]);
+      kontrol(a.error);
+      kontrol(b.error);
+      return res.status(200).json({ sonFatura: a.data?.[0]?.tarih || null, sonYukleme: b.data?.[0]?.yuklenme || null });
+    }
+
     // Raporlar > Ürün Maliyetleri: tüm malzemeler + tüm alış satırları (hesaplar tarayıcıda yapılır)
     if (resource === 'maliyetTablosu' && req.method === 'GET') {
       const [v, urunler, alislar, xmller] = await Promise.all([

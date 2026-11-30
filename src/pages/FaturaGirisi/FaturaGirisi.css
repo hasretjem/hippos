@@ -1,0 +1,4 @@
+.fg-son { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin: -4px 0 12px; padding: 8px 12px; background: #fff; border: 2px solid #e94f37; border-radius: 10px; font-size: 15px; color: #343a40 !important; }
+.fg-son b { color: #e94f37 !important; font-weight: 900; }
+.fg-son span { color: #adb5bd !important; }
+.fg-son small { flex-basis: 100%; font-size: 12px; color: #6c757d !important; }

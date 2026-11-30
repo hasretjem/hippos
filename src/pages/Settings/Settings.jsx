@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import './Settings.css';
+import SonFaturaSatiri from '../FaturaGirisi/SonFaturaBilgisi';
 import '../GunSonu/GunSonu.css';
 import { TL, EKMEK_TURLERI_STOK } from '../../hooks/useHipposData';
 import { supabase } from '../../services/supabase';
@@ -466,6 +467,7 @@ export default function Settings({ data, onNavigate }) {
               <span className="st-action-ico"><FileUp size={22} /></span>
               <span className="st-action-title">Fatura Girişi</span>
               <span className="st-action-sub">Fatura zip'i yükle, ürünleri eşle, alış fiyatlarını takip et</span>
+              <SonFaturaSatiri />
             </button>
             <button className="st-action-card st-action-stok" onClick={() => onNavigate('onlinesiparis')}>
               <span className="st-action-ico"><ShoppingBag size={22} /></span>

@@ -1186,4 +1186,4 @@
 @media (min-width: 901px) and (max-width: 1200px) {
   .st-right-col { width: 420px; }
   .st-right-col .st-revenue-panel, .st-right-col .st-harcama-panel { width: 100%; }
-}
+}.st-son-fatura { font-weight: 800 !important; color: #e94f37 !important; }
