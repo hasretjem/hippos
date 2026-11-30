@@ -228,6 +228,8 @@ function fiyatSatiri(fatura, satir, soz) {
     miktar: yuvarla(miktar * carpan, 4),
     toplam_tutar: tutar,
     kaynak: 'xml',
+    liste_fiyat: satir.listeBirimFiyatKdvDahil > 0 ? yuvarla(Number(satir.listeBirimFiyatKdvDahil) / carpan, 4) : null,
+    indirim_orani: satir.indirimOrani != null ? Number(satir.indirimOrani) : null,
     firma_adi: fatura.tedarikci_ad,
     fatura_no: fatura.fatura_no,
     ettn: fatura.ettn,
@@ -436,7 +438,7 @@ export default async function handler(req, res) {
       const [v, urunler, alislar] = await Promise.all([
         veriYukle(),
         urunleriOku(),
-        hepsiniOku('m2_rc_fiyatlar', 'id,malzeme_id,tarih,birim_fiyat,miktar,toplam_tutar,kaynak,firma_adi,fatura_no,ettn', { kolon: 'tarih', artan: true }),
+        hepsiniOku('m2_rc_fiyatlar', 'id,malzeme_id,tarih,birim_fiyat,miktar,toplam_tutar,kaynak,firma_adi,fatura_no,ettn,liste_fiyat,indirim_orani', { kolon: 'tarih', artan: true }),
       ]);
       const urunAdlari = new Map(urunler.map((p) => [Number(p.id), p.ad]));
       const kullanim = kullanimHaritasi(v, urunAdlari);
@@ -453,6 +455,8 @@ export default async function handler(req, res) {
           fi: g.firma_adi || '',
           no: g.fatura_no || '',
           e: g.ettn || null,
+          lf: g.liste_fiyat != null ? Number(g.liste_fiyat) : null,
+          io: g.indirim_orani != null ? Number(g.indirim_orani) : null,
         })),
       });
     }
@@ -503,6 +507,8 @@ export default async function handler(req, res) {
             kdvOrani: s.kdvOrani,
             satirTutariKdvDahil: s.satirTutariKdvDahil,
             birimFiyatKdvDahil: s.efektifBirimFiyatKdvDahil,
+            listeFiyatKdvDahil: s.listeBirimFiyatKdvDahil ?? null,
+            indirimOrani: s.indirimOrani ?? null,
             supheli: !!s.supheliMiktar,
             anahtar,
             durum,
@@ -803,6 +809,8 @@ export default async function handler(req, res) {
             satirTutariKdvDahil: s.satirTutariKdvDahil,
             efektifBirimFiyatKdvDahil: s.efektifBirimFiyatKdvDahil,
             supheliMiktar: s.supheliMiktar,
+            listeBirimFiyatKdvDahil: s.listeBirimFiyatKdvDahil,
+            indirimOrani: s.indirimOrani,
           })),
         });
       }
@@ -837,7 +845,22 @@ export default async function handler(req, res) {
         const sozluk = await sozlukOku();
         islenenFiyat = await fiyatlariIsle(yeniler.map((y) => ({ ...y, satirlar: y.satirlar })), sozluk);
       }
-      return res.status(200).json({ ok: true, yeniEttnler: yeniler.map((y) => y.ettn), duzeltilen, okunan: okunan.length, eklenen: yeniler.length, mukerrer: okunan.length - yeniler.length, satisAtlandi, hatalar, islenenFiyat });
+      // Yeni faturalarda liste fiyatına göre toplam indirim (Metro gibi gizli indirimler dahil)
+      const faturaIndirimleri = yeniler
+        .map((y) => {
+          let liste = 0;
+          let odenen = 0;
+          (y.satirlar || []).forEach((l) => {
+            if (l.listeBirimFiyatKdvDahil > 0 && l.miktar > 0 && l.satirTutariKdvDahil > 0) {
+              liste += l.listeBirimFiyatKdvDahil * l.miktar;
+              odenen += l.satirTutariKdvDahil;
+            }
+          });
+          const indirim = liste - odenen;
+          return { tedarikci: y.tedarikci_ad, faturaNo: y.fatura_no, liste: yuvarla(liste, 2), odenen: yuvarla(odenen, 2), indirim: yuvarla(indirim, 2), oran: liste > 0 ? yuvarla((indirim / liste) * 100, 1) : 0 };
+        })
+        .filter((x) => x.oran >= 0.5);
+      return res.status(200).json({ ok: true, faturaIndirimleri, yeniEttnler: yeniler.map((y) => y.ettn), duzeltilen, okunan: okunan.length, eklenen: yeniler.length, mukerrer: okunan.length - yeniler.length, satisAtlandi, hatalar, islenenFiyat });
     }
 
     // Bir fatura satırını malzemeye bağla (veya "yoksay"); sözlüğe yazar, aynı kalemi taşıyan TÜM faturalara uygular

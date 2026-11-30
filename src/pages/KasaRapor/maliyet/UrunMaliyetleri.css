@@ -86,3 +86,5 @@
   .um-perde { padding: 0; }
   .um-modal { border-radius: 0; height: 100%; }
 }
+.um-indirim { display: inline-block; font-weight: 800; font-size: 12px; padding: 1px 6px; border-radius: 6px; background: #ebfbee; color: #2b8a3e !important; }
+.um-tablo td.um-soluk-yazi { color: #6c757d !important; }

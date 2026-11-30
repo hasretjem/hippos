@@ -345,7 +345,9 @@ function MalzemeDetay({ satir, onKapat }) {
                 <th>Fatura no</th>
                 <th className="sayi">Miktar</th>
                 <th className="sayi">Tutar (KDV dahil)</th>
-                <th className="sayi">Birim fiyat</th>
+                <th className="sayi">Liste fiyatı</th>
+                <th className="sayi">İndirim</th>
+                <th className="sayi">Ödenen birim fiyat</th>
                 <th className="sayi">Öncekine göre</th>
               </tr>
             </thead>
@@ -360,6 +362,8 @@ function MalzemeDetay({ satir, onKapat }) {
                   <td className="um-soluk">{a.no || (a.k === 'elle' ? 'elle girildi' : '—')}</td>
                   <td className="sayi">{a.q != null ? `${miktarFmt(a.q)} ${satir.birim}` : '—'}</td>
                   <td className="sayi">{a.tt != null ? `${para(a.tt)} ₺` : '—'}</td>
+                  <td className="sayi um-soluk-yazi">{a.lf > 0 ? `${fiyat(a.lf)} ₺` : '—'}</td>
+                  <td className="sayi">{a.io > 0 ? <span className="um-indirim">%{para(a.io, 1)}</span> : <span className="um-soluk">—</span>}</td>
                   <td className="sayi">
                     <b>{fiyat(a.f)} ₺</b>
                   </td>

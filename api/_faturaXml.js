@@ -175,12 +175,15 @@ function parseInvoiceLines(xml) {
 
     // Tutarlılık kontrolü: miktar × birim fiyat × (1-iskonto), NET satır tutarını
     // (KDV matrahını) tutmuyorsa satır "şüpheli" işaretlenir.
+    // Not: bazı tedarikçiler (ör. Metro) liste fiyatını yazıp indirimi ayrıca belirtmeden satır tutarına
+    // yansıtıyor. Satır tutarı liste tutarından DÜŞÜK ve KDV ile tutarlıysa bu gizli indirimdir, şüpheli değil.
     let supheliMiktar = false;
     let hesaplananSatirTutari = null;
     if (miktar != null && birimFiyat != null) {
       hesaplananSatirTutari = miktar * birimFiyat * (1 - iskontoOrani / 100);
       if (netSatirTutari != null && Math.abs(hesaplananSatirTutari - netSatirTutari) > 0.5) {
-        supheliMiktar = true;
+        const gizliIndirim = netSatirTutari < hesaplananSatirTutari && netSatirTutari > 0 && (tutarli(netSatirTutari) || kdvTutari == null);
+        if (!gizliIndirim) supheliMiktar = true;
       }
     } else {
       supheliMiktar = true;
@@ -228,7 +231,22 @@ export function satirlariFaturayaDenkle(baslik, satirlar) {
   });
 }
 
+// Liste fiyatı (KDV dahil, fatura birimi başına) ve toplam indirim oranı: satırdaki açık iskonto +
+// liste fiyatı ile ödenen tutar arasındaki gizli indirim + fatura altı indirim hepsi bu orana dahil.
+export function indirimleriHesapla(satirlar) {
+  return satirlar.map((s) => {
+    const kdv = Number(s.kdvOrani) || 0;
+    const listeBirimFiyatKdvDahil = s.birimFiyat > 0 ? Math.round(s.birimFiyat * (1 + kdv / 100) * 10000) / 10000 : null;
+    let indirimOrani = null;
+    if (listeBirimFiyatKdvDahil && s.miktar > 0 && s.satirTutariKdvDahil > 0) {
+      const oran = (1 - s.satirTutariKdvDahil / (s.miktar * listeBirimFiyatKdvDahil)) * 100;
+      indirimOrani = oran > 0.05 ? Math.round(oran * 100) / 100 : 0;
+    }
+    return { ...s, listeBirimFiyatKdvDahil, indirimOrani };
+  });
+}
+
 export function parseFaturaXml(xmlContent) {
   const baslik = parseInvoiceHeader(xmlContent);
-  return { ...baslik, satirlar: satirlariFaturayaDenkle(baslik, parseInvoiceLines(xmlContent)) };
+  return { ...baslik, satirlar: indirimleriHesapla(satirlariFaturayaDenkle(baslik, parseInvoiceLines(xmlContent))) };
 }

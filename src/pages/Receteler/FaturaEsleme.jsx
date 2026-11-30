@@ -41,7 +41,7 @@ export default function FaturaEsleme({ onYenile, bildir }) {
         if (s.durum !== 'bekliyor') return;
         let g = harita.get(s.anahtar);
         if (!g) {
-          g = { anahtar: s.anahtar, tedarikci: f.tedarikciAdi, urunKodu: s.urunKodu, urunAdi: s.urunAdi, birimKodu: s.birimKodu, birimAdi: s.birimAdi, xmlId: f.id, satirNo: s.siraNo, satirSayisi: 0, faturaSayisi: new Set(), ornekFiyat: s.birimFiyatKdvDahil, ornekTarih: f.tarih, supheli: false };
+          g = { anahtar: s.anahtar, tedarikci: f.tedarikciAdi, urunKodu: s.urunKodu, urunAdi: s.urunAdi, birimKodu: s.birimKodu, birimAdi: s.birimAdi, xmlId: f.id, satirNo: s.siraNo, satirSayisi: 0, faturaSayisi: new Set(), ornekFiyat: s.birimFiyatKdvDahil, ornekTarih: f.tarih, listeFiyat: s.listeFiyatKdvDahil, indirim: s.indirimOrani, supheli: false };
           harita.set(s.anahtar, g);
         }
         g.satirSayisi += 1;
@@ -49,6 +49,8 @@ export default function FaturaEsleme({ onYenile, bildir }) {
         if (f.tarih > g.ornekTarih) {
           g.ornekTarih = f.tarih;
           g.ornekFiyat = s.birimFiyatKdvDahil;
+          g.listeFiyat = s.listeFiyatKdvDahil;
+          g.indirim = s.indirimOrani;
           g.xmlId = f.id;
           g.satirNo = s.siraNo;
         }
@@ -176,6 +178,16 @@ export default function FaturaEsleme({ onYenile, bildir }) {
             <button className="rc-ikon-btn" onClick={() => setOzetKutu(null)} aria-label="Kapat">✕</button>
           </div>
           <p>{ozetKutu.mesaj || 'Yeni fatura yok'}</p>
+          {ozetKutu.faturaIndirimleri?.length > 0 && (
+            <div className="rc-yo-zam">
+              <b>Faturalardaki indirimler</b>
+              {ozetKutu.faturaIndirimleri.map((x) => (
+                <div key={x.faturaNo} className="azaldi">
+                  {x.tedarikci} <small>{x.faturaNo}</small>: liste {TL(x.liste)} → ödenen <b>{TL(x.odenen)}</b> (indirim {TL(x.indirim)}, %{fmt(x.oran, 1)})
+                </div>
+              ))}
+            </div>
+          )}
           {ozetKutu.zamlar.length > 0 && (
             <div className="rc-yo-zam">
               <b>Önceki alıma göre %10'dan fazla değişenler</b>
@@ -313,7 +325,11 @@ function EsleSatiri({ g, malzemeler, oneri, bilinenFiyatlar, onKaydet, onYeniMal
         <div className="rc-sonuk">{g.tedarikci} · {g.faturaSayisi.size} fatura{g.supheli ? ' · ⚠ miktar/tutar şüpheli' : ''}</div>
       </td>
       <td>{g.birimAdi || g.birimKodu}</td>
-      <td className="sayi">{g.ornekFiyat != null ? `${TL(g.ornekFiyat)}` : '—'}<div className="rc-sonuk">{tarihTR(g.ornekTarih)}</div></td>
+      <td className="sayi">
+        {g.ornekFiyat != null ? `${TL(g.ornekFiyat)}` : '—'}
+        {g.indirim > 0 && g.listeFiyat > 0 && <div className="rc-indirim">liste {fiyatFmt(g.listeFiyat)} ₺ · %{fmt(g.indirim, 1)} indirim</div>}
+        <div className="rc-sonuk">{tarihTR(g.ornekTarih)}</div>
+      </td>
       <td className="rc-hucre-sec">
         <SecimKutusu secenekler={secenekler} deger={malzemeId} onSec={sec} yer="Malzeme seç…" onYeni={onYeniMalzeme} yeniEtiket="+ Yeni malzeme tanımla" />
         {oneriAktif && malzemeId && <div className="rc-oneri">öneri · {oneri.neden}</div>}

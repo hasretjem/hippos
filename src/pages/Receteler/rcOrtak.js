@@ -51,7 +51,7 @@ export async function dosyaBase64(file) {
 // Zip'ler tarayıcıda açılır, XML'ler küçük gruplar halinde gönderilir (Vercel ≈4,5 MB gövde sınırına takılmaz).
 // onIlerleme({ gonderilen, toplam }) her gruptan sonra çağrılır.
 export async function xmlDosyalariniYukle(dosyalar, onIlerleme) {
-  const sonuc = { okunan: 0, eklenen: 0, mukerrer: 0, duzeltilen: 0, satisAtlandi: 0, islenenFiyat: 0, hatalar: [], yeniEttnler: [] };
+  const sonuc = { okunan: 0, eklenen: 0, mukerrer: 0, duzeltilen: 0, satisAtlandi: 0, islenenFiyat: 0, hatalar: [], yeniEttnler: [], faturaIndirimleri: [] };
   const ekle = (j) => {
     sonuc.okunan += j.okunan || 0;
     sonuc.eklenen += j.eklenen || 0;
@@ -61,6 +61,7 @@ export async function xmlDosyalariniYukle(dosyalar, onIlerleme) {
     sonuc.islenenFiyat += j.islenenFiyat || 0;
     sonuc.hatalar.push(...(j.hatalar || []));
     sonuc.yeniEttnler.push(...(j.yeniEttnler || []));
+    sonuc.faturaIndirimleri.push(...(j.faturaIndirimleri || []));
   };
   const xmller = [];
   for (const f of dosyalar) {
@@ -109,7 +110,7 @@ export async function xmlDosyalariniYukle(dosyalar, onIlerleme) {
 const BIRIM_KELIME = /(?:^|[^a-z0-9])(\d+([.,]\d+)?)\s*(kg|kgm|gr|grm|g|lt|ltr|l|ml|cl)(?![a-zçğıöşü])/gi;
 const GURULTU = new Set(['kg', 'gr', 'g', 'lt', 'l', 'ml', 'cl', 'adet', 'ad', 'pk', 'paket', 'koli', 'kutu', 'x', 'li', 'lu', 've', 'ile', 'taze', 'yeni', 'kampanya', 'yp', 'don']);
 // Aynı şeyi anlatan farklı kelimeler (karşılaştırmadan önce Türkçe harfler sadeleştirilir)
-const ES_ANLAMLI = { pilic: 'tavuk', fileto: 'gogus' };
+const ES_ANLAMLI = { pilic: 'tavuk', fileto: 'gogus', cola: 'kola', coca: 'kola' };
 
 const sadelestir = (s) =>
   String(s || '')
@@ -133,11 +134,20 @@ export function kelimeler(s) {
     .map((k) => ES_ANLAMLI[k] || k);
 }
 
-const koliAdedi = (ad) => {
+// Koli/paket adedi:
+//  "40*160 GR", "12X200ML", "6x1,5 LT" → kesin (ardından ağırlık/hacim birimi gelmeli; "9*9MM" ölçüdür, koli değil)
+//  "24'LÜ", "8 Lİ" → belirsiz: fatura koli başına da adet başına da kesilmiş olabilir (Coca Cola 24'lü, 38,25 ₺/kutu)
+const koliBilgisi = (ad) => {
   const a = sadelestir(ad).replace(/,/g, '.');
-  const m = a.match(/(\d+)\s*[x*×]\s*\d/) || a.match(/(\d+)\s*'?\s*(li|lu)\b/);
-  const n = m ? Number(m[1]) : 0;
-  return n > 1 ? n : null;
+  const k = a.match(/(\d+)\s*[x*×]\s*\d+(?:\.\d+)?\s*(kg|kgm|gr|grm|g|lt|ltr|l|ml|cl)(?![a-z])/);
+  if (k && Number(k[1]) > 1) return { n: Number(k[1]), kesin: true };
+  const l = a.match(/(\d+)\s*'?\s*(li|lu)(?![a-z])/);
+  if (l && Number(l[1]) > 1) return { n: Number(l[1]), kesin: false };
+  return null;
+};
+const koliAdedi = (ad) => {
+  const k = koliBilgisi(ad);
+  return k && k.kesin ? k.n : null;
 };
 
 // Ürün adındaki boy bilgisi (son "500 GR", "1,5 LT"...) malzeme biriminde; yoksa null
@@ -190,6 +200,18 @@ export function carpanOner(g, malzeme, bilinenFiyat) {
     if (mb === 'adet') return { carpan: koli, kaynak: `koli içi ${koli} adet (adından)`, kesin: true, koli: true };
     const boy = adBoyu(g.urunAdi, mb);
     if (boy) return { carpan: yuvarla4(koli * boy), kaynak: `${koli} × ${fmt(boy * (mb === 'kg' || mb === 'lt' ? 1000 : 1), 0)} ${mb === 'kg' ? 'gr' : 'ml'} (adından)`, kesin: true };
+  }
+  // "24'lü" gibi paketler: fatura koli başına mı adet başına mı? Bilinen fiyat varsa ona yakın olan seçilir; yoksa 1 önerilir.
+  const kb = koliBilgisi(g.urunAdi);
+  if (kb && !kb.kesin && mb === 'adet') {
+    if (bilinenFiyat > 0 && g.ornekFiyat > 0) {
+      const birli = Math.abs(Math.log(g.ornekFiyat / bilinenFiyat));
+      const kolili = Math.abs(Math.log(g.ornekFiyat / kb.n / bilinenFiyat));
+      return kolili < birli
+        ? { carpan: kb.n, kaynak: `${kb.n}'li koli (fiyata göre)`, kesin: false, koli: true }
+        : { carpan: 1, kaynak: `adet başına (fiyata göre; kolide ${kb.n})`, kesin: false };
+    }
+    return { carpan: 1, kaynak: `fatura adet başına mı? Koli fiyatıysa ${kb.n} yazın`, kesin: false };
   }
   if (mb === 'adet') {
     const c = onerilenCarpan(birim, mb);
