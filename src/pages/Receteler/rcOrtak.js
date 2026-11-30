@@ -47,6 +47,14 @@ export async function dosyaBase64(file) {
   return btoa(ikili);
 }
 
+// e-Faturanın içine gömülü PDF/görsel (base64) ve XSLT şablonu fiyat okumak için gereksiz; göndermeden önce atılır
+// (fatura başına ~250 KB → birkaç KB). Fatura satırları, tutarlar ve taraflar aynen kalır.
+export function xmlInceltt(xml) {
+  return String(xml)
+    .replace(/(<cbc:EmbeddedDocumentBinaryObject\b[^>]*>)[\s\S]*?(<\/cbc:EmbeddedDocumentBinaryObject>)/g, '$1$2')
+    .replace(/<ext:UBLExtensions>[\s\S]*?<\/ext:UBLExtensions>/g, '');
+}
+
 // Seçilen XML/ZIP dosyalarını sunucuya gönderir; toplam sonuç döner.
 // Zip'ler tarayıcıda açılır, XML'ler küçük gruplar halinde gönderilir (Vercel ≈4,5 MB gövde sınırına takılmaz).
 // onIlerleme({ gonderilen, toplam }) her gruptan sonra çağrılır.
@@ -71,38 +79,58 @@ export async function xmlDosyalariniYukle(dosyalar, onIlerleme) {
         const { default: JSZip } = await import('jszip');
         const zip = await JSZip.loadAsync(f);
         const girdiler = Object.values(zip.files).filter((z) => !z.dir && z.name.toLowerCase().endsWith('.xml') && !z.name.startsWith('__MACOSX'));
-        for (const z of girdiler) xmller.push({ dosya: z.name, xml: await z.async('string') });
+        for (const z of girdiler) xmller.push({ dosya: z.name, xml: xmlInceltt(await z.async('string')) });
         if (!girdiler.length) sonuc.hatalar.push({ dosya: f.name, hata: 'Zip içinde XML bulunamadı' });
       } catch (e) {
         sonuc.hatalar.push({ dosya: f.name, hata: `Zip açılamadı: ${e.message}` });
       }
     } else if (ad.endsWith('.xml')) {
-      xmller.push({ dosya: f.name, xml: await f.text() });
+      xmller.push({ dosya: f.name, xml: xmlInceltt(await f.text()) });
     }
   }
-  // Gruplar: en çok 25 XML veya ≈2,5 MB
-  let grup = [];
-  let boyut = 0;
+  // Gruplar: en çok 25 XML veya ≈1,5 MB. Başarısız grup bir kez yeniden denenir, yine olmazsa dosyalar tek tek gönderilir.
   let gonderilen = 0;
-  const gonder = async () => {
+  const gonderGrup = async (grup) => {
+    try {
+      return await rcApi('xmlYukle', { method: 'POST', body: { xmlMetinleri: grup } });
+    } catch (e) {
+      await new Promise((r) => setTimeout(r, 1500));
+      return rcApi('xmlYukle', { method: 'POST', body: { xmlMetinleri: grup } });
+    }
+  };
+  const gonder = async (grup) => {
     if (!grup.length) return;
     try {
-      ekle(await rcApi('xmlYukle', { method: 'POST', body: { xmlMetinleri: grup } }));
+      ekle(await gonderGrup(grup));
     } catch (e) {
-      sonuc.hatalar.push({ dosya: `${grup.length} dosyalık grup`, hata: e.message });
+      if (grup.length === 1) {
+        sonuc.hatalar.push({ dosya: grup[0].dosya, hata: e.message });
+      } else {
+        for (const x of grup) {
+          try {
+            ekle(await gonderGrup([x]));
+          } catch (e2) {
+            sonuc.hatalar.push({ dosya: x.dosya, hata: e2.message });
+          }
+        }
+      }
     }
     gonderilen += grup.length;
     if (onIlerleme) onIlerleme({ gonderilen, toplam: xmller.length });
-    grup = [];
-    boyut = 0;
   };
   if (onIlerleme) onIlerleme({ gonderilen: 0, toplam: xmller.length });
+  let grup = [];
+  let boyut = 0;
   for (const x of xmller) {
-    if (grup.length >= 25 || boyut + x.xml.length > 2_500_000) await gonder();
+    if (grup.length && (grup.length >= 25 || boyut + x.xml.length > 1_500_000)) {
+      await gonder(grup);
+      grup = [];
+      boyut = 0;
+    }
     grup.push(x);
     boyut += x.xml.length;
   }
-  await gonder();
+  await gonder(grup);
   return sonuc;
 }
 
