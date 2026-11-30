@@ -66,7 +66,7 @@ export default function FaturaEsleme({ onYenile, bildir }) {
     setOzetKutu(null);
     try {
       const j = await xmlDosyalariniYukle(dosyalar, setIlerleme);
-      const mesaj = [`${j.eklenen} yeni fatura`, j.mukerrer ? `${j.mukerrer} zaten yüklüydü` : '', j.satisAtlandi ? `${j.satisAtlandi} satış faturası atlandı` : '', j.islenenFiyat ? `${j.islenenFiyat} kalem otomatik fiyatlandı` : '', j.hatalar.length ? `${j.hatalar.length} dosyada hata` : ''].filter(Boolean).join(' · ');
+      const mesaj = [`${j.eklenen} yeni fatura`, j.mukerrer ? `${j.mukerrer} zaten yüklüydü` : '', j.duzeltilen ? `${j.duzeltilen} yüklü faturanın tutarları düzeltildi` : '', j.satisAtlandi ? `${j.satisAtlandi} satış faturası atlandı` : '', j.islenenFiyat ? `${j.islenenFiyat} kalem otomatik fiyatlandı` : '', j.hatalar.length ? `${j.hatalar.length} dosyada hata` : ''].filter(Boolean).join(' · ');
       bildir(mesaj || 'Yüklenecek fatura bulunamadı', j.hatalar.length > 0);
       let zamlar = [];
       if (j.yeniEttnler.length && j.islenenFiyat) {

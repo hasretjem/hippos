@@ -777,11 +777,13 @@ export default async function handler(req, res) {
         (data || []).forEach((d) => mevcutlar.add(d.ettn));
       }
       const yeniler = [];
+      const guncellenecek = [];
       const goruldu = new Set();
       for (const p of okunan) {
-        if (mevcutlar.has(p.uuid) || goruldu.has(p.uuid)) continue;
+        if (goruldu.has(p.uuid)) continue;
         goruldu.add(p.uuid);
-        yeniler.push({
+        const hedef = mevcutlar.has(p.uuid) ? guncellenecek : yeniler;
+        hedef.push({
           ettn: p.uuid,
           fatura_no: p.faturaNo,
           tarih: isoGecerli(p.tarih) ? p.tarih : null,
@@ -805,6 +807,26 @@ export default async function handler(req, res) {
         });
       }
       let islenenFiyat = 0;
+      let duzeltilen = 0;
+      // Zaten yüklü faturalar: okuyucu iyileştiyse (ör. KDV/iskonto düzeltmesi) satırları güncelle, fiyatları yeniden yaz
+      if (guncellenecek.length) {
+        const { data: eskiler, error: ee } = await db.from('m2_rc_xml').select('id,ettn,satirlar,tedarikci_ad,toplam_kdv_dahil').in('ettn', guncellenecek.map((g) => g.ettn));
+        kontrol(ee);
+        const eskiMap = new Map((eskiler || []).map((e) => [e.ettn, e]));
+        const degisen = guncellenecek.filter((g) => {
+          const e = eskiMap.get(g.ettn);
+          return e && (JSON.stringify(e.satirlar) !== JSON.stringify(g.satirlar) || e.tedarikci_ad !== g.tedarikci_ad || Number(e.toplam_kdv_dahil) !== Number(g.toplam_kdv_dahil));
+        });
+        for (const g of degisen) {
+          const { error } = await db.from('m2_rc_xml').update({ satirlar: g.satirlar, tedarikci_ad: g.tedarikci_ad, toplam_kdv_dahil: g.toplam_kdv_dahil, odenecek: g.odenecek }).eq('ettn', g.ettn);
+          kontrol(error);
+        }
+        if (degisen.length) {
+          const sozluk = await sozlukOku();
+          await fiyatlariIsle(degisen, sozluk, true);
+          duzeltilen = degisen.length;
+        }
+      }
       if (yeniler.length) {
         const eklenecek = yeniler;
         for (let i = 0; i < eklenecek.length; i += 100) {
@@ -815,7 +837,7 @@ export default async function handler(req, res) {
         const sozluk = await sozlukOku();
         islenenFiyat = await fiyatlariIsle(yeniler.map((y) => ({ ...y, satirlar: y.satirlar })), sozluk);
       }
-      return res.status(200).json({ ok: true, yeniEttnler: yeniler.map((y) => y.ettn), okunan: okunan.length, eklenen: yeniler.length, mukerrer: okunan.length - yeniler.length, satisAtlandi, hatalar, islenenFiyat });
+      return res.status(200).json({ ok: true, yeniEttnler: yeniler.map((y) => y.ettn), duzeltilen, okunan: okunan.length, eklenen: yeniler.length, mukerrer: okunan.length - yeniler.length, satisAtlandi, hatalar, islenenFiyat });
     }
 
     // Bir fatura satırını malzemeye bağla (veya "yoksay"); sözlüğe yazar, aynı kalemi taşıyan TÜM faturalara uygular

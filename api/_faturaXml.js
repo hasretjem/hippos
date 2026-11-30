@@ -2,6 +2,19 @@
 // Dosya adı "_" ile başladığı için Vercel'de ayrı bir fonksiyon sayılmaz (fonksiyon limiti).
 // Satırda "efektifBirimFiyatKdvDahil" ve "satirTutariKdvDahil": iskonto düşülmüş + KDV eklenmiş gerçek ödenen tutar.
 
+// XML karakter kodlarını çöz: "DOMATES&amp;FES." → "DOMATES&FES."
+export function cozEntity(s) {
+  if (s == null) return s;
+  return String(s)
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
 export function xmlGetTag(xml, tag) {
   const re = new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`);
   const m = xml.match(re);
@@ -25,7 +38,7 @@ function parseInvoiceHeader(xml) {
   let supplierVkn = null;
   if (supplierBlock) {
     const nameMatch = supplierBlock[1].match(/<cbc:Name>([^<]*)<\/cbc:Name>/);
-    supplierName = nameMatch ? nameMatch[1].trim() : null;
+    supplierName = nameMatch ? cozEntity(nameMatch[1].trim()) : null;
     const vknMatch = supplierBlock[1].match(/<cbc:ID\s+schemeID="(?:VKN|TCKN)">([^<]*)<\/cbc:ID>/);
     supplierVkn = vknMatch ? vknMatch[1].trim() : null;
   }
@@ -35,7 +48,7 @@ function parseInvoiceHeader(xml) {
   let customerVkn = null;
   if (customerBlock) {
     const nameMatch = customerBlock[1].match(/<cbc:Name>([^<]*)<\/cbc:Name>/);
-    customerName = nameMatch ? nameMatch[1].trim() : null;
+    customerName = nameMatch ? cozEntity(nameMatch[1].trim()) : null;
     const vknMatch = customerBlock[1].match(/<cbc:ID\s+schemeID="(?:VKN|TCKN)">([^<]*)<\/cbc:ID>/);
     customerVkn = vknMatch ? vknMatch[1].trim() : null;
   }
@@ -99,7 +112,7 @@ function parseInvoiceLines(xml) {
       // Çoğu tedarikçide cbc:Name gerçek ürün adı. Ama bazıları (örn. Beşler Et) buraya
       // ürün KODUNU yazıp asıl adı cbc:Description'a koyuyor — Description doluysa
       // onu tercih ediyoruz, boşsa Name'e düşüyoruz.
-      urunAdi = (descMatch && descMatch[1].trim()) ? descMatch[1].trim() : (nameMatch ? nameMatch[1].trim() : null);
+      urunAdi = cozEntity((descMatch && descMatch[1].trim()) ? descMatch[1].trim() : (nameMatch ? nameMatch[1].trim() : null));
       const kodMatch = itemBlock[1].match(/<cac:SellersItemIdentification>\s*<cbc:ID[^>]*>([^<]*)<\/cbc:ID>/);
       urunKodu = kodMatch ? kodMatch[1].trim() : null;
     }
@@ -113,6 +126,14 @@ function parseInvoiceLines(xml) {
       kdvOrani = percentMatch ? Number(percentMatch[1]) : null;
       kdvTutari = amountMatch ? Number(amountMatch[1]) : null;
       taxableAmountXml = taxableMatch ? Number(taxableMatch[1]) : null;
+      // Bazı tedarikçiler (ör. SMB Elen) satırın üst TaxAmount'una hatalı tutar yazıyor (10,31 yerine 8,25);
+      // asıl vergi TaxSubtotal'lardaki TaxAmount'ların toplamı. Alt kırılım varsa o esas alınır.
+      const altlar = taxBlock[1].match(/<cac:TaxSubtotal>[\s\S]*?<\/cac:TaxSubtotal>/g) || [];
+      const altToplam = altlar.reduce((t, a) => {
+        const m = a.match(/<cbc:TaxAmount[^>]*>([^<]*)<\/cbc:TaxAmount>/);
+        return t + (m ? Number(m[1]) || 0 : 0);
+      }, 0);
+      if (altlar.length && altToplam > 0) kdvTutari = Math.round(altToplam * 100) / 100;
     }
 
     const allowanceBlock = block.match(/<cac:AllowanceCharge>([\s\S]*?)<\/cac:AllowanceCharge>/);
@@ -185,6 +206,29 @@ function parseInvoiceLines(xml) {
   });
 }
 
+// Satırların KDV dahil toplamı faturanın KDV dahil toplamını (TaxInclusiveAmount) tutmuyorsa
+// (tedarikçinin XML hatası, fatura altı iskonto vb.) fark satırlara tutarlarıyla orantılı dağıtılır.
+// Böylece maliyet, faturada fiilen ödenen tutarla birebir tutar. %20'den büyük farka dokunulmaz.
+export function satirlariFaturayaDenkle(baslik, satirlar) {
+  const hedef = Number(baslik.toplamKdvDahil);
+  const toplam = satirlar.reduce((t, s) => t + (Number(s.satirTutariKdvDahil) || 0), 0);
+  if (!(hedef > 0) || !(toplam > 0)) return satirlar;
+  const fark = hedef - toplam;
+  if (Math.abs(fark) <= 0.05 || Math.abs(fark) / hedef > 0.2) return satirlar;
+  const oran = hedef / toplam;
+  return satirlar.map((s) => {
+    if (!(s.satirTutariKdvDahil > 0)) return s;
+    const yeni = Math.round(s.satirTutariKdvDahil * oran * 100) / 100;
+    return {
+      ...s,
+      satirTutariKdvDahil: yeni,
+      efektifBirimFiyatKdvDahil: s.miktar ? Math.round((yeni / s.miktar) * 100) / 100 : s.efektifBirimFiyatKdvDahil,
+      faturayaDenklendi: Math.round((yeni - s.satirTutariKdvDahil) * 100) / 100,
+    };
+  });
+}
+
 export function parseFaturaXml(xmlContent) {
-  return { ...parseInvoiceHeader(xmlContent), satirlar: parseInvoiceLines(xmlContent) };
+  const baslik = parseInvoiceHeader(xmlContent);
+  return { ...baslik, satirlar: satirlariFaturayaDenkle(baslik, parseInvoiceLines(xmlContent)) };
 }

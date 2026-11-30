@@ -51,11 +51,12 @@ export async function dosyaBase64(file) {
 // Zip'ler tarayıcıda açılır, XML'ler küçük gruplar halinde gönderilir (Vercel ≈4,5 MB gövde sınırına takılmaz).
 // onIlerleme({ gonderilen, toplam }) her gruptan sonra çağrılır.
 export async function xmlDosyalariniYukle(dosyalar, onIlerleme) {
-  const sonuc = { okunan: 0, eklenen: 0, mukerrer: 0, satisAtlandi: 0, islenenFiyat: 0, hatalar: [], yeniEttnler: [] };
+  const sonuc = { okunan: 0, eklenen: 0, mukerrer: 0, duzeltilen: 0, satisAtlandi: 0, islenenFiyat: 0, hatalar: [], yeniEttnler: [] };
   const ekle = (j) => {
     sonuc.okunan += j.okunan || 0;
     sonuc.eklenen += j.eklenen || 0;
     sonuc.mukerrer += j.mukerrer || 0;
+    sonuc.duzeltilen += j.duzeltilen || 0;
     sonuc.satisAtlandi += j.satisAtlandi || 0;
     sonuc.islenenFiyat += j.islenenFiyat || 0;
     sonuc.hatalar.push(...(j.hatalar || []));
