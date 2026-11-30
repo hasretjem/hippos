@@ -509,6 +509,7 @@ export default async function handler(req, res) {
             birimFiyatKdvDahil: s.efektifBirimFiyatKdvDahil,
             listeFiyatKdvDahil: s.listeBirimFiyatKdvDahil ?? null,
             indirimOrani: s.indirimOrani ?? null,
+            fatura: durum === 'bekliyor' ? { birimFiyat: s.birimFiyat ?? null, iskontoOrani: s.iskontoOrani ?? null, iskontoTutari: s.iskontoTutari ?? null, kdvTutari: s.kdvTutari ?? null, netTutar: s.netTutar ?? null, denklendi: s.faturayaDenklendi || 0 } : undefined,
             supheli: !!s.supheliMiktar,
             anahtar,
             durum,
@@ -532,6 +533,7 @@ export default async function handler(req, res) {
           tedarikciVkn: x.tedarikci_vkn,
           toplam: x.toplam_kdv_dahil != null ? Number(x.toplam_kdv_dahil) : null,
           odenecek: x.odenecek != null ? Number(x.odenecek) : null,
+          detay: x.detay || null,
           durum: x.durum,
           yuklenme: x.yuklenme,
           satirlar: q.hafif === '1' ? undefined : satirlar,
@@ -811,22 +813,35 @@ export default async function handler(req, res) {
             supheliMiktar: s.supheliMiktar,
             listeBirimFiyatKdvDahil: s.listeBirimFiyatKdvDahil,
             indirimOrani: s.indirimOrani,
+            // Yalnızca eşleme ekranındaki "Detaylı düzenle" penceresinde faturayı göstermek için
+            birimFiyat: s.birimFiyat,
+            iskontoOrani: s.iskontoOrani || 0,
+            iskontoTutari: s.iskontoTutari || 0,
+            kdvTutari: s.kdvTutari,
+            netTutar: s.netTutar,
+            faturayaDenklendi: s.faturayaDenklendi || 0,
           })),
+          detay: {
+            malHizmetToplam: p.toplamKdvHaric,
+            vergiHaric: p.toplamVergiHaric,
+            toplamIskonto: p.toplamIskonto,
+            genelIskontolar: p.genelIskontolar || [],
+          },
         });
       }
       let islenenFiyat = 0;
       let duzeltilen = 0;
       // Zaten yüklü faturalar: okuyucu iyileştiyse (ör. KDV/iskonto düzeltmesi) satırları güncelle, fiyatları yeniden yaz
       if (guncellenecek.length) {
-        const { data: eskiler, error: ee } = await db.from('m2_rc_xml').select('id,ettn,satirlar,tedarikci_ad,toplam_kdv_dahil').in('ettn', guncellenecek.map((g) => g.ettn));
+        const { data: eskiler, error: ee } = await db.from('m2_rc_xml').select('id,ettn,satirlar,tedarikci_ad,toplam_kdv_dahil,detay').in('ettn', guncellenecek.map((g) => g.ettn));
         kontrol(ee);
         const eskiMap = new Map((eskiler || []).map((e) => [e.ettn, e]));
         const degisen = guncellenecek.filter((g) => {
           const e = eskiMap.get(g.ettn);
-          return e && (JSON.stringify(e.satirlar) !== JSON.stringify(g.satirlar) || e.tedarikci_ad !== g.tedarikci_ad || Number(e.toplam_kdv_dahil) !== Number(g.toplam_kdv_dahil));
+          return e && (JSON.stringify(e.satirlar) !== JSON.stringify(g.satirlar) || !e.detay || e.tedarikci_ad !== g.tedarikci_ad || Number(e.toplam_kdv_dahil) !== Number(g.toplam_kdv_dahil));
         });
         for (const g of degisen) {
-          const { error } = await db.from('m2_rc_xml').update({ satirlar: g.satirlar, tedarikci_ad: g.tedarikci_ad, toplam_kdv_dahil: g.toplam_kdv_dahil, odenecek: g.odenecek }).eq('ettn', g.ettn);
+          const { error } = await db.from('m2_rc_xml').update({ satirlar: g.satirlar, detay: g.detay, tedarikci_ad: g.tedarikci_ad, toplam_kdv_dahil: g.toplam_kdv_dahil, odenecek: g.odenecek }).eq('ettn', g.ettn);
           kontrol(error);
         }
         if (degisen.length) {

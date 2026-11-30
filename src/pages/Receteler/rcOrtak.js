@@ -135,7 +135,6 @@ export async function xmlDosyalariniYukle(dosyalar, onIlerleme) {
 }
 
 // ---------- Eşleme önerisi ----------
-const BIRIM_KELIME = /(?:^|[^a-z0-9])(\d+([.,]\d+)?)\s*(kg|kgm|gr|grm|g|lt|ltr|l|ml|cl)(?![a-zçğıöşü])/gi;
 const GURULTU = new Set(['kg', 'gr', 'g', 'lt', 'l', 'ml', 'cl', 'adet', 'ad', 'pk', 'paket', 'koli', 'kutu', 'x', 'li', 'lu', 've', 'ile', 'taze', 'yeni', 'kampanya', 'yp', 'don']);
 // Aynı şeyi anlatan farklı kelimeler (karşılaştırmadan önce Türkçe harfler sadeleştirilir)
 const ES_ANLAMLI = { pilic: 'tavuk', fileto: 'gogus', cola: 'kola', coca: 'kola' };
@@ -162,56 +161,70 @@ export function kelimeler(s) {
     .map((k) => ES_ANLAMLI[k] || k);
 }
 
-// Koli/paket adedi:
-//  "40*160 GR", "12X200ML", "6x1,5 LT" → kesin (ardından ağırlık/hacim birimi gelmeli; "9*9MM" ölçüdür, koli değil)
-//  "24'LÜ", "8 Lİ" → belirsiz: fatura koli başına da adet başına da kesilmiş olabilir (Coca Cola 24'lü, 38,25 ₺/kutu)
-const koliBilgisi = (ad) => {
-  const a = sadelestir(ad).replace(/,/g, '.');
-  const k = a.match(/(\d+)\s*[x*×]\s*\d+(?:\.\d+)?\s*(kg|kgm|gr|grm|g|lt|ltr|l|ml|cl)(?![a-z])/);
-  if (k && Number(k[1]) > 1) return { n: Number(k[1]), kesin: true };
-  const l = a.match(/(\d+)\s*'?\s*(li|lu)(?![a-z])/);
-  if (l && Number(l[1]) > 1) return { n: Number(l[1]), kesin: false };
+// ---------- Paket bilgisi ----------
+// Ürün adından paket yapısını çıkarır: { adet, boy: { deger, birim: 'kg'|'lt' } | null, sira, belirsiz }
+//   "40*160 GR", "25 ADX40 GR", "6*2,5KG", "12X200ML"  → adet önce (sira 'adet-boy')
+//   "250GR*48ADET", "5000GRx2'Lİ"                      → boy önce (sira 'boy-adet', belirsiz)
+//   "24'LÜ", "8 Lİ"                                     → paket adedi (belirsiz)
+//   "500 GR", "1705G", "5 KG"                           → sadece boy
+//   "9*9MM" gibi ölçüler paket sayılmaz (ardından ağırlık/hacim birimi gelmeli)
+const BIRIM = '(kg|kgm|gr|grm|g|lt|ltr|l|ml|cl)';
+const boyOlcu = (deger, b) => {
+  const d = Number(String(deger).replace(',', '.'));
+  if (!(d > 0)) return null;
+  b = b.toLowerCase();
+  if (['kg', 'kgm'].includes(b)) return { deger: d, birim: 'kg' };
+  if (['gr', 'grm', 'g'].includes(b)) return { deger: d / 1000, birim: 'kg' };
+  if (['lt', 'ltr', 'l'].includes(b)) return { deger: d, birim: 'lt' };
+  if (b === 'ml') return { deger: d / 1000, birim: 'lt' };
+  if (b === 'cl') return { deger: d / 100, birim: 'lt' };
   return null;
 };
-const koliAdedi = (ad) => {
-  const k = koliBilgisi(ad);
-  return k && k.kesin ? k.n : null;
-};
-
-// Ürün adındaki boy bilgisi (son "500 GR", "1,5 LT"...) malzeme biriminde; yoksa null
-function adBoyu(ad, malzemeBirimi) {
-  const a = sadelestir(ad).replace(/,/g, '.');
-  const m = [...a.matchAll(BIRIM_KELIME)].pop();
-  if (!m) return null;
-  const deger = Number(m[1]);
-  const b = m[3].toLowerCase();
-  if (!(deger > 0)) return null;
-  if (malzemeBirimi === 'kg') {
-    if (['kg', 'kgm'].includes(b)) return deger;
-    if (['gr', 'grm', 'g'].includes(b)) return deger / 1000;
-  }
-  if (malzemeBirimi === 'lt') {
-    if (['lt', 'ltr', 'l'].includes(b)) return deger;
-    if (b === 'ml') return deger / 1000;
-    if (b === 'cl') return deger / 100;
-  }
-  return null;
+export function paketCoz(urunAdi) {
+  const a = sadelestir(urunAdi).replace(/(\d),(\d)/g, '$1.$2');
+  let m = a.match(new RegExp(`(\\d+)\\s*(?:ad|adet)?\\s*[x*×]\\s*(\\d+(?:\\.\\d+)?)\\s*${BIRIM}(?![a-z])`));
+  if (m && Number(m[1]) > 1) return { adet: Number(m[1]), boy: boyOlcu(m[2], m[3]), sira: 'adet-boy', belirsiz: false };
+  m = a.match(new RegExp(`(\\d+(?:\\.\\d+)?)\\s*${BIRIM}\\s*[x*×]\\s*(\\d+)\\s*(?:adet|ad|'?\\s*li|'?\\s*lu)?(?![a-z0-9])`));
+  if (m && Number(m[3]) > 1) return { adet: Number(m[3]), boy: boyOlcu(m[1], m[2]), sira: 'boy-adet', belirsiz: true };
+  const boyM = [...a.matchAll(new RegExp(`(?:^|[^a-z0-9.])(\\d+(?:\\.\\d+)?)\\s*${BIRIM}(?![a-z])`, 'g'))].pop();
+  const boy = boyM ? boyOlcu(boyM[1], boyM[2]) : null;
+  const li = a.match(/(\d+)\s*'?\s*(li|lu)(?![a-z])/);
+  if (li && Number(li[1]) > 1) return { adet: Number(li[1]), boy, sira: 'li', belirsiz: true };
+  return boy ? { adet: 1, boy, sira: 'boy', belirsiz: false } : null;
 }
 
-// Geriye uyumluluk: adından çarpan (koli adedi × boy)
+// Geriye uyumluluk: adından çarpan
 export function addanCarpan(urunAdi, malzemeBirimi) {
-  const koli = koliAdedi(urunAdi) || 1;
-  if (malzemeBirimi === 'adet') return koli > 1 ? koli : null;
-  const boy = adBoyu(urunAdi, malzemeBirimi);
-  return boy ? yuvarla4(boy * koli) : null;
+  const p = paketCoz(urunAdi);
+  if (!p) return null;
+  if (malzemeBirimi === 'adet') return p.adet > 1 ? p.adet : null;
+  return p.boy && p.boy.birim === malzemeBirimi ? yuvarla4(p.adet * p.boy.deger) : null;
 }
 
 const yuvarla4 = (n) => Math.round(n * 10000) / 10000;
 const OLCU_BIRIMLERI = new Set(['KGM', 'GRM', 'LTR', 'MLT']);
+// Fatura birimi paketin tamamı (koli/paket/kutu)
+const PAKET_BIRIMLERI = new Set(['PK', 'PA', 'BX', 'CT', 'CS', 'XBX', 'XPK', 'XPA', 'XCT', 'XCS', 'KOL', 'KOLI', 'PAK', 'PAKET']);
+export const paketBirimiMi = (kod, ad) => PAKET_BIRIMLERI.has(String(kod || '').toUpperCase()) || /koli|paket|kutu/i.test(String(ad || ''));
+const boyMetni = (boy) => (boy.deger < 1 ? `${fmt(boy.deger * 1000, 0)} ${boy.birim === 'kg' ? 'gr' : 'ml'}` : `${fmt(boy.deger, boy.deger % 1 ? 2 : 0)} ${boy.birim}`);
 
-// Çarpan önerisi: { carpan, kaynak, kesin, koli }
-//   1) Fatura birimi zaten kg/lt ise (KGM, LTR...) → o birim esas (kesin)
-//   2) Adında paket bilgisi varsa (40*160 GR, 12X200ML, 8'Lİ) → koli içi adet / toplam ağırlık (kesin)
+// Paket seçenekleri (koli fiyatı / tek ürün fiyatı), malzeme birimine göre
+export function paketSecenekleri(urunAdi, mb) {
+  const p = paketCoz(urunAdi);
+  if (!p || !(p.adet > 1)) return [];
+  if (mb === 'adet') return [{ tur: 'koli', carpan: p.adet, etiket: `Koli: ${p.adet} adet` }, { tur: 'tek', carpan: 1, etiket: 'Tek ürün' }];
+  if (!p.boy || p.boy.birim !== mb) return [];
+  return [
+    { tur: 'koli', carpan: yuvarla4(p.adet * p.boy.deger), etiket: `Koli: ${p.adet} × ${boyMetni(p.boy)} = ${fmt(p.adet * p.boy.deger, 3).replace(/,?0+$/, '')} ${mb}` },
+    { tur: 'tek', carpan: yuvarla4(p.boy.deger), etiket: `Tek: ${boyMetni(p.boy)}` },
+  ];
+}
+
+// Çarpan önerisi: { carpan, kaynak, kesin, koli, secenekler }
+//   1) Fatura birimi kg/lt (KGM, LTR...) → o birim esas (kesin)
+//   2) Adında paket var: fatura birimi koli/paket ise paketin tamamı (kesin); "40*160 GR" gibi adet-önce
+//      yazımda adet birimli fatura da koli sayılır (kesin); "250GR*48", "24'LÜ" gibi belirsizlerde
+//      bilinen fiyata yakın olan, yoksa tek ürün (tahmin)
 //   3) Fatura birimi adet ve malzeme adet → 1 (kesin)
 //   4) Adında boy varsa (500 GR) → (kesin)
 //   5) Malzemenin bilinen fiyatından tahmin (kesin değil, onay ister)
@@ -223,30 +236,26 @@ export function carpanOner(g, malzeme, bilinenFiyat) {
     const c = onerilenCarpan(birim, mb);
     if (c) return { carpan: c, kaynak: `faturada ${birim === 'KGM' || birim === 'GRM' ? 'kg' : 'lt'}`, kesin: true };
   }
-  const koli = koliAdedi(g.urunAdi);
-  if (koli) {
-    if (mb === 'adet') return { carpan: koli, kaynak: `koli içi ${koli} adet (adından)`, kesin: true, koli: true };
-    const boy = adBoyu(g.urunAdi, mb);
-    if (boy) return { carpan: yuvarla4(koli * boy), kaynak: `${koli} × ${fmt(boy * (mb === 'kg' || mb === 'lt' ? 1000 : 1), 0)} ${mb === 'kg' ? 'gr' : 'ml'} (adından)`, kesin: true };
-  }
-  // "24'lü" gibi paketler: fatura koli başına mı adet başına mı? Bilinen fiyat varsa ona yakın olan seçilir; yoksa 1 önerilir.
-  const kb = koliBilgisi(g.urunAdi);
-  if (kb && !kb.kesin && mb === 'adet') {
+  const secenekler = paketSecenekleri(g.urunAdi, mb);
+  if (secenekler.length) {
+    const [koli, tek] = secenekler;
+    const p = paketCoz(g.urunAdi);
+    const sonuc = (sec, kaynak, kesin) => ({ carpan: sec.carpan, kaynak, kesin, koli: sec.tur === 'koli' && mb === 'adet', secenekler });
+    if (paketBirimiMi(g.birimKodu, g.birimAdi)) return sonuc(koli, `fatura birimi koli/paket → ${koli.etiket}`, true);
+    if (p.sira === 'adet-boy') return sonuc(koli, `${koli.etiket} (adından)`, true);
     if (bilinenFiyat > 0 && g.ornekFiyat > 0) {
-      const birli = Math.abs(Math.log(g.ornekFiyat / bilinenFiyat));
-      const kolili = Math.abs(Math.log(g.ornekFiyat / kb.n / bilinenFiyat));
-      return kolili < birli
-        ? { carpan: kb.n, kaynak: `${kb.n}'li koli (fiyata göre)`, kesin: false, koli: true }
-        : { carpan: 1, kaynak: `adet başına (fiyata göre; kolide ${kb.n})`, kesin: false };
+      const sapma = (c) => Math.abs(Math.log(g.ornekFiyat / c / bilinenFiyat));
+      const sec = sapma(koli.carpan) < sapma(tek.carpan) ? koli : tek;
+      return sonuc(sec, `fiyata göre ${sec.tur === 'koli' ? 'koli' : 'tek ürün'} (≈${fiyatFmt(bilinenFiyat)} ₺/${mb})`, false);
     }
-    return { carpan: 1, kaynak: `fatura adet başına mı? Koli fiyatıysa ${kb.n} yazın`, kesin: false };
+    return sonuc(tek, 'tek ürün mü koli mi? Aşağıdan seçin', false);
   }
   if (mb === 'adet') {
     const c = onerilenCarpan(birim, mb);
     if (c) return { carpan: c, kaynak: 'faturada adet', kesin: true };
   }
-  const boy = adBoyu(g.urunAdi, mb);
-  if (boy) return { carpan: yuvarla4(boy), kaynak: 'adındaki boy', kesin: true };
+  const p = paketCoz(g.urunAdi);
+  if (p && p.boy && p.boy.birim === mb && p.adet === 1) return { carpan: yuvarla4(p.boy.deger), kaynak: 'adındaki boy', kesin: true };
   if (bilinenFiyat > 0 && g.ornekFiyat > 0) {
     const oran = g.ornekFiyat / bilinenFiyat;
     const adaylar = mb === 'adet' ? [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 24, 25, 30, 40, 48, 50, 60, 70, 80, 100] : [0.1, 0.2, 0.25, 0.4, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30];
@@ -269,7 +278,7 @@ export function malzemeOner(urunAdi, malzemeler, sozluk) {
   if (ayni && malzemeler.some((m) => m.id === ayni.malzemeId)) return { id: ayni.malzemeId, carpan: ayni.carpan, neden: 'sözlükte aynı ürün', tam: true };
   const urunK = kelimeler(urunAdi);
   const tutar = (k) =>
-    urunK.includes(k) || (!/\d/.test(k) && urunK.some((u) => !/\d/.test(u) && u.length >= 4 && k.length >= 4 && (u.startsWith(k) || k.startsWith(u))));
+    urunK.includes(k) || (!/\d/.test(k) && urunK.some((u) => !/\d/.test(u) && u.length >= 4 && k.length >= 4 && Math.abs(u.length - k.length) <= 2 && (u.startsWith(k) || k.startsWith(u))));
   let en = null;
   for (const m of malzemeler) {
     const mk = kelimeler(m.ad);

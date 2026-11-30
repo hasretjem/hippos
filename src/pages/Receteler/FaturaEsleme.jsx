@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Upload, Trash2 } from 'lucide-react';
 import SecimKutusu from './SecimKutusu';
 import { MalzemeFormu } from './HamMaddeler';
-import { carpanOner, fiyatFmt, fmt, malzemeOner, rcApi, sayi, tarihTR, TL, xmlDosyalariniYukle } from './rcOrtak';
+import { carpanOner, fiyatFmt, fmt, malzemeOner, paketCoz, paketSecenekleri, rcApi, sayi, tarihTR, TL, xmlDosyalariniYukle } from './rcOrtak';
 
 // Fatura kalemlerini ham maddelere bağlar. Aynı tedarikçi + ürün bir kez eşlenir; sözlüğe yazılır ve
 // o kalemi taşıyan tüm faturalar (ileride yüklenecekler dahil) otomatik fiyatlanır.
@@ -41,11 +41,12 @@ export default function FaturaEsleme({ onYenile, bildir }) {
         if (s.durum !== 'bekliyor') return;
         let g = harita.get(s.anahtar);
         if (!g) {
-          g = { anahtar: s.anahtar, tedarikci: f.tedarikciAdi, urunKodu: s.urunKodu, urunAdi: s.urunAdi, birimKodu: s.birimKodu, birimAdi: s.birimAdi, xmlId: f.id, satirNo: s.siraNo, satirSayisi: 0, faturaSayisi: new Set(), ornekFiyat: s.birimFiyatKdvDahil, ornekTarih: f.tarih, listeFiyat: s.listeFiyatKdvDahil, indirim: s.indirimOrani, supheli: false };
+          g = { anahtar: s.anahtar, tedarikci: f.tedarikciAdi, urunKodu: s.urunKodu, urunAdi: s.urunAdi, birimKodu: s.birimKodu, birimAdi: s.birimAdi, xmlId: f.id, satirNo: s.siraNo, satirSayisi: 0, faturaSayisi: new Set(), ornekFiyat: s.birimFiyatKdvDahil, ornekTarih: f.tarih, listeFiyat: s.listeFiyatKdvDahil, indirim: s.indirimOrani, supheli: false, ornekler: [] };
           harita.set(s.anahtar, g);
         }
         g.satirSayisi += 1;
         g.faturaSayisi.add(f.id);
+        g.ornekler.push({ fatura: f, satir: s });
         if (f.tarih > g.ornekTarih) {
           g.ornekTarih = f.tarih;
           g.ornekFiyat = s.birimFiyatKdvDahil;
@@ -57,6 +58,7 @@ export default function FaturaEsleme({ onYenile, bildir }) {
         if (s.supheli) g.supheli = true;
       });
     });
+    harita.forEach((g) => g.ornekler.sort((a, b) => (a.fatura.tarih < b.fatura.tarih ? 1 : a.fatura.tarih > b.fatura.tarih ? -1 : 0)));
     return [...harita.values()].sort((a, b) => a.tedarikci.localeCompare(b.tedarikci, 'tr') || a.urunAdi.localeCompare(b.urunAdi, 'tr'));
   }, [faturalar]);
 
@@ -292,6 +294,7 @@ function EsleSatiri({ g, malzemeler, oneri, bilinenFiyatlar, onKaydet, onYeniMal
   const [carpan, setCarpan] = useState(oneri && oneri.carpan ? String(oneri.carpan).replace('.', ',') : '');
   const [oneriAktif, setOneriAktif] = useState(!!oneri);
   const [carpanBilgi, setCarpanBilgi] = useState(oneri && oneri.carpan ? { kaynak: oneri.kaynak, kesin: oneri.kesin, koli: oneri.koli } : null);
+  const [detayAcik, setDetayAcik] = useState(false);
   const [bekliyor, setBekliyor] = useState(false);
   const secenekler = useMemo(() => malzemeler.map((m) => ({ id: m.id, ad: m.ad, grup: m.tur === 'ambalaj' ? 'Ambalaj' : '', ek: m.birim })), [malzemeler]);
   const malzeme = malzemeler.find((m) => m.id === malzemeId);
@@ -315,6 +318,7 @@ function EsleSatiri({ g, malzemeler, oneri, bilinenFiyatlar, onKaydet, onYeniMal
 
   const c = sayi(carpan);
   const fiyat = malzeme && c > 0 && g.ornekFiyat ? g.ornekFiyat / c : null;
+  const paketSec = malzeme ? paketSecenekleri(g.urunAdi, malzeme.birim) : [];
   // Mevcut son fiyattan 3 kat sapma → büyük ihtimalle çarpan yanlış
   const supheliFiyat = fiyat != null && malzeme && malzeme.fiyat > 0 && (fiyat / malzeme.fiyat > 3 || fiyat / malzeme.fiyat < 1 / 3);
 
@@ -323,6 +327,20 @@ function EsleSatiri({ g, malzemeler, oneri, bilinenFiyatlar, onKaydet, onYeniMal
       <td>
         <b>{g.urunAdi || '(adsız)'}</b> {g.urunKodu && <small className="rc-sonuk">{g.urunKodu}</small>}
         <div className="rc-sonuk">{g.tedarikci} · {g.faturaSayisi.size} fatura{g.supheli ? ' · ⚠ miktar/tutar şüpheli' : ''}</div>
+        <button type="button" className="rc-detay-link" onClick={() => setDetayAcik(true)}>Detaylı düzenle · faturayı gör</button>
+        {detayAcik && (
+          <DetayPenceresi
+            g={g}
+            malzeme={malzeme}
+            carpan={c}
+            onKapat={() => setDetayAcik(false)}
+            onUygula={(yeni) => {
+              setCarpan(String(yeni).replace('.', ','));
+              setCarpanBilgi({ kaynak: 'detaylı düzenleme', kesin: true });
+              setDetayAcik(false);
+            }}
+          />
+        )}
       </td>
       <td>{g.birimAdi || g.birimKodu}</td>
       <td className="sayi">
@@ -344,6 +362,23 @@ function EsleSatiri({ g, malzemeler, oneri, bilinenFiyatlar, onKaydet, onYeniMal
           <span className="rc-sonuk">önce malzeme seçin</span>
         )}
         {malzeme && carpanBilgi?.kaynak && <div className={`rc-carpan-kaynak ${carpanBilgi.kesin ? '' : 'tahmin'}`}>{carpanBilgi.kesin ? '' : '≈ '}{carpanBilgi.kaynak}</div>}
+        {paketSec.length > 0 && g.ornekFiyat > 0 && (
+          <div className="rc-secenekler">
+            {paketSec.map((o) => (
+              <button
+                key={o.tur}
+                type="button"
+                className={`rc-secenek ${Math.abs(c - o.carpan) < 1e-9 ? 'on' : ''}`}
+                onClick={() => {
+                  setCarpan(String(o.carpan).replace('.', ','));
+                  setCarpanBilgi({ kaynak: o.tur === 'koli' ? 'koli seçildi' : 'tek ürün seçildi', kesin: true, koli: o.tur === 'koli' && malzeme.birim === 'adet' });
+                }}
+              >
+                {o.etiket} → <b>{fiyatFmt(g.ornekFiyat / o.carpan)} ₺/{malzeme.birim}</b>
+              </button>
+            ))}
+          </div>
+        )}
       </td>
       <td className="sayi">
         {fiyat != null ? <b>{fiyatFmt(fiyat)} ₺/{malzeme.birim}</b> : '—'}
@@ -396,6 +431,212 @@ function SozlukSatiri({ k, malzemeler, onKaydet, onSil }) {
         <button className="rc-ikon-btn" onClick={onSil} aria-label="Sil"><Trash2 size={15} /></button>
       </td>
     </tr>
+  );
+}
+
+// ---------- Detaylı düzenle penceresi ----------
+// Üstte faturadaki kalem satırı ve fatura özeti (genel iskonto dahil), altta paket hesabı (koli/paket/adet/boy).
+// Paket bilgisi kaydedilmez; "Uygula" yalnızca çarpanı satıra yazar.
+const BOY_BIRIMLERI = { gr: { boyut: 'kg', kat: 0.001 }, kg: { boyut: 'kg', kat: 1 }, ml: { boyut: 'lt', kat: 0.001 }, lt: { boyut: 'lt', kat: 1 } };
+
+export function DetayPenceresi({ g, malzeme, carpan, onKapat, onUygula }) {
+  const [idx, setIdx] = useState(0);
+  const ornek = g.ornekler[idx] || g.ornekler[0];
+  const f = ornek?.fatura;
+  const s = ornek?.satir;
+  const fd = s?.fatura;
+  const d = f?.detay;
+
+  // Paket hesabı: ürün adından ön doldurma
+  const ilk = useMemo(() => {
+    const p = paketCoz(g.urunAdi);
+    let boyDeger = '';
+    let boyBirim = malzeme?.birim === 'lt' ? 'ml' : 'gr';
+    if (p && p.boy) {
+      if (p.boy.deger < 1) {
+        boyDeger = fmt(p.boy.deger * 1000, 0);
+        boyBirim = p.boy.birim === 'kg' ? 'gr' : 'ml';
+      } else {
+        boyDeger = String(p.boy.deger).replace('.', ',');
+        boyBirim = p.boy.birim;
+      }
+    }
+    const sec = malzeme ? paketSecenekleri(g.urunAdi, malzeme.birim) : [];
+    const tekSecili = sec.length > 1 && Math.abs(carpan - sec[1].carpan) < 1e-9;
+    return { mod: p && p.adet > 1 && !tekSecili ? 'koli' : 'tek', paketAdet: p && p.adet > 1 ? String(p.adet) : '1', boyDeger, boyBirim };
+  }, [g.urunAdi, malzeme, carpan]);
+  const [mod, setMod] = useState(ilk.mod);
+  const [koliPaket, setKoliPaket] = useState('1');
+  const [paketAdet, setPaketAdet] = useState(ilk.paketAdet);
+  const [boyDeger, setBoyDeger] = useState(ilk.boyDeger);
+  const [boyBirim, setBoyBirim] = useState(ilk.boyBirim);
+
+  useEffect(() => {
+    const k = (e) => e.key === 'Escape' && onKapat();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onKapat]);
+
+  // Hesap
+  const mb = malzeme?.birim;
+  const adetSayisi = mod === 'koli' ? (sayi(koliPaket) || 1) * (sayi(paketAdet) || 0) : 1;
+  let sonuc = null;
+  let hata = '';
+  let aciklama = '';
+  if (!malzeme) hata = 'Hesap için önce satırda malzeme seçin.';
+  else if (mb === 'adet') {
+    sonuc = adetSayisi;
+    aciklama = mod === 'koli' ? `${sayi(koliPaket) > 1 ? `${fmt(sayi(koliPaket), 0)} paket × ` : ''}${fmt(sayi(paketAdet) || 0, 0)} adet` : '1 adet';
+  } else {
+    const bb = BOY_BIRIMLERI[boyBirim];
+    const bd = sayi(boyDeger);
+    if (!(bd > 0)) hata = 'Bir adedin ağırlığını/hacmini girin.';
+    else if (!bb || bb.boyut !== mb) hata = `Malzeme ${mb} biriminde; boyu ${mb === 'kg' ? 'gr veya kg' : 'ml veya lt'} olarak girin.`;
+    else {
+      sonuc = Math.round(adetSayisi * bd * bb.kat * 10000) / 10000;
+      aciklama = mod === 'koli' ? `${sayi(koliPaket) > 1 ? `${fmt(sayi(koliPaket), 0)} paket × ` : ''}${fmt(sayi(paketAdet) || 0, 0)} adet × ${boyDeger} ${boyBirim}` : `${boyDeger} ${boyBirim}`;
+    }
+  }
+  if (sonuc != null && !(sonuc > 0)) {
+    hata = 'Adet sıfırdan büyük olmalı.';
+    sonuc = null;
+  }
+  const birimFiyat = s?.birimFiyatKdvDahil;
+
+  return (
+    <div className="rc-pop-perde" onClick={onKapat}>
+      <div className="rc-pop" onClick={(e) => e.stopPropagation()}>
+        <header className="rc-pop-bas">
+          <div>
+            <h3>{g.urunAdi}</h3>
+            <small>{g.tedarikci}</small>
+          </div>
+          <button type="button" className="rc-pop-kapat" onClick={onKapat} aria-label="Kapat">✕</button>
+        </header>
+
+        {f && (
+          <section className="rc-pop-bolum">
+            <div className="rc-pop-fatura-bas">
+              <b>Fatura {f.faturaNo}</b> · {tarihTR(f.tarih)}
+              {g.ornekler.length > 1 && (
+                <span className="rc-pop-gezin">
+                  <button type="button" disabled={idx >= g.ornekler.length - 1} onClick={() => setIdx(idx + 1)}>‹ önceki</button>
+                  {idx + 1} / {g.ornekler.length}
+                  <button type="button" disabled={idx === 0} onClick={() => setIdx(idx - 1)}>sonraki ›</button>
+                </span>
+              )}
+            </div>
+            <div className="rc-pop-tablo-kap">
+              <table className="rc-pop-tablo">
+                <thead>
+                  <tr>
+                    <th>Sıra</th>
+                    <th>Kod</th>
+                    <th>Ürün</th>
+                    <th className="sayi">Miktar</th>
+                    <th className="sayi">Birim fiyat</th>
+                    <th className="sayi">İskonto</th>
+                    <th className="sayi">Net tutar</th>
+                    <th className="sayi">KDV</th>
+                    <th className="sayi">Satır toplamı</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>{s.siraNo}</td>
+                    <td>{s.urunKodu || '—'}</td>
+                    <td>{s.urunAdi}</td>
+                    <td className="sayi">{fmt(s.miktar, s.miktar % 1 ? 3 : 0)} {s.birimAdi || s.birimKodu}</td>
+                    <td className="sayi">{fd?.birimFiyat != null ? TL(fd.birimFiyat) : '—'}</td>
+                    <td className="sayi">{fd?.iskontoTutari > 0 ? <>%{fmt(fd.iskontoOrani, 2)}<small>{TL(fd.iskontoTutari)}</small></> : '—'}</td>
+                    <td className="sayi">{fd?.netTutar != null ? TL(fd.netTutar) : '—'}</td>
+                    <td className="sayi">%{fmt(s.kdvOrani || 0, 0)}{fd?.kdvTutari != null && <small>{TL(fd.kdvTutari)}</small>}</td>
+                    <td className="sayi"><b>{TL(s.satirTutariKdvDahil)}</b></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            {!fd && <p className="rc-pop-not">Bu faturanın kalem ayrıntıları eski yüklemeden. Zip'i bir kez daha yüklerseniz birim fiyat, iskonto ve KDV de görünür.</p>}
+            {s.indirimOrani > 0 && s.listeFiyatKdvDahil > 0 && (
+              <p className="rc-pop-not yesil">Liste fiyatına göre toplam indirim: %{fmt(s.indirimOrani, 1)} (liste {TL(s.listeFiyatKdvDahil)} → ödenen {TL(s.birimFiyatKdvDahil)}, KDV dahil, fatura birimi başına)</p>
+            )}
+            <div className="rc-pop-ozet">
+              {d?.malHizmetToplam != null && <div><span>Mal / hizmet toplamı</span><b>{TL(d.malHizmetToplam)}</b></div>}
+              {d?.toplamIskonto > 0 && <div><span>Toplam iskonto</span><b>{TL(d.toplamIskonto)}</b></div>}
+              {(d?.genelIskontolar || []).map((x, i) => (
+                <div key={i} className="vurgu">
+                  <span>{x.ekUcret ? 'Fatura altı ek ücret' : 'Fatura altı genel iskonto'}{x.neden ? ` (${x.neden})` : ''}{x.oran ? ` %${fmt(x.oran, 2)}` : ''}</span>
+                  <b>{x.ekUcret ? '+' : '−'}{TL(x.tutar)}</b>
+                </div>
+              ))}
+              {d && !(d.genelIskontolar || []).length && <div className="soluk"><span>Fatura altı genel iskonto</span><b>yok</b></div>}
+              {d?.vergiHaric != null && <div><span>Vergiler hariç toplam</span><b>{TL(d.vergiHaric)}</b></div>}
+              {f.kdvTutari != null && <div><span>KDV</span><b>{TL(f.kdvTutari)}</b></div>}
+              {f.toplam != null && <div><span>Vergiler dahil toplam</span><b>{TL(f.toplam)}</b></div>}
+              {f.odenecek != null && <div className="kalin"><span>Ödenecek tutar</span><b>{TL(f.odenecek)}</b></div>}
+              {fd?.denklendi ? (
+                <div className="vurgu"><span>Bu kaleme düşen fatura toplamı farkı</span><b>{fd.denklendi > 0 ? '+' : ''}{TL(fd.denklendi)}</b></div>
+              ) : null}
+            </div>
+          </section>
+        )}
+
+        <section className="rc-pop-bolum">
+          <h4>Paket hesabı{malzeme ? ` → ${malzeme.ad} (${malzeme.birim})` : ''}</h4>
+          <div className="rc-pop-mod">
+            <span>Faturadaki fiyat neyin fiyatı?</span>
+            <button type="button" className={mod === 'koli' ? 'on' : ''} onClick={() => setMod('koli')}>Koli / paket</button>
+            <button type="button" className={mod === 'tek' ? 'on' : ''} onClick={() => setMod('tek')}>Tek ürün</button>
+          </div>
+          <div className="rc-pop-alanlar">
+            {mod === 'koli' && (
+              <>
+                <label>
+                  Kolide kaç paket
+                  <input className="m2-input" inputMode="numeric" value={koliPaket} onChange={(e) => setKoliPaket(e.target.value)} />
+                  <small>koli içinde ayrıca paket yoksa 1</small>
+                </label>
+                <label>
+                  Pakette kaç adet
+                  <input className="m2-input" inputMode="numeric" value={paketAdet} onChange={(e) => setPaketAdet(e.target.value)} />
+                </label>
+              </>
+            )}
+            {mb !== 'adet' && (
+              <label>
+                Bir adet ne kadar
+                <span className="rc-pop-boy">
+                  <input className="m2-input" inputMode="decimal" value={boyDeger} onChange={(e) => setBoyDeger(e.target.value)} placeholder="ör. 250" />
+                  <select className="m2-input" value={boyBirim} onChange={(e) => setBoyBirim(e.target.value)}>
+                    {Object.keys(BOY_BIRIMLERI).map((b) => (
+                      <option key={b} value={b}>{b}</option>
+                    ))}
+                  </select>
+                </span>
+              </label>
+            )}
+          </div>
+          <div className={`rc-pop-sonuc ${hata ? 'hata' : ''}`}>
+            {hata ? (
+              hata
+            ) : (
+              <>
+                1 {s?.birimAdi || g.birimAdi || 'fatura birimi'} = {aciklama} = <b>{fmt(sonuc, 4).replace(/,?0+$/, '')} {mb}</b>
+                {birimFiyat > 0 && (
+                  <div>
+                    {TL(birimFiyat)} ÷ {fmt(sonuc, 4).replace(/,?0+$/, '')} = <b>{fiyatFmt(birimFiyat / sonuc)} ₺/{mb}</b>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+          <div className="rc-pop-butonlar">
+            <button type="button" className="m2-btn sec" onClick={onKapat}>Vazgeç</button>
+            <button type="button" className="m2-btn" disabled={!(sonuc > 0)} onClick={() => onUygula(sonuc)}>Uygula (çarpan {sonuc > 0 ? fmt(sonuc, 4).replace(/,?0+$/, '') : '—'})</button>
+          </div>
+        </section>
+      </div>
+    </div>
   );
 }
 

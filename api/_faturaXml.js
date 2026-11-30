@@ -58,12 +58,14 @@ function parseInvoiceHeader(xml) {
   const yon = supplierVkn === KENDI_VKN ? 'satis' : 'alis';
 
   const totalBlock = xml.match(/<cac:LegalMonetaryTotal>([\s\S]*?)<\/cac:LegalMonetaryTotal>/);
-  let toplamKdvHaric = null, toplamKdvDahil = null, odenecekTutar = null, toplamIskonto = null;
+  let toplamKdvHaric = null, toplamKdvDahil = null, odenecekTutar = null, toplamIskonto = null, toplamVergiHaric = null;
   if (totalBlock) {
     const m1 = totalBlock[1].match(/<cbc:LineExtensionAmount[^>]*>([^<]*)<\/cbc:LineExtensionAmount>/);
     const m2 = totalBlock[1].match(/<cbc:TaxInclusiveAmount[^>]*>([^<]*)<\/cbc:TaxInclusiveAmount>/);
     const m3 = totalBlock[1].match(/<cbc:PayableAmount[^>]*>([^<]*)<\/cbc:PayableAmount>/);
     const m4 = totalBlock[1].match(/<cbc:AllowanceTotalAmount[^>]*>([^<]*)<\/cbc:AllowanceTotalAmount>/);
+    const m5 = totalBlock[1].match(/<cbc:TaxExclusiveAmount[^>]*>([^<]*)<\/cbc:TaxExclusiveAmount>/);
+    toplamVergiHaric = m5 ? Number(m5[1]) : null;
     toplamKdvHaric = m1 ? Number(m1[1]) : null;
     toplamKdvDahil = m2 ? Number(m2[1]) : null;
     odenecekTutar = m3 ? Number(m3[1]) : null;
@@ -77,7 +79,20 @@ function parseInvoiceHeader(xml) {
     toplamKdvTutari = m ? Number(m[1]) : null;
   }
 
+  // Fatura altı (genel) iskonto/ek ücretler: satır blokları çıkarıldıktan sonra kalan AllowanceCharge'lar
+  const govde = xml.replace(/<cac:InvoiceLine>[\s\S]*?<\/cac:InvoiceLine>/g, '');
+  const genelIskontolar = (govde.match(/<cac:AllowanceCharge>[\s\S]*?<\/cac:AllowanceCharge>/g) || []).map((b) => {
+    const tutar = b.match(/<cbc:Amount[^>]*>([^<]*)<\/cbc:Amount>/);
+    const taban = b.match(/<cbc:BaseAmount[^>]*>([^<]*)<\/cbc:BaseAmount>/);
+    const neden = b.match(/<cbc:AllowanceChargeReason>([^<]*)<\/cbc:AllowanceChargeReason>/);
+    const ek = /<cbc:ChargeIndicator>\s*true\s*<\/cbc:ChargeIndicator>/.test(b);
+    const t = tutar ? Number(tutar[1]) : 0;
+    const bt = taban ? Number(taban[1]) : null;
+    return { tutar: t, oran: bt ? Math.round((t / bt) * 10000) / 100 : null, neden: neden ? cozEntity(neden[1].trim()) : '', ekUcret: ek };
+  }).filter((x) => x.tutar > 0);
+
   return {
+    toplamVergiHaric, genelIskontolar,
     faturaNo: id, uuid, tarih: issueDate, tip: typeCode, yon,
     tedarikciAdi: supplierName, tedarikciVkn: supplierVkn,
     aliciAdi: customerName, aliciVkn: customerVkn,
@@ -203,6 +218,7 @@ function parseInvoiceLines(xml) {
       birimAdi: UNIT_CODE_MAP[unitCode] || unitCode, // tanımadığımız kodda ham haliyle
       birimFiyat, satirTutari, kdvOrani, kdvTutari, iskontoOrani, iskontoTutari,
       efektifBirimFiyatKdvDahil, satirTutariKdvDahil,
+      netTutar: netSatirTutari != null ? Math.round(netSatirTutari * 100) / 100 : null,
       supheliMiktar,
       hesaplananSatirTutari: hesaplananSatirTutari != null ? Math.round(hesaplananSatirTutari * 100) / 100 : null,
     };
