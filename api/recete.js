@@ -435,11 +435,15 @@ export default async function handler(req, res) {
 
     // Raporlar > Ürün Maliyetleri: tüm malzemeler + tüm alış satırları (hesaplar tarayıcıda yapılır)
     if (resource === 'maliyetTablosu' && req.method === 'GET') {
-      const [v, urunler, alislar] = await Promise.all([
+      const [v, urunler, alislar, xmller] = await Promise.all([
         veriYukle(),
         urunleriOku(),
-        hepsiniOku('m2_rc_fiyatlar', 'id,malzeme_id,tarih,birim_fiyat,miktar,toplam_tutar,kaynak,firma_adi,fatura_no,ettn,liste_fiyat,indirim_orani', { kolon: 'tarih', artan: true }),
+        hepsiniOku('m2_rc_fiyatlar', 'id,malzeme_id,tarih,birim_fiyat,miktar,toplam_tutar,kaynak,firma_adi,fatura_no,ettn,satir_no,liste_fiyat,indirim_orani', { kolon: 'tarih', artan: true }),
+        hepsiniOku('m2_rc_xml', 'ettn,satirlar'),
       ]);
+      // Faturadaki ürün adı (marka/ambalaj farkını görmek için)
+      const faturaUrunAdi = new Map();
+      xmller.forEach((x) => (x.satirlar || []).forEach((l) => faturaUrunAdi.set(`${x.ettn}|${l.siraNo}`, l.urunAdi || '')));
       const urunAdlari = new Map(urunler.map((p) => [Number(p.id), p.ad]));
       const kullanim = kullanimHaritasi(v, urunAdlari);
       return res.status(200).json({
@@ -456,6 +460,7 @@ export default async function handler(req, res) {
           no: g.fatura_no || '',
           e: g.ettn || null,
           lf: g.liste_fiyat != null ? Number(g.liste_fiyat) : null,
+          ua: g.ettn ? faturaUrunAdi.get(`${g.ettn}|${g.satir_no}`) || '' : '',
           io: g.indirim_orani != null ? Number(g.indirim_orani) : null,
         })),
       });

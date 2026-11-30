@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw, Search, X } from 'lucide-react';
-import { bugunIso, malzemeDetayi, maliyetSatirlari } from './maliyetHesap';
+import { bugunIso, kisaFirma, malzemeDetayi, maliyetSatirlari } from './maliyetHesap';
 import './UrunMaliyetleri.css';
 
 // Raporlar > Ürün Maliyetleri: Fatura Girişi'nden gelen alış fiyatları (iskonto düşülmüş, KDV dahil, kg/lt/adet başına).
@@ -195,7 +195,7 @@ export default function UrunMaliyetleri() {
                     <small>{s.birim}</small>
                   </td>
                   <td>{tarih(s.son.t)}</td>
-                  <td className="um-firma">{s.son.fi || '—'}</td>
+                  <td className="um-firma" title={s.son.fi}>{kisaFirma(s.son.fi) || '—'}</td>
                   <td className="sayi">
                     <b>{fiyat(s.son.f)} ₺</b>
                     <small>/{s.birim}</small>
@@ -215,7 +215,7 @@ export default function UrunMaliyetleri() {
                   <td className="sayi">
                     {s.enUcuz ? (
                       <>
-                        {fiyat(s.enUcuz.f)} ₺<small className="um-firma">{s.enUcuz.fi}</small>
+                        {fiyat(s.enUcuz.f)} ₺<small className="um-firma" title={s.enUcuz.fi}>{kisaFirma(s.enUcuz.fi)}</small>
                       </>
                     ) : (
                       <span className="um-soluk">—</span>
@@ -270,7 +270,7 @@ function MalzemeDetay({ satir, onKapat }) {
           <div>
             <span>Son fiyat</span>
             <b>{fiyat(satir.son.f)} ₺/{satir.birim}</b>
-            <small>{satir.son.fi} · {tarih(satir.son.t)}</small>
+            <small title={satir.son.fi}>{kisaFirma(satir.son.fi)} · {tarih(satir.son.t)}</small>
           </div>
           <div>
             <span>İlk alıştan bu yana</span>
@@ -303,6 +303,7 @@ function MalzemeDetay({ satir, onKapat }) {
             <thead>
               <tr>
                 <th>Firma</th>
+                <th>Faturadaki ürün adı</th>
                 <th className="sayi">Alış</th>
                 <th className="sayi">Son fiyat</th>
                 <th className="sayi">Ortalama</th>
@@ -317,10 +318,11 @@ function MalzemeDetay({ satir, onKapat }) {
                 .sort((a, b) => (a.son.f || 0) - (b.son.f || 0))
                 .map((f) => (
                   <tr key={f.ad} className="durgun">
-                    <td>
+                    <td title={f.ad}>
                       <i className="um-nokta" style={{ background: renk.get(f.ad) }} />
-                      {f.ad}
+                      {kisaFirma(f.ad)}
                     </td>
+                    <td className="um-urunadi">{f.urunAdlari.length ? f.urunAdlari.join(' · ') : '—'}</td>
                     <td className="sayi">{f.adet}</td>
                     <td className="sayi">
                       <b>{fiyat(f.son.f)} ₺</b>
@@ -342,24 +344,26 @@ function MalzemeDetay({ satir, onKapat }) {
               <tr>
                 <th>Tarih</th>
                 <th>Firma</th>
+                <th>Faturadaki ürün adı</th>
                 <th>Fatura no</th>
                 <th className="sayi">Miktar</th>
-                <th className="sayi">Tutar (KDV dahil)</th>
-                <th className="sayi">Liste fiyatı</th>
+                <th className="sayi">Tutar</th>
+                <th className="sayi">Liste</th>
                 <th className="sayi">İndirim</th>
-                <th className="sayi">Ödenen birim fiyat</th>
-                <th className="sayi">Öncekine göre</th>
+                <th className="sayi">Ödenen</th>
+                <th className="sayi">Değişim</th>
               </tr>
             </thead>
             <tbody>
               {d.alimlar.map((a) => (
                 <tr key={a.id} className="durgun">
                   <td>{tarih(a.t)}</td>
-                  <td>
+                  <td title={a.fi}>
                     <i className="um-nokta" style={{ background: renk.get(a.fi || '(firma yok)') }} />
-                    {a.fi || '—'}
+                    {kisaFirma(a.fi) || '—'}
                   </td>
-                  <td className="um-soluk">{a.no || (a.k === 'elle' ? 'elle girildi' : '—')}</td>
+                  <td className="um-urunadi">{a.ua || (a.k === 'elle' ? 'elle girildi' : '—')}</td>
+                  <td className="um-faturano">{a.no || '—'}</td>
                   <td className="sayi">{a.q != null ? `${miktarFmt(a.q)} ${satir.birim}` : '—'}</td>
                   <td className="sayi">{a.tt != null ? `${para(a.tt)} ₺` : '—'}</td>
                   <td className="sayi um-soluk-yazi">{a.lf > 0 ? `${fiyat(a.lf)} ₺` : '—'}</td>
@@ -427,9 +431,9 @@ function FiyatGrafigi({ liste, birim, renk, firmalar }) {
       {firmalar.length > 1 && (
         <div className="um-lejant">
           {firmalar.map((f) => (
-            <span key={f.ad}>
+            <span key={f.ad} title={f.ad}>
               <i className="um-nokta" style={{ background: renk.get(f.ad) }} />
-              {f.ad}
+              {kisaFirma(f.ad)}
             </span>
           ))}
         </div>
@@ -457,12 +461,19 @@ function FiyatGrafigi({ liste, birim, renk, firmalar }) {
           ))}
         </svg>
         {hover && (
-          <div className="um-ipucu" style={{ left: `${(hover.x / G) * 100}%`, top: `${(hover.y / Y) * 100}%` }}>
+          <div
+            className="um-ipucu"
+            style={{
+              left: `${(hover.x / G) * 100}%`,
+              top: `${(hover.y / Y) * 100}%`,
+              transform: `translate(${hover.x / G < 0.25 ? '-8%' : hover.x / G > 0.75 ? '-92%' : '-50%'}, ${hover.y / Y < 0.35 ? '14px' : 'calc(-100% - 12px)'})`,
+            }}
+          >
             <b>
               {fiyat(hover.a.f)} ₺/{birim}
             </b>
-            <span>{tarih(hover.a.t)}</span>
-            <span>{hover.a.fi || '—'}</span>
+            <span>{tarih(hover.a.t)} · {kisaFirma(hover.a.fi) || '—'}</span>
+            {hover.a.ua && <span className="um-ipucu-ad">{hover.a.ua}</span>}
           </div>
         )}
       </div>

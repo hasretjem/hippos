@@ -88,3 +88,16 @@
 }
 .um-indirim { display: inline-block; font-weight: 800; font-size: 12px; padding: 1px 6px; border-radius: 6px; background: #ebfbee; color: #2b8a3e !important; }
 .um-tablo td.um-soluk-yazi { color: #6c757d !important; }
+
+/* Detay penceresi: geniş, tablolar tam boy (kendi içinde kaymaz), firma adları kısa */
+.um-modal { width: min(1500px, 97vw) !important; }
+.um-modal > * { flex-shrink: 0; }
+.um-modal .um-tablo-kap { overflow: visible; }
+.um-modal .um-tablo { font-size: 13px; }
+.um-modal .um-tablo th { position: static; padding: 7px 8px; }
+.um-modal .um-tablo td { padding: 6px 8px; }
+.um-urunadi { white-space: normal !important; min-width: 200px; font-size: 12px; color: #343a40 !important; }
+.um-faturano { font-size: 11px; color: #868e96 !important; }
+.um-firma { max-width: 230px; }
+.um-ipucu { white-space: normal; max-width: 280px; }
+.um-ipucu-ad { font-size: 11px !important; opacity: 0.85; }

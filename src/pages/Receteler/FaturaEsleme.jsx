@@ -556,7 +556,7 @@ export function DetayPenceresi({ g, malzeme, carpan, onKapat, onUygula }) {
                 </tbody>
               </table>
             </div>
-            {!fd && <p className="rc-pop-not">Bu faturanın kalem ayrıntıları eski yüklemeden. Zip'i bir kez daha yüklerseniz birim fiyat, iskonto ve KDV de görünür.</p>}
+            {(!fd || fd.birimFiyat == null) && <p className="rc-pop-not">Bu faturanın kalem ayrıntıları eski yüklemeden. Zip'i bir kez daha yüklerseniz birim fiyat, iskonto ve KDV de görünür.</p>}
             {s.indirimOrani > 0 && s.listeFiyatKdvDahil > 0 && (
               <p className="rc-pop-not yesil">Liste fiyatına göre toplam indirim: %{fmt(s.indirimOrani, 1)} (liste {TL(s.listeFiyatKdvDahil)} → ödenen {TL(s.birimFiyatKdvDahil)}, KDV dahil, fatura birimi başına)</p>
             )}

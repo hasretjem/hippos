@@ -93,8 +93,9 @@ export function malzemeDetayi(satir) {
   const firmaMap = new Map();
   liste.forEach((a) => {
     const ad = a.fi || '(firma yok)';
-    if (!firmaMap.has(ad)) firmaMap.set(ad, { ad, adet: 0, min: Infinity, maks: 0, miktar: 0, tutar: 0, son: null });
+    if (!firmaMap.has(ad)) firmaMap.set(ad, { ad, adet: 0, min: Infinity, maks: 0, miktar: 0, tutar: 0, son: null, urunAdlari: new Set() });
     const g = firmaMap.get(ad);
+    if (a.ua) g.urunAdlari.add(a.ua);
     g.adet += 1;
     g.min = Math.min(g.min, a.f);
     g.maks = Math.max(g.maks, a.f);
@@ -106,7 +107,7 @@ export function malzemeDetayi(satir) {
   });
   // Renk sırası sabit: en çok alım yapılan firma ilk renk
   const firmalar = [...firmaMap.values()]
-    .map((g) => ({ ...g, ortalama: g.miktar > 0 ? g.tutar / g.miktar : null }))
+    .map((g) => ({ ...g, urunAdlari: [...g.urunAdlari], ortalama: g.miktar > 0 ? g.tutar / g.miktar : null }))
     .sort((a, b) => b.adet - a.adet || a.ad.localeCompare(b.ad, 'tr'));
   const fiyatlar = liste.map((a) => a.f);
   return {
@@ -115,4 +116,13 @@ export function malzemeDetayi(satir) {
     min: Math.min(...fiyatlar),
     maks: Math.max(...fiyatlar),
   };
+}
+
+// Uzun firma unvanını kısaltır: "METRO GROSMARKET BAKIRKÖY ALIŞVERİŞ HİZMETLERİ TİC. LTD. ŞTİ." → "METRO GROSMARKET BAKIRKÖY"
+const UNVAN = /\s+(TÜK\.?|HZR\.?|SAN\.?|SANAYİ|SANAYI|TİC\.?|TIC\.?|TİCARET|TICARET|LTD\.?|LİMİTED|LIMITED|A\.?Ş\.?|ANONİM|ANONIM|ŞTİ\.?|STI\.?|ALIŞVERİŞ|ALISVERIS|HİZMETLERİ|HIZMETLERI|PAZ\.?|PAZARLAMA|DAĞ\.?|DAĞITIM|İNŞ\.?|İNŞAAT|İTH\.?|İHR\.?|VE|MAĞAZACILIK|GIDA)(\s|$|\.)/i;
+export function kisaFirma(ad) {
+  const s = String(ad || '').trim().replace(/\.(?=[^\s.])/g, '. ');
+  const m = s.match(UNVAN);
+  const kisa = m && m.index > 2 ? s.slice(0, m.index).trim() : s;
+  return kisa.length > 34 ? `${kisa.slice(0, 32)}…` : kisa;
 }
