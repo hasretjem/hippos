@@ -480,7 +480,8 @@
      ===================================================================== */
   body:has(.tb-modal-overlay, .tb-bosvar-prompt-overlay, .ds-modal-overlay, .cr-modal-overlay, .cr-photo-modal-overlay,
            .st-modal-overlay, .gm-overlay, .gm-picker-overlay, .gp-overlay, .gs-modal-overlay, .ipm-overlay, .pr-modal-overlay,
-           .ss-modal-overlay, .sse-modal-overlay, .m2-modal-bg, .gsp-ort, .rp-ort, .ds-msepet-ortu, .tb-menu) .mnav { display: none; }
+           .ss-modal-overlay, .sse-modal-overlay, .m2-modal-bg, .gsp-ort, .rp-ort, .ds-msepet-ortu, .tb-menu,
+           .um-perde, .by-perde, .rc-pop-perde) .mnav { display: none; }
 
   /* Masalar > Mutfağa Not > Ekmek Gönderme: ad / miktar / stok tek satırda, uyarı altında */
   .tb-ekmek-form { grid-template-columns: minmax(0, 1fr) 64px auto; gap: 8px; }

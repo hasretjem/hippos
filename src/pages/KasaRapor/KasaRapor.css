@@ -107,3 +107,8 @@
   .kr-satir { grid-template-columns: 22px 1fr auto; }
   .kr-yuzde { display: none; }
 }
+
+/* Rapor pencereleri body'ye taşındı (alt menünün üstünde açılsın): sayfa kabuğunun temel stilleri onlara da */
+.um-perde, .by-perde { z-index: 3000 !important; color: #1f2326 !important; font-family: 'Inter', -apple-system, 'Segoe UI', Roboto, sans-serif; font-variant-numeric: tabular-nums; }
+.um-perde *, .um-perde *::before, .um-perde *::after, .by-perde *, .by-perde *::before, .by-perde *::after { box-sizing: border-box; }
+.um-perde :is(h1, h2, h3, p, b, strong, small, span, em), .by-perde :is(h1, h2, h3, p, b, strong, small, span, em) { color: inherit; margin: 0; }

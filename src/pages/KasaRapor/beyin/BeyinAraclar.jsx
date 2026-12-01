@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useMemo, useState } from 'react';
 import { X, Trash2, Plus, Save } from 'lucide-react';
 import Kategori from './Kategori';
@@ -752,7 +753,7 @@ export default function BeyinArac({ arac, d, model, setD, onKapat, onAc, onYenil
   else if (arac.id === 'eslestirme') icerik = <Eslestirme d={d} model={model} setD={setD} baslangic={arac.urun} />;
   else if (arac.id === 'notlar') icerik = <Notlar d={d} model={model} onYenile={onYenile} />;
   else if (arac.id === 'ayarlar') icerik = <Ayarlar d={d} model={model} setD={setD} />;
-  return (
+  return createPortal(
     <div className="by-perde" onClick={onKapat} role="presentation">
       <div className="by-pencere" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <header>
@@ -761,6 +762,7 @@ export default function BeyinArac({ arac, d, model, setD, onKapat, onAc, onYenil
         </header>
         <div className="by-pencere-govde">{icerik}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

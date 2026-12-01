@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw, Search, X } from 'lucide-react';
 import { bugunIso, kisaFirma, malzemeDetayi, maliyetSatirlari } from './maliyetHesap';
@@ -250,7 +251,8 @@ function MalzemeDetay({ satir, onKapat }) {
     return () => window.removeEventListener('keydown', k);
   }, [onKapat]);
 
-  return (
+  // Pencere body'ye taşınır: sayfa kabuğu (kr-shell) kendi katmanında olduğu için alt menünün üstüne çıkamıyordu
+  return createPortal(
     <div className="um-perde" onClick={onKapat}>
       <div className="um-modal" onClick={(e) => e.stopPropagation()}>
         <header className="um-m-bas">
@@ -380,7 +382,8 @@ function MalzemeDetay({ satir, onKapat }) {
           </table>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

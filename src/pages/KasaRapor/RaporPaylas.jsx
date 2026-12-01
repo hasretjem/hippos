@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import html2canvas from 'html2canvas';
 import { Copy, Check, Download, Share2, X } from 'lucide-react';
@@ -113,7 +114,7 @@ export default function RaporPaylas({ rapor, zaman, kapaliTurler, onKapat }) {
     try { await navigator.share({ files: [dosya] }); } catch { /* kullanıcı vazgeçti */ }
   }
 
-  return (
+  return createPortal(
     <div className="gsp-ort" onClick={onKapat}>
       <div className="gsp-pen" role="dialog" aria-modal="true" aria-label="Alacak borç görseli" onClick={(e) => e.stopPropagation()}>
         <div className="gsp-bas">
@@ -133,6 +134,7 @@ export default function RaporPaylas({ rapor, zaman, kapaliTurler, onKapat }) {
         </div>
         <div className="gsp-sahne" aria-hidden="true"><div ref={kartRef}><RaporKarti rapor={rapor} zaman={zaman} kapaliTurler={kapaliTurler} /></div></div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
