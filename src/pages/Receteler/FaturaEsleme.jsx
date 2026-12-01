@@ -250,7 +250,7 @@ export default function FaturaEsleme({ onYenile, bildir }) {
       {faturalar && bolum === 'sozluk' && (
         <div className="m2-table-wrap">
           <p className="m2-hint" style={{ marginTop: 0 }}>Malzemeyi veya çarpanı değiştirip Kaydet'e basınca o kalemin geçmişteki tüm fiyatları yeniden hesaplanır.</p>
-          <table className="m2-table rc-esle-tablo">
+          <table className="m2-table rc-esle-tablo rc-sozluk-tablo">
             <thead>
               <tr><th>Tedarikçi</th><th>Ürün</th><th style={{ minWidth: 220 }}>Malzeme</th><th>Çarpan</th><th /></tr>
             </thead>

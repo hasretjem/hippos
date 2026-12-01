@@ -101,3 +101,61 @@
 .um-firma { max-width: 230px; }
 .um-ipucu { white-space: normal; max-width: 280px; }
 .um-ipucu-ad { font-size: 11px !important; opacity: 0.85; }
+
+/* ========== TELEFON: Ürün Maliyetleri kart görünümü (masaüstünü etkilemez) ========== */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+  .um-filtre { gap: 6px; }
+  .um-bosluk { display: none; }
+  .um-ara { flex: 1 1 100%; }
+  .um-ara input { width: 100%; font-size: 16px; }
+  .um-kpi b { font-size: 18px; }
+  .um-tablo-kap { background: transparent; border: 0; overflow: visible !important; }
+  .um-tablo, .um-tablo tbody { display: block; width: 100%; }
+  .um-tablo thead { display: none; }
+  .um-tablo tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; background: #fff; border: 2px solid #dee2e6; border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
+  .um-tablo td { display: block; padding: 0 !important; border: 0 !important; white-space: normal !important; text-align: left !important; min-width: 0 !important; max-width: none !important; font-size: 14px; }
+  .um-tablo td::before { display: block; font-size: 10px; font-weight: 800; letter-spacing: 0.03em; color: #e94f37 !important; margin-bottom: 1px; }
+  .um-tablo tbody tr:hover td { background: transparent; }
+  .um-tablo td small { display: inline !important; margin-left: 4px; }
+
+  /* Ana liste: 1 malzeme | 2 son alış | 3 firma | 4 son fiyat | 5 kıyas | 6 değişim | 7 en ucuz | 8 ort | 9 alış | 10 toplam */
+  .um-t-ana td:nth-child(1) { grid-column: 1 / -1; font-size: 16px; }
+  .um-t-ana td:nth-child(2)::before { content: 'SON ALIŞ'; }
+  .um-t-ana td:nth-child(3)::before { content: 'FİRMA'; }
+  .um-t-ana td:nth-child(4)::before { content: 'SON FİYAT'; }
+  .um-t-ana td:nth-child(5)::before { content: 'KIYAS FİYATI'; }
+  .um-t-ana td:nth-child(6)::before { content: 'DEĞİŞİM'; }
+  .um-t-ana td:nth-child(7)::before { content: 'EN UCUZ (90 GÜN)'; }
+  .um-t-ana td:nth-child(8)::before { content: 'ORTALAMA'; }
+  .um-t-ana td:nth-child(9)::before { content: 'ALIŞ SAYISI'; }
+  .um-t-ana td:nth-child(10)::before { content: 'TOPLAM'; }
+
+  /* Firma karşılaştırması: 1 firma | 2 ürün adı | 3 alış | 4 son | 5 ort | 6 min | 7 maks | 8 son alış */
+  .um-t-firma td:nth-child(1), .um-t-firma td:nth-child(2) { grid-column: 1 / -1; }
+  .um-t-firma td:nth-child(2)::before { content: 'FATURADAKİ ÜRÜN ADI'; }
+  .um-t-firma td:nth-child(3)::before { content: 'ALIŞ'; }
+  .um-t-firma td:nth-child(4)::before { content: 'SON FİYAT'; }
+  .um-t-firma td:nth-child(5)::before { content: 'ORTALAMA'; }
+  .um-t-firma td:nth-child(6)::before { content: 'EN DÜŞÜK'; }
+  .um-t-firma td:nth-child(7)::before { content: 'EN YÜKSEK'; }
+  .um-t-firma td:nth-child(8)::before { content: 'SON ALIŞ'; }
+
+  /* Tüm alışlar: 1 tarih | 2 firma | 3 ürün adı | 4 fatura no | 5 miktar | 6 tutar | 7 liste | 8 indirim | 9 ödenen | 10 değişim */
+  .um-t-alis td:nth-child(3) { grid-column: 1 / -1; }
+  .um-t-alis td:nth-child(1)::before { content: 'TARİH'; }
+  .um-t-alis td:nth-child(2)::before { content: 'FİRMA'; }
+  .um-t-alis td:nth-child(3)::before { content: 'FATURADAKİ ÜRÜN ADI'; }
+  .um-t-alis td:nth-child(4)::before { content: 'FATURA NO'; }
+  .um-t-alis td:nth-child(5)::before { content: 'MİKTAR'; }
+  .um-t-alis td:nth-child(6)::before { content: 'TUTAR (KDV DAHİL)'; }
+  .um-t-alis td:nth-child(7)::before { content: 'LİSTE FİYATI'; }
+  .um-t-alis td:nth-child(8)::before { content: 'İNDİRİM'; }
+  .um-t-alis td:nth-child(9)::before { content: 'ÖDENEN BİRİM FİYAT'; }
+  .um-t-alis td:nth-child(10)::before { content: 'ÖNCEKİ ALIŞA GÖRE'; }
+
+  .um-urunadi { min-width: 0 !important; }
+  .um-modal { width: 100% !important; padding: 10px; }
+  .um-m-bas h2 { font-size: 20px; }
+  .um-m-kpiler b { font-size: 16px; }
+  .um-firma { max-width: none; }
+}

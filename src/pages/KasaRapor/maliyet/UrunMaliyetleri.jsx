@@ -172,7 +172,7 @@ export default function UrunMaliyetleri() {
 
       {veri && satirlar.length > 0 && (
         <div className="um-tablo-kap">
-          <table className="um-tablo">
+          <table className="um-tablo um-t-ana">
             <thead>
               <tr>
                 {basKolon('ad', 'Malzeme')}
@@ -299,7 +299,7 @@ function MalzemeDetay({ satir, onKapat }) {
 
         <h3 className="um-m-alt">Firma karşılaştırması</h3>
         <div className="um-tablo-kap kucuk">
-          <table className="um-tablo">
+          <table className="um-tablo um-t-firma">
             <thead>
               <tr>
                 <th>Firma</th>
@@ -339,7 +339,7 @@ function MalzemeDetay({ satir, onKapat }) {
 
         <h3 className="um-m-alt">Tüm alışlar</h3>
         <div className="um-tablo-kap kucuk">
-          <table className="um-tablo">
+          <table className="um-tablo um-t-alis">
             <thead>
               <tr>
                 <th>Tarih</th>
