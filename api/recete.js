@@ -613,7 +613,15 @@ export default async function handler(req, res) {
           kontrol(e2);
           const { count: kc, error: e3 } = await db.from('m2_rc_kalemler').select('id', { count: 'exact', head: true }).eq('malzeme_id', body.id);
           kontrol(e3);
-          if ((count || 0) > 0 || (kc || 0) > 0) throw new Hata(409, 'Fiyat veya reçetede kullanılan malzemenin birimi değiştirilemez');
+          if ((kc || 0) > 0) throw new Hata(409, 'Reçetede kullanılan malzemenin birimi değiştirilemez; önce reçetelerden çıkarın');
+          if ((count || 0) > 0) {
+            if (!body.birimSifirla) throw new Hata(409, 'Fiyat geçmişi olan malzemenin birimi değiştirilemez');
+            // Kullanıcı onayıyla: eski birimdeki fiyatlar ve eşlemeler silinir, kalemler yeniden eşlenmek üzere bekleyene düşer
+            const { error: d1 } = await db.from('m2_rc_fiyatlar').delete().eq('malzeme_id', body.id);
+            kontrol(d1);
+            const { error: d2 } = await db.from('m2_rc_sozluk').delete().eq('malzeme_id', body.id);
+            kontrol(d2);
+          }
         }
         const { error } = await db.from('m2_rc_malzemeler').update(satir).eq('id', body.id);
         kontrol(error);

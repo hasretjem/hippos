@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { trNorm } from './rcOrtak';
 
 // Yazarak arama yapılan seçim kutusu. secenekler: [{ id, ad, grup?, ek? }]
-export default function SecimKutusu({ secenekler, deger, onSec, yer = 'Seç…', onYeni, yeniEtiket = '+ Yeni ekle' }) {
+// onDuzenle(id) verilirse her satırın sağında ✎ çıkar (seçmeden düzenleme penceresi açar)
+export default function SecimKutusu({ secenekler, deger, onSec, yer = 'Seç…', onYeni, yeniEtiket = '+ Yeni ekle', onDuzenle }) {
   const [acik, setAcik] = useState(false);
   const [metin, setMetin] = useState('');
   const kap = useRef(null);
@@ -63,18 +64,35 @@ export default function SecimKutusu({ secenekler, deger, onSec, yer = 'Seç…',
             <div key={b.g}>
               {b.g && <div className="rc-sec-grup">{b.g}</div>}
               {b.ogeler.map((s) => (
-                <button
-                  type="button"
-                  key={s.id}
-                  className={`rc-sec-oge ${s.id === deger ? 'on' : ''}`}
-                  onClick={() => {
-                    onSec(s.id);
-                    setAcik(false);
-                  }}
-                >
-                  <span>{s.ad}</span>
-                  {s.ek && <small>{s.ek}</small>}
-                </button>
+                <div key={s.id} className="rc-sec-satir">
+                  <button
+                    type="button"
+                    className={`rc-sec-oge ${s.id === deger ? 'on' : ''}`}
+                    onClick={() => {
+                      onSec(s.id);
+                      setAcik(false);
+                    }}
+                  >
+                    <span>{s.ad}</span>
+                    {s.ek && <small>{s.ek}</small>}
+                  </button>
+                  {onDuzenle && (
+                    <button
+                      type="button"
+                      className="rc-sec-duzenle"
+                      title="Malzemeyi düzenle"
+                      aria-label={`${s.ad} düzenle`}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setAcik(false);
+                        onDuzenle(s.id);
+                      }}
+                    >
+                      ✎
+                    </button>
+                  )}
+                </div>
               ))}
             </div>
           ))}

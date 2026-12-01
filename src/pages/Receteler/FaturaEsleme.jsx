@@ -12,9 +12,12 @@ export default function FaturaEsleme({ onYenile, bildir }) {
   const [faturalar, setFaturalar] = useState(null);
   const [sozluk, setSozluk] = useState([]);
   const [malzemeler, setMalzemeler] = useState([]);
+  const [tumMalzemeler, setTumMalzemeler] = useState([]);
   const [bolum, setBolum] = useState('bekleyen');
   const [yukleniyor, setYukleniyor] = useState(false);
   const [yeniMalzeme, setYeniMalzeme] = useState(null); // { ad, anahtar }
+  const [duzenleMalzeme, setDuzenleMalzeme] = useState(null); // listeden ✎ ile açılan mevcut malzeme
+  const malzemeDuzenle = (id) => setDuzenleMalzeme(tumMalzemeler.find((m) => m.id === id) || null);
   const [ilerleme, setIlerleme] = useState(null); // { gonderilen, toplam }
   const [ozetKutu, setOzetKutu] = useState(null); // son yüklemenin özeti
   const [topluEsleniyor, setTopluEsleniyor] = useState(false);
@@ -26,6 +29,7 @@ export default function FaturaEsleme({ onYenile, bildir }) {
       setFaturalar(x.faturalar);
       setSozluk(s.kayitlar);
       setMalzemeler(m.malzemeler.filter((z) => z.aktif));
+      setTumMalzemeler(m.malzemeler);
     } catch (e) {
       bildir(e.message, true);
     }
@@ -236,7 +240,7 @@ export default function FaturaEsleme({ onYenile, bildir }) {
                 <tr><td colSpan={7} className="m2-empty">{faturalar.length ? 'Eşleme bekleyen kalem yok.' : 'Henüz fatura yüklenmedi. XML veya ZIP yükleyin.'}</td></tr>
               )}
               {bekleyenler.map((g) => (
-                <EsleSatiri key={g.anahtar} g={g} malzemeler={malzemeler} oneri={oneriler.get(g.anahtar)} bilinenFiyatlar={bilinenFiyatlar} onYeniMalzeme={() => setYeniMalzeme(g)} yeniSecilen={yeniMalzeme && yeniMalzeme.sonuc && yeniMalzeme.anahtar === g.anahtar ? yeniMalzeme.sonuc : null} onYeniTuketildi={() => setYeniMalzeme(null)}
+                <EsleSatiri key={g.anahtar} g={g} malzemeler={malzemeler} oneri={oneriler.get(g.anahtar)} bilinenFiyatlar={bilinenFiyatlar} onYeniMalzeme={() => setYeniMalzeme(g)} onMalzemeDuzenle={malzemeDuzenle} yeniSecilen={yeniMalzeme && yeniMalzeme.sonuc && yeniMalzeme.anahtar === g.anahtar ? yeniMalzeme.sonuc : null} onYeniTuketildi={() => setYeniMalzeme(null)}
                   onKaydet={async (body) => {
                     try {
                       const j = await rcApi('xmlSatirEsle', { method: 'POST', body: { xmlId: g.xmlId, satirNo: g.satirNo, ...body } });
@@ -263,7 +267,7 @@ export default function FaturaEsleme({ onYenile, bildir }) {
             <tbody>
               {sozluk.length === 0 && <tr><td colSpan={5} className="m2-empty">Sözlük boş.</td></tr>}
               {sozluk.map((k) => (
-                <SozlukSatiri key={`${k.id}|${k.malzemeId}|${k.carpan}|${k.yoksay}`} k={k} malzemeler={malzemeler} onSil={() => sozlukSil(k.id)}
+                <SozlukSatiri key={`${k.id}|${k.malzemeId}|${k.carpan}|${k.yoksay}`} k={k} malzemeler={malzemeler} onMalzemeDuzenle={malzemeDuzenle} onSil={() => sozlukSil(k.id)}
                   onKaydet={async (body) => {
                     try {
                       const j = await rcApi('sozlukGuncelle', { method: 'POST', body: { id: k.id, ...body } });
@@ -280,6 +284,19 @@ export default function FaturaEsleme({ onYenile, bildir }) {
         </div>
       )}
 
+      {duzenleMalzeme && (
+        <MalzemeFormu
+          m={duzenleMalzeme}
+          bildir={bildir}
+          onKapat={() => setDuzenleMalzeme(null)}
+          onKaydedildi={async () => {
+            setDuzenleMalzeme(null);
+            bildir('Malzeme güncellendi');
+            await yukle();
+            onYenile();
+          }}
+        />
+      )}
       {yeniMalzeme && !yeniMalzeme.sonuc && (
         <MalzemeFormu
           m={{ ad: yeniMalzeme.urunAdi, birim: 'kg', fire: 0, tur: 'malzeme', aktif: true }}
@@ -295,7 +312,7 @@ export default function FaturaEsleme({ onYenile, bildir }) {
   );
 }
 
-function EsleSatiri({ g, malzemeler, oneri, bilinenFiyatlar, onKaydet, onYeniMalzeme, yeniSecilen, onYeniTuketildi }) {
+function EsleSatiri({ g, malzemeler, oneri, bilinenFiyatlar, onKaydet, onYeniMalzeme, onMalzemeDuzenle, yeniSecilen, onYeniTuketildi }) {
   const [malzemeId, setMalzemeId] = useState(oneri ? oneri.id : '');
   const [carpan, setCarpan] = useState(oneri && oneri.carpan ? String(oneri.carpan).replace('.', ',') : '');
   const [oneriAktif, setOneriAktif] = useState(!!oneri);
@@ -375,7 +392,7 @@ function EsleSatiri({ g, malzemeler, oneri, bilinenFiyatlar, onKaydet, onYeniMal
             </div>
 
             <div className="rc-mk-malzeme">
-              <SecimKutusu secenekler={secenekler} deger={malzemeId} onSec={sec} yer="Malzeme seç…" onYeni={onYeniMalzeme} yeniEtiket="+ Yeni malzeme tanımla" />
+              <SecimKutusu secenekler={secenekler} deger={malzemeId} onSec={sec} yer="Malzeme seç…" onYeni={onYeniMalzeme} yeniEtiket="+ Yeni malzeme tanımla" onDuzenle={onMalzemeDuzenle} />
               {oneriAktif && malzemeId && <span className="rc-mk-oneri">öneri</span>}
             </div>
 
@@ -458,7 +475,7 @@ function EsleSatiri({ g, malzemeler, oneri, bilinenFiyatlar, onKaydet, onYeniMal
         <div className="rc-sonuk">{tarihTR(g.ornekTarih)}</div>
       </td>
       <td className="rc-hucre-sec">
-        <SecimKutusu secenekler={secenekler} deger={malzemeId} onSec={sec} yer="Malzeme seç…" onYeni={onYeniMalzeme} yeniEtiket="+ Yeni malzeme tanımla" />
+        <SecimKutusu secenekler={secenekler} deger={malzemeId} onSec={sec} yer="Malzeme seç…" onYeni={onYeniMalzeme} yeniEtiket="+ Yeni malzeme tanımla" onDuzenle={onMalzemeDuzenle} />
         {oneriAktif && malzemeId && <div className="rc-oneri">öneri · {oneri.neden}</div>}
       </td>
       <td>
@@ -505,7 +522,7 @@ function EsleSatiri({ g, malzemeler, oneri, bilinenFiyatlar, onKaydet, onYeniMal
   );
 }
 
-function SozlukSatiri({ k, malzemeler, onKaydet, onSil }) {
+function SozlukSatiri({ k, malzemeler, onKaydet, onSil, onMalzemeDuzenle }) {
   const [malzemeId, setMalzemeId] = useState(k.malzemeId || '');
   const [carpan, setCarpan] = useState(k.yoksay ? '' : String(k.carpan).replace('.', ','));
   const [yoksay, setYoksay] = useState(k.yoksay);
@@ -520,7 +537,7 @@ function SozlukSatiri({ k, malzemeler, onKaydet, onSil }) {
       <td>{k.tedarikci}</td>
       <td>{k.urunAdi} {k.urunKodu && <small className="rc-sonuk">({k.urunKodu})</small>}</td>
       <td className="rc-hucre-sec">
-        {yoksay ? <span className="rc-sonuk">yoksayılıyor</span> : <SecimKutusu secenekler={secenekler} deger={malzemeId} onSec={setMalzemeId} yer="Malzeme seç…" />}
+        {yoksay ? <span className="rc-sonuk">yoksayılıyor</span> : <SecimKutusu secenekler={secenekler} deger={malzemeId} onSec={setMalzemeId} yer="Malzeme seç…" onDuzenle={onMalzemeDuzenle} />}
         <label className="rc-yoksay-sec">
           <input type="checkbox" checked={yoksay} onChange={(e) => setYoksay(e.target.checked)} /> yoksay
         </label>

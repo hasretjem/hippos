@@ -248,6 +248,11 @@ export function MalzemeFormu({ m, onKapat, onKaydedildi, bildir }) {
   const [kategoriler, setKategoriler] = useState(null);
   const [yeniKat, setYeniKat] = useState(null); // { ad, emoji }
   const [katDuzenle, setKatDuzenle] = useState(false);
+  // Fiyat geçmişi / reçetede kullanım varsa birim kilitli (eski ₺/kg fiyatlar yanlış anlama gelmesin)
+  const fiyatVar = !!m.id && (m.kayitSayisi || 0) > 0;
+  const recetede = m.id && m.kullanan && m.kullanan.length ? m.kullanan : [];
+  const [birimSifirla, setBirimSifirla] = useState(false);
+  const birimKilitli = !!m.id && (recetede.length > 0 || (fiyatVar && !birimSifirla));
   const gecmis = useRef([]); // ad alanı için geri al
   const sonYazma = useRef(0);
 
@@ -305,7 +310,9 @@ export function MalzemeFormu({ m, onKapat, onKaydedildi, bildir }) {
 
   async function kaydet() {
     try {
-      const j = await rcApi('malzemeKaydet', { method: 'POST', body: { id: m.id, ad: f.ad, birim: f.birim, fireYuzde: f.fire, tur: f.tur, aktif: f.aktif, kategoriId: f.kategoriId } });
+      const birimDegisti = m.id && f.birim !== m.birim;
+      if (birimDegisti && birimSifirla && !window.confirm(`"${m.ad}" birimi ${m.birim} → ${f.birim} olacak. Bu malzemenin ${m.kayitSayisi} fiyat kaydı ve sözlük eşlemeleri silinecek; ilgili fatura kalemleri "Eşleme bekleyen" listesine geri düşecek. Devam edilsin mi?`)) return;
+      const j = await rcApi('malzemeKaydet', { method: 'POST', body: { id: m.id, ad: f.ad, birim: f.birim, fireYuzde: f.fire, tur: f.tur, aktif: f.aktif, kategoriId: f.kategoriId, birimSifirla: !!(birimDegisti && birimSifirla) } });
       onKaydedildi(j.id);
     } catch (e) {
       setHata(e.message);
@@ -331,11 +338,26 @@ export function MalzemeFormu({ m, onKapat, onKaydedildi, bildir }) {
         <button type="button" className="rc-ad-btn" title="Yapıştır" aria-label="Yapıştır" onClick={yapistir}>📋</button>
       </div>
       <label className="m2-label">Birim (fiyat bu birim başınadır)</label>
-      <select className="m2-select" value={f.birim} onChange={(e) => setF({ ...f, birim: e.target.value })}>
+      <select className="m2-select" value={f.birim} disabled={birimKilitli} onChange={(e) => setF({ ...f, birim: e.target.value })}>
         <option value="kg">kg — reçetede gram</option>
         <option value="lt">lt — reçetede ml</option>
         <option value="adet">adet</option>
       </select>
+      {m.id && recetede.length > 0 && (
+        <div className="rc-birim-kilit">🔒 Bu malzeme reçetelerde kullanılıyor ({recetede.slice(0, 4).join(', ')}{recetede.length > 4 ? '…' : ''}). Birimi değiştirmek için önce reçetelerden çıkarın.</div>
+      )}
+      {m.id && !recetede.length && fiyatVar && !birimSifirla && (
+        <div className="rc-birim-kilit">
+          🔒 Bu malzemenin {m.kayitSayisi} fiyat kaydı var; birim değişirse eski fiyatlar yanlış anlama gelir.
+          <button type="button" className="rc-birim-ac" onClick={() => setBirimSifirla(true)}>Birimi değiştir ve eski fiyatları sil</button>
+        </div>
+      )}
+      {birimSifirla && (
+        <div className="rc-birim-kilit uyari">
+          Birimi seçip Kaydet'e basınca bu malzemenin fiyat geçmişi ve sözlük eşlemeleri silinir; fatura kalemleri yeniden eşlenmek üzere "Eşleme bekleyen" listesine düşer.
+          <button type="button" className="rc-birim-ac" onClick={() => { setBirimSifirla(false); setF((o) => ({ ...o, birim: m.birim })); }}>Vazgeç</button>
+        </div>
+      )}
       <label className="m2-label">Fire % (temizlik / pişme kaybı)</label>
       <input className="m2-input" inputMode="decimal" value={f.fire} onChange={(e) => setF({ ...f, fire: e.target.value })} />
       <label className="m2-label rc-kat-baslik">
