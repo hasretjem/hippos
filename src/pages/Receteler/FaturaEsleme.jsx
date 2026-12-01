@@ -4,7 +4,7 @@ import SecimKutusu from './SecimKutusu';
 import useIsMobile from '../../hooks/useIsMobile';
 import { kisaFirma } from '../KasaRapor/maliyet/maliyetHesap';
 import { MalzemeFormu } from './HamMaddeler';
-import { carpanOner, fiyatFmt, fmt, malzemeOner, paketCoz, paketSecenekleri, rcApi, sayi, tarihTR, TL, xmlDosyalariniYukle } from './rcOrtak';
+import { carpanOner, fiyatFmt, fmt, malzemeOner, olcuBirimiMi, paketCoz, paketSecenekleri, rcApi, sayi, tarihTR, TL, xmlDosyalariniYukle } from './rcOrtak';
 
 // Fatura kalemlerini ham maddelere bağlar. Aynı tedarikçi + ürün bir kez eşlenir; sözlüğe yazılır ve
 // o kalemi taşıyan tüm faturalar (ileride yüklenecekler dahil) otomatik fiyatlanır.
@@ -325,7 +325,8 @@ function EsleSatiri({ g, malzemeler, oneri, bilinenFiyatlar, onKaydet, onYeniMal
 
   const c = sayi(carpan);
   const fiyat = malzeme && c > 0 && g.ornekFiyat ? g.ornekFiyat / c : null;
-  const paketSec = malzeme ? paketSecenekleri(g.urunAdi, malzeme.birim) : [];
+  // Fatura birimi kg/lt ise fiyat zaten o birim başına: koli/tek seçeneği gösterilmez
+  const paketSec = malzeme && !olcuBirimiMi(g.birimKodu) ? paketSecenekleri(g.urunAdi, malzeme.birim) : [];
   // Mevcut son fiyattan 3 kat sapma → büyük ihtimalle çarpan yanlış
   const supheliFiyat = fiyat != null && malzeme && malzeme.fiyat > 0 && (fiyat / malzeme.fiyat > 3 || fiyat / malzeme.fiyat < 1 / 3);
 
@@ -566,9 +567,14 @@ export function DetayPenceresi({ g, malzeme, carpan, onKapat, onUygula }) {
         boyBirim = p.boy.birim;
       }
     }
+    // Fatura birimi kg/lt: 1 fatura birimi = 1 kg (veya 1 lt)
+    if (olcuBirimiMi(g.birimKodu)) {
+      const lt = ['LTR', 'MLT'].includes(String(g.birimKodu).toUpperCase());
+      return { mod: 'tek', paketAdet: '1', boyDeger: '1', boyBirim: lt ? 'lt' : 'kg' };
+    }
     const sec = malzeme ? paketSecenekleri(g.urunAdi, malzeme.birim) : [];
     const tekSecili = sec.length > 1 && Math.abs(carpan - sec[1].carpan) < 1e-9;
-    return { mod: p && p.adet > 1 && !tekSecili ? 'koli' : 'tek', paketAdet: p && p.adet > 1 ? String(p.adet) : '1', boyDeger, boyBirim };
+    return { mod: p && p.adet > 1 && !tekSecili && !olcuBirimiMi(g.birimKodu) ? 'koli' : 'tek', paketAdet: p && p.adet > 1 ? String(p.adet) : '1', boyDeger, boyBirim };
   }, [g.urunAdi, malzeme, carpan]);
   const [mod, setMod] = useState(ilk.mod);
   const [koliPaket, setKoliPaket] = useState('1');
@@ -688,6 +694,7 @@ export function DetayPenceresi({ g, malzeme, carpan, onKapat, onUygula }) {
 
         <section className="rc-pop-bolum">
           <h4>Paket hesabı{malzeme ? ` → ${malzeme.ad} (${malzeme.birim})` : ''}</h4>
+          {olcuBirimiMi(g.birimKodu) && <p className="rc-pop-not yesil">Faturanın birimi {String(g.birimKodu).toUpperCase().startsWith('L') || String(g.birimKodu).toUpperCase() === 'MLT' ? 'litre' : 'kilogram'}: fiyat zaten bu birim başına, çarpan 1. Paket bilgisi hesaba girmez.</p>}
           <div className="rc-pop-mod">
             <span>Faturadaki fiyat neyin fiyatı?</span>
             <button type="button" className={mod === 'koli' ? 'on' : ''} onClick={() => setMod('koli')}>Koli / paket</button>

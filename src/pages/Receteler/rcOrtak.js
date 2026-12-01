@@ -203,6 +203,8 @@ export function addanCarpan(urunAdi, malzemeBirimi) {
 
 const yuvarla4 = (n) => Math.round(n * 10000) / 10000;
 const OLCU_BIRIMLERI = new Set(['KGM', 'GRM', 'LTR', 'MLT']);
+// Fatura birimi zaten ağırlık/hacim ise (kg, lt) fiyat o birim başınadır; koli/tek seçeneği anlamsızdır
+export const olcuBirimiMi = (kod) => OLCU_BIRIMLERI.has(String(kod || '').toUpperCase());
 // Fatura birimi paketin tamamı (koli/paket/kutu)
 const PAKET_BIRIMLERI = new Set(['PK', 'PA', 'BX', 'CT', 'CS', 'XBX', 'XPK', 'XPA', 'XCT', 'XCS', 'KOL', 'KOLI', 'PAK', 'PAKET']);
 export const paketBirimiMi = (kod, ad) => PAKET_BIRIMLERI.has(String(kod || '').toUpperCase()) || /koli|paket|kutu/i.test(String(ad || ''));
