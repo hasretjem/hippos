@@ -897,6 +897,14 @@ export default async function handler(req, res) {
           const { error } = await db.from('m2_rc_xml').update({ satirlar: g.satirlar, detay: g.detay, tedarikci_ad: g.tedarikci_ad, toplam_kdv_dahil: g.toplam_kdv_dahil, odenecek: g.odenecek }).eq('ettn', g.ettn);
           kontrol(error);
         }
+        // Tedarikçi adı düzeldiyse (ör. eskiden "Türkiye" okunan şahıs şirketleri) sözlükteki ad da güncellensin
+        for (const g of degisen) {
+          const e = eskiMap.get(g.ettn);
+          if (g.tedarikci_vkn && g.tedarikci_ad && e && e.tedarikci_ad !== g.tedarikci_ad) {
+            const { error } = await db.from('m2_rc_sozluk').update({ tedarikci_ad: g.tedarikci_ad }).eq('tedarikci_vkn', g.tedarikci_vkn).neq('tedarikci_ad', g.tedarikci_ad);
+            kontrol(error);
+          }
+        }
         if (degisen.length) {
           const sozluk = await sozlukOku();
           await fiyatlariIsle(degisen, sozluk, true);

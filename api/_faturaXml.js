@@ -15,6 +15,30 @@ export function cozEntity(s) {
     .replace(/&amp;/g, '&');
 }
 
+// Satıcı/alıcı adı: önce firma adı (PartyName), yoksa şahıs adı soyadı (Person).
+// Adres içindeki ülke/şehir adları (Country/Name "Türkiye" gibi) asla firma adı sayılmaz.
+export function tarafAdi(blok) {
+  const al = (re) => {
+    const m = blok.match(re);
+    return m && m[1].trim() ? cozEntity(m[1].trim()) : '';
+  };
+  const firma = al(/<cac:PartyName>\s*<cbc:Name>([^<]*)<\/cbc:Name>/);
+  if (firma) return firma;
+  const kisi = blok.match(/<cac:Person>([\s\S]*?)<\/cac:Person>/);
+  if (kisi) {
+    const parca = (t) => {
+      const m = kisi[1].match(new RegExp(`<cbc:${t}>([^<]*)<\/cbc:${t}>`));
+      return m ? cozEntity(m[1].trim()) : '';
+    };
+    const ad = [parca('Title'), parca('FirstName'), parca('MiddleName'), parca('FamilyName')].filter(Boolean).join(' ');
+    if (ad) return ad;
+  }
+  // Son çare: adres/ülke blokları çıkarılmış hâlde ilk Name
+  const temiz = blok.replace(/<cac:(PostalAddress|Country|AddressCountry|PhysicalLocation|PartyTaxScheme)>[\s\S]*?<\/cac:\1>/g, '');
+  const son = temiz.match(/<cbc:Name>([^<]*)<\/cbc:Name>/);
+  return son && son[1].trim() ? cozEntity(son[1].trim()) : null;
+}
+
 export function xmlGetTag(xml, tag) {
   const re = new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`);
   const m = xml.match(re);
@@ -37,8 +61,7 @@ function parseInvoiceHeader(xml) {
   let supplierName = null;
   let supplierVkn = null;
   if (supplierBlock) {
-    const nameMatch = supplierBlock[1].match(/<cbc:Name>([^<]*)<\/cbc:Name>/);
-    supplierName = nameMatch ? cozEntity(nameMatch[1].trim()) : null;
+    supplierName = tarafAdi(supplierBlock[1]);
     const vknMatch = supplierBlock[1].match(/<cbc:ID\s+schemeID="(?:VKN|TCKN)">([^<]*)<\/cbc:ID>/);
     supplierVkn = vknMatch ? vknMatch[1].trim() : null;
   }
@@ -47,8 +70,7 @@ function parseInvoiceHeader(xml) {
   let customerName = null;
   let customerVkn = null;
   if (customerBlock) {
-    const nameMatch = customerBlock[1].match(/<cbc:Name>([^<]*)<\/cbc:Name>/);
-    customerName = nameMatch ? cozEntity(nameMatch[1].trim()) : null;
+    customerName = tarafAdi(customerBlock[1]);
     const vknMatch = customerBlock[1].match(/<cbc:ID\s+schemeID="(?:VKN|TCKN)">([^<]*)<\/cbc:ID>/);
     customerVkn = vknMatch ? vknMatch[1].trim() : null;
   }
