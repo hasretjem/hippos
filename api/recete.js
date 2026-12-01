@@ -365,6 +365,13 @@ export default async function handler(req, res) {
     }
 
     // ---------- Malzemeler ve fiyat değişimi ----------
+    // Malzeme kategorileri (emoji'li haplar)
+    if (resource === 'kategoriler' && req.method === 'GET') {
+      const { data, error } = await db.from('m2_rc_kategoriler').select('id,ad,emoji,ambalaj,sira').order('sira').order('ad');
+      kontrol(error);
+      return res.status(200).json({ kategoriler: data || [] });
+    }
+
     if (resource === 'malzemeler' && req.method === 'GET') {
       const [v, urunler, gecmisHepsi] = await Promise.all([
         veriYukle(),
@@ -391,6 +398,7 @@ export default async function handler(req, res) {
           birim: m.birim,
           fire: Number(m.fire_yuzde) || 0,
           tur: m.tur,
+          kategoriId: m.kategori_id || null,
           aktif: m.aktif,
           fiyat: f ? Number(f.birim_fiyat) : null,
           fiyatTarihi: f ? f.tarih : null,
@@ -583,8 +591,18 @@ export default async function handler(req, res) {
       if (!['kg', 'lt', 'adet'].includes(body.birim)) throw new Hata(400, 'Birim kg, lt veya adet olmalı');
       const fire = sayi(body.fireYuzde);
       if (fire < 0 || fire >= 100) throw new Hata(400, 'Fire % 0-99 arasında olmalı');
-      const tur = body.tur === 'ambalaj' ? 'ambalaj' : 'malzeme';
+      let tur = body.tur === 'ambalaj' ? 'ambalaj' : 'malzeme';
+      let kategoriId = null;
+      if (body.kategoriId) {
+        if (!uuidMi(body.kategoriId)) throw new Hata(400, 'Kategori geçersiz');
+        const { data: kat, error: ke } = await db.from('m2_rc_kategoriler').select('id,ambalaj').eq('id', body.kategoriId).maybeSingle();
+        kontrol(ke);
+        if (!kat) throw new Hata(404, 'Kategori bulunamadı');
+        kategoriId = kat.id;
+        tur = kat.ambalaj ? 'ambalaj' : 'malzeme'; // Ambalaj kategorisi reçetede ambalaj sayılır
+      }
       const satir = { ad, birim: body.birim, fire_yuzde: fire, tur, aktif: body.aktif !== false };
+      if (body.kategoriId !== undefined) satir.kategori_id = kategoriId;
       if (body.id) {
         if (!uuidMi(body.id)) throw new Hata(400, 'id geçersiz');
         const { data: eski, error: e1 } = await db.from('m2_rc_malzemeler').select('birim').eq('id', body.id).maybeSingle();
@@ -607,6 +625,25 @@ export default async function handler(req, res) {
       kontrol(error);
       temizle();
       return res.status(200).json({ ok: true, id: data.id });
+    }
+
+    if (resource === 'kategoriKaydet') {
+      const ad = String(body.ad || '').trim().slice(0, 40);
+      if (!ad) throw new Hata(400, 'Kategori adı gerekli');
+      const emoji = String(body.emoji || '').trim().slice(0, 16) || null;
+      const { data: son } = await db.from('m2_rc_kategoriler').select('sira').order('sira', { ascending: false }).limit(1);
+      const { data, error } = await db.from('m2_rc_kategoriler').insert({ ad, emoji, ambalaj: !!body.ambalaj, sira: ((son && son[0] && son[0].sira) || 0) + 1 }).select('id,ad,emoji,ambalaj,sira').single();
+      if (error && error.code === '23505') throw new Hata(409, 'Bu isimde bir kategori zaten var');
+      kontrol(error);
+      return res.status(200).json({ ok: true, kategori: data });
+    }
+
+    if (resource === 'kategoriSil') {
+      if (!uuidMi(body.id)) throw new Hata(400, 'id geçersiz');
+      const { error } = await db.from('m2_rc_kategoriler').delete().eq('id', body.id);
+      kontrol(error);
+      temizle();
+      return res.status(200).json({ ok: true });
     }
 
     if (resource === 'malzemeSil') {

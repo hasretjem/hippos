@@ -399,7 +399,10 @@ function EsleSatiri({ g, malzemeler, oneri, bilinenFiyatlar, onKaydet, onYeniMal
                       setCarpanBilgi({ kaynak: o.etiket, kesin: true, koli: o.tur === 'koli' && malzeme.birim === 'adet' });
                     }}
                   >
-                    {o.tur === 'koli' ? 'Koli' : 'Tek'} → {kisaFiyat(g.ornekFiyat / o.carpan)} ₺/{malzeme.birim}
+                    <span className="rc-mk-sec-ust">
+                      {o.tur === 'koli' ? 'Koli' : 'Tek'} · {o.etiket.replace(/^(Koli|Tek):\s*/, '').replace(/\s*=.*$/, '').replace(/^Tek ürün$/, '1 adet')}
+                    </span>
+                    <b>{kisaFiyat(g.ornekFiyat / o.carpan)} ₺/{malzeme.birim}</b>
                   </button>
                 ))}
               </div>

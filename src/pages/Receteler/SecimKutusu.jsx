@@ -47,6 +47,18 @@ export default function SecimKutusu({ secenekler, deger, onSec, yer = 'Seç…',
       />
       {acik && (
         <div className="rc-sec-liste">
+          {onYeni && !metin.trim() && (
+            <button
+              type="button"
+              className="rc-sec-oge yeni"
+              onClick={() => {
+                setAcik(false);
+                onYeni(metin);
+              }}
+            >
+              {yeniEtiket}
+            </button>
+          )}
           {gruplar.map((b) => (
             <div key={b.g}>
               {b.g && <div className="rc-sec-grup">{b.g}</div>}
@@ -67,7 +79,7 @@ export default function SecimKutusu({ secenekler, deger, onSec, yer = 'Seç…',
             </div>
           ))}
           {!liste.length && <div className="rc-sec-bos">Sonuç yok</div>}
-          {onYeni && (
+          {onYeni && metin.trim() && (
             <button
               type="button"
               className="rc-sec-oge yeni"

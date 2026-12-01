@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, TrendingUp, TrendingDown, Plus } from 'lucide-react';
 import { ModalKabuk } from '../Muhasebe2/m2Ortak';
 import { bugunISO, fiyatFmt, fmt, rcApi, tarihTR, trNorm, TL } from './rcOrtak';
@@ -240,12 +240,72 @@ function FiyatGecmisi({ malzeme, onKapat, onDegisti, onDuzenle, bildir }) {
   );
 }
 
+const EMOJILER = ['🥩', '🍗', '🐟', '🧀', '🥚', '🥛', '🥬', '🍅', '🥔', '🧅', '🍋', '🍓', '🥖', '🍞', '🍝', '🍚', '🫒', '🧂', '🌶️', '🍯', '🥤', '☕', '🍵', '🧃', '📦', '🧻', '🧽', '🧴', '🔥', '🛒', '⭐', '🏷️'];
+
 export function MalzemeFormu({ m, onKapat, onKaydedildi, bildir }) {
-  const [f, setF] = useState({ ad: m.ad, birim: m.birim, fire: String(m.fire || 0).replace('.', ','), tur: m.tur, aktif: m.aktif });
+  const [f, setF] = useState({ ad: m.ad, birim: m.birim, fire: String(m.fire || 0).replace('.', ','), tur: m.tur, aktif: m.aktif, kategoriId: m.kategoriId || null });
   const [hata, setHata] = useState('');
+  const [kategoriler, setKategoriler] = useState(null);
+  const [yeniKat, setYeniKat] = useState(null); // { ad, emoji }
+  const [katDuzenle, setKatDuzenle] = useState(false);
+  const gecmis = useRef([]); // ad alanı için geri al
+  const sonYazma = useRef(0);
+
+  useEffect(() => {
+    rcApi('kategoriler')
+      .then((j) => setKategoriler(j.kategoriler || []))
+      .catch(() => setKategoriler([]));
+  }, []);
+
+  const adDegistir = (yeniAd, tekAdim = false) => {
+    const simdi = Date.now();
+    // Art arda yazılan harfler tek adım sayılır; sil/yapıştır her zaman ayrı adım
+    if (tekAdim || simdi - sonYazma.current > 800) gecmis.current.push(f.ad);
+    sonYazma.current = tekAdim ? 0 : simdi;
+    setF((o) => ({ ...o, ad: yeniAd }));
+  };
+  const geriAl = () => {
+    if (!gecmis.current.length) return;
+    const onceki = gecmis.current.pop();
+    sonYazma.current = 0;
+    setF((o) => ({ ...o, ad: onceki }));
+  };
+  const yapistir = async () => {
+    try {
+      const metin = (await navigator.clipboard.readText()).trim();
+      if (metin) adDegistir(metin, true);
+    } catch {
+      setHata('Yapıştırma izni verilmedi. Alana basılı tutup "Yapıştır" diyebilirsiniz.');
+    }
+  };
+
+  const katSec = (k) => setF((o) => ({ ...o, kategoriId: o.kategoriId === k.id ? null : k.id, tur: o.kategoriId === k.id ? 'malzeme' : k.ambalaj ? 'ambalaj' : 'malzeme' }));
+  async function kategoriEkle() {
+    if (!yeniKat?.ad?.trim()) return;
+    try {
+      const j = await rcApi('kategoriKaydet', { method: 'POST', body: { ad: yeniKat.ad, emoji: yeniKat.emoji } });
+      setKategoriler((l) => [...(l || []), j.kategori]);
+      setF((o) => ({ ...o, kategoriId: j.kategori.id, tur: j.kategori.ambalaj ? 'ambalaj' : 'malzeme' }));
+      setYeniKat(null);
+      setHata('');
+    } catch (e) {
+      setHata(e.message);
+    }
+  }
+  async function kategoriSil(k) {
+    if (!window.confirm(`"${k.ad}" kategorisi silinsin mi? Bu kategorideki malzemeler kategorisiz kalır, kendileri silinmez.`)) return;
+    try {
+      await rcApi('kategoriSil', { method: 'POST', body: { id: k.id } });
+      setKategoriler((l) => l.filter((x) => x.id !== k.id));
+      if (f.kategoriId === k.id) setF((o) => ({ ...o, kategoriId: null }));
+    } catch (e) {
+      setHata(e.message);
+    }
+  }
+
   async function kaydet() {
     try {
-      const j = await rcApi('malzemeKaydet', { method: 'POST', body: { id: m.id, ad: f.ad, birim: f.birim, fireYuzde: f.fire, tur: f.tur, aktif: f.aktif } });
+      const j = await rcApi('malzemeKaydet', { method: 'POST', body: { id: m.id, ad: f.ad, birim: f.birim, fireYuzde: f.fire, tur: f.tur, aktif: f.aktif, kategoriId: f.kategoriId } });
       onKaydedildi(j.id);
     } catch (e) {
       setHata(e.message);
@@ -264,7 +324,12 @@ export function MalzemeFormu({ m, onKapat, onKaydedildi, bildir }) {
   return (
     <ModalKabuk baslik={m.id ? 'Malzemeyi düzenle' : 'Yeni malzeme'} onKapat={onKapat}>
       <label className="m2-label">Ad</label>
-      <input className="m2-input" value={f.ad} onChange={(e) => setF({ ...f, ad: e.target.value })} />
+      <div className="rc-ad-satir">
+        <input className="m2-input" value={f.ad} onChange={(e) => adDegistir(e.target.value)} />
+        <button type="button" className="rc-ad-btn" title="Sil" aria-label="Sil" disabled={!f.ad} onClick={() => adDegistir('', true)}>✕</button>
+        <button type="button" className="rc-ad-btn" title="Geri al" aria-label="Geri al" disabled={!gecmis.current.length} onClick={geriAl}>↶</button>
+        <button type="button" className="rc-ad-btn" title="Yapıştır" aria-label="Yapıştır" onClick={yapistir}>📋</button>
+      </div>
       <label className="m2-label">Birim (fiyat bu birim başınadır)</label>
       <select className="m2-select" value={f.birim} onChange={(e) => setF({ ...f, birim: e.target.value })}>
         <option value="kg">kg — reçetede gram</option>
@@ -273,11 +338,46 @@ export function MalzemeFormu({ m, onKapat, onKaydedildi, bildir }) {
       </select>
       <label className="m2-label">Fire % (temizlik / pişme kaybı)</label>
       <input className="m2-input" inputMode="decimal" value={f.fire} onChange={(e) => setF({ ...f, fire: e.target.value })} />
-      <label className="m2-label">Tür</label>
-      <select className="m2-select" value={f.tur} onChange={(e) => setF({ ...f, tur: e.target.value })}>
-        <option value="malzeme">Malzeme</option>
-        <option value="ambalaj">Ambalaj (kutu, poşet…)</option>
-      </select>
+      <label className="m2-label rc-kat-baslik">
+        Kategori
+        {kategoriler && kategoriler.length > 0 && (
+          <button type="button" className="rc-kat-duzenle" onClick={() => setKatDuzenle(!katDuzenle)}>{katDuzenle ? 'bitti' : 'düzenle'}</button>
+        )}
+      </label>
+      <div className="rc-kat-haplar">
+        {kategoriler === null && <span className="rc-sonuk">yükleniyor…</span>}
+        {(kategoriler || []).map((k) => (
+          <span key={k.id} className="rc-kat-kap">
+            <button type="button" className={`rc-kat ${f.kategoriId === k.id ? 'on' : ''}`} onClick={() => katSec(k)}>
+              {k.emoji && <span className="rc-kat-emoji">{k.emoji}</span>}
+              {k.ad}
+            </button>
+            {katDuzenle && (
+              <button type="button" className="rc-kat-sil" aria-label={`${k.ad} sil`} onClick={() => kategoriSil(k)}>✕</button>
+            )}
+          </span>
+        ))}
+        {!yeniKat && (
+          <button type="button" className="rc-kat yeni" onClick={() => setYeniKat({ ad: '', emoji: '' })}>＋ Yeni kategori</button>
+        )}
+      </div>
+      {yeniKat && (
+        <div className="rc-yeni-kat">
+          <div className="rc-yeni-kat-satir">
+            <input className="m2-input rc-yeni-kat-emoji" value={yeniKat.emoji} maxLength={8} placeholder="🙂" onChange={(e) => setYeniKat({ ...yeniKat, emoji: e.target.value })} aria-label="Emoji" />
+            <input className="m2-input" value={yeniKat.ad} placeholder="Kategori adı" onChange={(e) => setYeniKat({ ...yeniKat, ad: e.target.value })} autoFocus />
+          </div>
+          <div className="rc-emoji-izgara">
+            {EMOJILER.map((em) => (
+              <button type="button" key={em} className={yeniKat.emoji === em ? 'on' : ''} onClick={() => setYeniKat({ ...yeniKat, emoji: em })}>{em}</button>
+            ))}
+          </div>
+          <div className="rc-yeni-kat-btn">
+            <button type="button" className="m2-btn sec mini" onClick={() => setYeniKat(null)}>Vazgeç</button>
+            <button type="button" className="m2-btn mini" disabled={!yeniKat.ad.trim()} onClick={kategoriEkle}>Kategoriyi ekle</button>
+          </div>
+        </div>
+      )}
       <label className="rc-onay" style={{ marginTop: 12 }}>
         <input type="checkbox" checked={f.aktif} onChange={(e) => setF({ ...f, aktif: e.target.checked })} /> Aktif (pasif malzeme listelerde seçilemez)
       </label>
