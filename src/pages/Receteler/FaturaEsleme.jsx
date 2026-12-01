@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Upload, Trash2 } from 'lucide-react';
 import SecimKutusu from './SecimKutusu';
+import useIsMobile from '../../hooks/useIsMobile';
+import { kisaFirma } from '../KasaRapor/maliyet/maliyetHesap';
 import { MalzemeFormu } from './HamMaddeler';
 import { carpanOner, fiyatFmt, fmt, malzemeOner, paketCoz, paketSecenekleri, rcApi, sayi, tarihTR, TL, xmlDosyalariniYukle } from './rcOrtak';
 
@@ -169,7 +171,11 @@ export default function FaturaEsleme({ onYenile, bildir }) {
           <Upload size={14} style={{ verticalAlign: '-2px' }} /> {yukleniyor ? (ilerleme && ilerleme.toplam ? `Yükleniyor ${ilerleme.gonderilen}/${ilerleme.toplam}` : 'Yükleniyor…') : 'ZIP / XML yükle'}
         </button>
       </div>
-      <p className="m2-hint" style={{ marginTop: 0 }}>
+      <details className="rc-nasil">
+        <summary>Nasıl çalışır?</summary>
+        Faturalar yalnızca fiyat okumak için kullanılır; fiş/fatura kaydı otomatik açılmaz. Her kalem bir kez eşlenir: seçtiğiniz malzeme ve birim çarpanıyla aynı kalemi taşıyan tüm faturalar (sonradan yüklenenler dahil) otomatik fiyatlanır. Fiyat = satır tutarı (KDV + iskonto dahil) ÷ (miktar × çarpan).
+      </details>
+      <p className="m2-hint rc-nasil-masaustu" style={{ marginTop: 0 }}>
         Faturalar yalnızca fiyat okumak için kullanılır; fiş/fatura kaydı otomatik açılmaz. Her kalem bir kez eşlenir: seçtiğiniz malzeme ve birim çarpanıyla aynı kalemi taşıyan tüm faturalar (sonradan yüklenenler dahil) otomatik fiyatlanır. Fiyat = satır tutarı (KDV + iskonto dahil) ÷ (miktar × çarpan).
       </p>
 
@@ -295,6 +301,7 @@ function EsleSatiri({ g, malzemeler, oneri, bilinenFiyatlar, onKaydet, onYeniMal
   const [oneriAktif, setOneriAktif] = useState(!!oneri);
   const [carpanBilgi, setCarpanBilgi] = useState(oneri && oneri.carpan ? { kaynak: oneri.kaynak, kesin: oneri.kesin, koli: oneri.koli } : null);
   const [detayAcik, setDetayAcik] = useState(false);
+  const mobil = useIsMobile();
   const [bekliyor, setBekliyor] = useState(false);
   const secenekler = useMemo(() => malzemeler.map((m) => ({ id: m.id, ad: m.ad, grup: m.tur === 'ambalaj' ? 'Ambalaj' : '', ek: m.birim })), [malzemeler]);
   const malzeme = malzemeler.find((m) => m.id === malzemeId);
@@ -321,6 +328,104 @@ function EsleSatiri({ g, malzemeler, oneri, bilinenFiyatlar, onKaydet, onYeniMal
   const paketSec = malzeme ? paketSecenekleri(g.urunAdi, malzeme.birim) : [];
   // Mevcut son fiyattan 3 kat sapma → büyük ihtimalle çarpan yanlış
   const supheliFiyat = fiyat != null && malzeme && malzeme.fiyat > 0 && (fiyat / malzeme.fiyat > 3 || fiyat / malzeme.fiyat < 1 / 3);
+
+  const detayPenceresi = detayAcik && (
+    <DetayPenceresi
+      g={g}
+      malzeme={malzeme}
+      carpan={c}
+      onKapat={() => setDetayAcik(false)}
+      onUygula={(yeni) => {
+        setCarpan(String(yeni).replace('.', ','));
+        setCarpanBilgi({ kaynak: 'detaylı düzenleme', kesin: true });
+        setDetayAcik(false);
+      }}
+    />
+  );
+  const esle = async () => {
+    if (supheliFiyat && !window.confirm(`Hesaplanan fiyat (${fiyatFmt(fiyat)} ₺/${malzeme.birim}) son fiyattan (${fiyatFmt(malzeme.fiyat)} ₺) çok farklı. Çarpan doğru mu? Yine de eşlensin mi?`)) return;
+    setBekliyor(true);
+    await onKaydet({ malzemeId, carpan });
+    setBekliyor(false);
+  };
+  const yoksay = async () => {
+    setBekliyor(true);
+    await onKaydet({ yoksay: true });
+    setBekliyor(false);
+  };
+
+  // Telefon: sade kart (etiketsiz, tek satırlık bilgiler, fiyat ve butonlar altta)
+  if (mobil) {
+    const kisaFiyat = (n) => (n == null ? '—' : fmt(n, n >= 10 ? 2 : 4));
+    const kaynakKisa = carpanBilgi?.kaynak ? carpanBilgi.kaynak.replace(/^fatura birimi koli\/paket → /, '').replace(/^Koli: /, 'koli: ') : '';
+    return (
+      <tr className="rc-mkart-tr">
+        <td colSpan={7}>
+          <div className="rc-mk">
+            <div className="rc-mk-ad">{g.urunAdi || '(adsız)'}</div>
+            <div className="rc-mk-gri">
+              {kisaFirma(g.tedarikci)} · {g.faturaSayisi.size} fatura ·{' '}
+              <button type="button" className="rc-mk-link" onClick={() => setDetayAcik(true)}>faturayı gör ›</button>
+            </div>
+            <div className="rc-mk-gri">
+              {g.birimAdi || g.birimKodu} · <b>{g.ornekFiyat != null ? TL(g.ornekFiyat) : '—'}</b> · {tarihTR(g.ornekTarih)}
+              {g.indirim > 0 && <span className="rc-mk-indirim"> · %{fmt(g.indirim, 0)} indirim</span>}
+              {g.supheli && <span className="rc-mk-uyari"> · ⚠ şüpheli</span>}
+            </div>
+
+            <div className="rc-mk-malzeme">
+              <SecimKutusu secenekler={secenekler} deger={malzemeId} onSec={sec} yer="Malzeme seç…" onYeni={onYeniMalzeme} yeniEtiket="+ Yeni malzeme tanımla" />
+              {oneriAktif && malzemeId && <span className="rc-mk-oneri">öneri</span>}
+            </div>
+
+            {malzeme && (
+              <div className="rc-mk-carpan">
+                <input className="m2-input" inputMode="decimal" value={carpan} onChange={(e) => { setCarpan(e.target.value); setCarpanBilgi({ kaynak: 'elle girildi', kesin: true, koli: carpanBilgi?.koli }); }} placeholder="?" />
+                <span className="rc-mk-birim">{carpanBilgi?.koli ? 'adet' : malzeme.birim}</span>
+                {kaynakKisa && <span className={`rc-mk-kaynak ${carpanBilgi.kesin ? '' : 'tahmin'}`}>{carpanBilgi.kesin ? '✓' : '≈'} {kaynakKisa}</span>}
+              </div>
+            )}
+
+            {paketSec.length > 0 && g.ornekFiyat > 0 && (
+              <div className="rc-mk-sec">
+                {paketSec.map((o) => (
+                  <button
+                    key={o.tur}
+                    type="button"
+                    className={Math.abs(c - o.carpan) < 1e-9 ? 'on' : ''}
+                    onClick={() => {
+                      setCarpan(String(o.carpan).replace('.', ','));
+                      setCarpanBilgi({ kaynak: o.etiket, kesin: true, koli: o.tur === 'koli' && malzeme.birim === 'adet' });
+                    }}
+                  >
+                    {o.tur === 'koli' ? 'Koli' : 'Tek'} → {kisaFiyat(g.ornekFiyat / o.carpan)} ₺/{malzeme.birim}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {supheliFiyat && <div className="rc-mk-uyari">⚠ Son fiyat {kisaFiyat(malzeme.fiyat)} ₺ — çarpanı kontrol edin</div>}
+
+            <div className="rc-mk-son">
+              <div className="rc-mk-sonuc">
+                {fiyat != null ? (
+                  <>
+                    <b>{kisaFiyat(fiyat)} ₺/{malzeme.birim}</b>
+                    {c !== 1 && <small>{fmt(g.ornekFiyat, 2)} ÷ {fmt(c, 4).replace(/,?0+$/, '')}</small>}
+                  </>
+                ) : (
+                  <small>{malzeme ? 'çarpanı girin' : 'malzeme seçin'}</small>
+                )}
+              </div>
+              <button className="m2-btn sec" disabled={bekliyor} onClick={yoksay}>Yoksay</button>
+              <button className="m2-btn" disabled={!malzeme || !(c > 0) || bekliyor} onClick={esle}>Eşle</button>
+            </div>
+          </div>
+          {detayPenceresi}
+        </td>
+      </tr>
+    );
+  }
 
   return (
     <tr>
