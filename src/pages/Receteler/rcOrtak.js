@@ -276,7 +276,7 @@ export function carpanOner(g, malzeme, bilinenFiyat) {
 export function malzemeOner(urunAdi, malzemeler, sozluk) {
   const hedef = kelimeler(urunAdi).join(' ');
   if (!hedef) return null;
-  const ayni = (sozluk || []).find((s) => s.malzemeId && !s.yoksay && kelimeler(s.urunAdi).join(' ') === hedef);
+  const ayni = (sozluk || []).find((s) => s.malzemeId && !s.yoksay && !s.yenidenEsle && kelimeler(s.urunAdi).join(' ') === hedef);
   if (ayni && malzemeler.some((m) => m.id === ayni.malzemeId)) return { id: ayni.malzemeId, carpan: ayni.carpan, neden: 'sözlükte aynı ürün', tam: true };
   const urunK = kelimeler(urunAdi);
   const tutar = (k) =>

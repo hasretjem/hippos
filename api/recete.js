@@ -216,6 +216,7 @@ function sozlukAnahtari(vkn, tedAd, kod, urunAdi) {
 
 function fiyatSatiri(fatura, satir, soz) {
   if (!soz || soz.yoksay || !soz.malzeme_id) return null;
+  if (soz.yeniden_esle) return null; // malzemenin birimi değişti: kullanıcı yeniden eşleyene kadar fiyatlanmaz
   if (fatura.tip === 'IADE') return null;
   const miktar = sayi(satir.miktar);
   const tutar = sayi(satir.satirTutariKdvDahil);
@@ -541,6 +542,8 @@ export default async function handler(req, res) {
             malzemeAdi: (soz && soz.malzeme_id && mAd.get(soz.malzeme_id)?.ad) || (fy && mAd.get(fy.malzeme_id)?.ad) || '',
             carpan: soz ? Number(soz.carpan) : null,
             malzemeFiyati: fy ? Number(fy.birim_fiyat) : null,
+            // Birimi değişen malzeme: önceki eşleme bilgisi (yeniden eşlerken önerilir)
+            onceki: soz && soz.yeniden_esle && soz.malzeme_id ? { malzemeId: soz.malzeme_id, malzemeAdi: mAd.get(soz.malzeme_id)?.ad || '', carpan: Number(soz.carpan) } : null,
           };
         });
         const kdvTutari = yuvarla(
@@ -578,7 +581,7 @@ export default async function handler(req, res) {
       const [liste, malzemeler] = await Promise.all([hepsiniOku('m2_rc_sozluk', '*', { kolon: 'tedarikci_ad' }), hepsiniOku('m2_rc_malzemeler', 'id,ad,birim')]);
       const mAd = new Map(malzemeler.map((m) => [m.id, m]));
       return res.status(200).json({
-        kayitlar: liste.map((s) => ({ id: s.id, tedarikci: s.tedarikci_ad, urunKodu: s.urun_kodu || '', urunAdi: s.urun_adi || '', malzemeId: s.malzeme_id, malzeme: s.malzeme_id ? mAd.get(s.malzeme_id)?.ad || '' : '', birim: s.malzeme_id ? mAd.get(s.malzeme_id)?.birim || '' : '', carpan: Number(s.carpan), yoksay: !!s.yoksay })),
+        kayitlar: liste.map((s) => ({ id: s.id, tedarikci: s.tedarikci_ad, urunKodu: s.urun_kodu || '', urunAdi: s.urun_adi || '', malzemeId: s.malzeme_id, malzeme: s.malzeme_id ? mAd.get(s.malzeme_id)?.ad || '' : '', birim: s.malzeme_id ? mAd.get(s.malzeme_id)?.birim || '' : '', carpan: Number(s.carpan), yoksay: !!s.yoksay, yenidenEsle: !!s.yeniden_esle })),
       });
     }
 
@@ -615,12 +618,19 @@ export default async function handler(req, res) {
           kontrol(e3);
           if ((kc || 0) > 0) throw new Hata(409, 'Reçetede kullanılan malzemenin birimi değiştirilemez; önce reçetelerden çıkarın');
           if ((count || 0) > 0) {
-            if (!body.birimSifirla) throw new Hata(409, 'Fiyat geçmişi olan malzemenin birimi değiştirilemez');
-            // Kullanıcı onayıyla: eski birimdeki fiyatlar ve eşlemeler silinir, kalemler yeniden eşlenmek üzere bekleyene düşer
-            const { error: d1 } = await db.from('m2_rc_fiyatlar').delete().eq('malzeme_id', body.id);
-            kontrol(d1);
-            const { error: d2 } = await db.from('m2_rc_sozluk').delete().eq('malzeme_id', body.id);
-            kontrol(d2);
+            const mod = body.birimModu || (body.birimSifirla ? 'yenidenEsle' : null);
+            if (mod === 'koru') {
+              // Kullanıcı onayıyla: çarpanlar zaten yeni birime göre girilmiş (ör. 2,5 kg paket → ×2,5); fiyatlar ve eşlemeler aynen kalır
+            } else if (mod === 'yenidenEsle') {
+              // Fiyatlar (faturalardan türetilmiş) silinir; eşlemeler silinmez, "yeniden eşlenecek" işaretlenir:
+              // kalemler fatura tarihi/no/tutar bilgileriyle Eşleme bekleyenlere döner, önceki malzeme önerilir
+              const { error: d1 } = await db.from('m2_rc_fiyatlar').delete().eq('malzeme_id', body.id);
+              kontrol(d1);
+              const { error: d2 } = await db.from('m2_rc_sozluk').update({ yeniden_esle: true, guncelleme: new Date().toISOString() }).eq('malzeme_id', body.id);
+              kontrol(d2);
+            } else {
+              throw new Hata(409, 'Fiyat geçmişi olan malzemenin birimi değiştirilemez');
+            }
           }
         }
         const { error } = await db.from('m2_rc_malzemeler').update(satir).eq('id', body.id);
@@ -969,7 +979,7 @@ export default async function handler(req, res) {
         malzemeId = body.malzemeId;
       }
       const { error: ue } = await db.from('m2_rc_sozluk').upsert(
-        { anahtar, tedarikci_vkn: x.tedarikci_vkn, tedarikci_ad: x.tedarikci_ad, urun_kodu: s.urunKodu || null, urun_adi: s.urunAdi || null, malzeme_id: malzemeId, carpan, yoksay, guncelleme: new Date().toISOString() },
+        { anahtar, tedarikci_vkn: x.tedarikci_vkn, tedarikci_ad: x.tedarikci_ad, urun_kodu: s.urunKodu || null, urun_adi: s.urunAdi || null, malzeme_id: malzemeId, carpan, yoksay, yeniden_esle: false, guncelleme: new Date().toISOString() },
         { onConflict: 'anahtar' },
       );
       kontrol(ue);
@@ -995,7 +1005,7 @@ export default async function handler(req, res) {
         if (!m) throw new Hata(404, 'Malzeme bulunamadı');
         malzemeId = body.malzemeId;
       }
-      const { error: ue } = await db.from('m2_rc_sozluk').update({ malzeme_id: malzemeId, carpan, yoksay, guncelleme: new Date().toISOString() }).eq('id', body.id);
+      const { error: ue } = await db.from('m2_rc_sozluk').update({ malzeme_id: malzemeId, carpan, yoksay, yeniden_esle: false, guncelleme: new Date().toISOString() }).eq('id', body.id);
       kontrol(ue);
       const sonuc = await anahtariYenidenIsle(soz.anahtar);
       return res.status(200).json({ ok: true, ...sonuc });

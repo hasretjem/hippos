@@ -47,7 +47,7 @@ export default function FaturaEsleme({ onYenile, bildir }) {
         if (s.durum !== 'bekliyor') return;
         let g = harita.get(s.anahtar);
         if (!g) {
-          g = { anahtar: s.anahtar, tedarikci: f.tedarikciAdi, urunKodu: s.urunKodu, urunAdi: s.urunAdi, birimKodu: s.birimKodu, birimAdi: s.birimAdi, xmlId: f.id, satirNo: s.siraNo, satirSayisi: 0, faturaSayisi: new Set(), ornekFiyat: s.birimFiyatKdvDahil, ornekTarih: f.tarih, listeFiyat: s.listeFiyatKdvDahil, indirim: s.indirimOrani, supheli: false, ornekler: [] };
+          g = { anahtar: s.anahtar, tedarikci: f.tedarikciAdi, urunKodu: s.urunKodu, urunAdi: s.urunAdi, birimKodu: s.birimKodu, birimAdi: s.birimAdi, xmlId: f.id, satirNo: s.siraNo, satirSayisi: 0, faturaSayisi: new Set(), ornekFiyat: s.birimFiyatKdvDahil, ornekTarih: f.tarih, listeFiyat: s.listeFiyatKdvDahil, indirim: s.indirimOrani, supheli: false, ornekler: [], onceki: s.onceki || null };
           harita.set(s.anahtar, g);
         }
         g.satirSayisi += 1;
@@ -104,7 +104,9 @@ export default function FaturaEsleme({ onYenile, bildir }) {
     const bilinen = new Map(malzemeler.filter((m) => m.fiyat > 0).map((m) => [m.id, m.fiyat]));
     const mBul = (id) => malzemeler.find((x) => x.id === id);
     bekleyenler.forEach((g) => {
-      const o = malzemeOner(g.urunAdi, malzemeler, sozluk);
+      // Birimi değişen malzemeden geri düşen kalem: önce önceki malzeme önerilir (çarpan yeni birime göre yeniden hesaplanır)
+      const oncekiM = g.onceki && malzemeler.find((m) => m.id === g.onceki.malzemeId);
+      const o = oncekiM ? { id: oncekiM.id, carpan: null, neden: 'önceki eşleme', tam: false } : malzemeOner(g.urunAdi, malzemeler, sozluk);
       if (!o) return;
       const c = o.carpan > 0 ? { carpan: Number(o.carpan), kaynak: 'sözlükteki çarpan', kesin: true } : carpanOner(g, mBul(o.id), null);
       harita.set(g.anahtar, { ...o, ...(c || { carpan: null, kaynak: '', kesin: false }) });
@@ -389,6 +391,7 @@ function EsleSatiri({ g, malzemeler, oneri, bilinenFiyatlar, onKaydet, onYeniMal
               {g.birimAdi || g.birimKodu} · <b>{g.ornekFiyat != null ? TL(g.ornekFiyat) : '—'}</b> · {tarihTR(g.ornekTarih)}
               {g.indirim > 0 && <span className="rc-mk-indirim"> · %{fmt(g.indirim, 0)} indirim</span>}
               {g.supheli && <span className="rc-mk-uyari"> · ⚠ şüpheli</span>}
+              {g.onceki && <div className="rc-onceki">↺ Önceki: {g.onceki.malzemeAdi} ×{fmt(g.onceki.carpan, 4).replace(/,?0+$/, '')} · birim değişti, çarpanı kontrol edin</div>}
             </div>
 
             <div className="rc-mk-malzeme">
@@ -453,6 +456,7 @@ function EsleSatiri({ g, malzemeler, oneri, bilinenFiyatlar, onKaydet, onYeniMal
       <td>
         <b>{g.urunAdi || '(adsız)'}</b> {g.urunKodu && <small className="rc-sonuk">{g.urunKodu}</small>}
         <div className="rc-sonuk">{g.tedarikci} · {g.faturaSayisi.size} fatura{g.supheli ? ' · ⚠ miktar/tutar şüpheli' : ''}</div>
+        {g.onceki && <div className="rc-onceki">↺ Önceki eşleme: {g.onceki.malzemeAdi} ×{fmt(g.onceki.carpan, 4).replace(/,?0+$/, '')} — malzemenin birimi değişti, çarpanı kontrol edin</div>}
         <button type="button" className="rc-detay-link" onClick={() => setDetayAcik(true)}>Detaylı düzenle · faturayı gör</button>
         {detayAcik && (
           <DetayPenceresi
@@ -535,7 +539,7 @@ function SozlukSatiri({ k, malzemeler, onKaydet, onSil, onMalzemeDuzenle }) {
   return (
     <tr>
       <td>{k.tedarikci}</td>
-      <td>{k.urunAdi} {k.urunKodu && <small className="rc-sonuk">({k.urunKodu})</small>}</td>
+      <td>{k.urunAdi} {k.urunKodu && <small className="rc-sonuk">({k.urunKodu})</small>}{k.yenidenEsle && <div className="rc-onceki">↺ yeniden eşlenecek (malzemenin birimi değişti)</div>}</td>
       <td className="rc-hucre-sec">
         {yoksay ? <span className="rc-sonuk">yoksayılıyor</span> : <SecimKutusu secenekler={secenekler} deger={malzemeId} onSec={setMalzemeId} yer="Malzeme seç…" onDuzenle={onMalzemeDuzenle} />}
         <label className="rc-yoksay-sec">
