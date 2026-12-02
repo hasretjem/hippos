@@ -4,6 +4,7 @@ import SecimKutusu from './SecimKutusu';
 import useIsMobile from '../../hooks/useIsMobile';
 import { kisaFirma } from '../KasaRapor/maliyet/maliyetHesap';
 import { MalzemeFormu } from './HamMaddeler';
+import { FaturaAsliPenceresi, FaturadakiSatir } from './FaturaAsli';
 import { carpanOner, fiyatFmt, fmt, malzemeOner, olcuBirimiMi, paketCoz, paketSecenekleri, rcApi, sayi, tarihTR, TL, xmlDosyalariniYukle } from './rcOrtak';
 
 // Fatura kalemlerini ham maddelere bağlar. Aynı tedarikçi + ürün bir kez eşlenir; sözlüğe yazılır ve
@@ -653,6 +654,7 @@ const BOY_BIRIMLERI = { gr: { boyut: 'kg', kat: 0.001 }, kg: { boyut: 'kg', kat:
 
 export function DetayPenceresi({ g, malzeme, carpan, onKapat, onUygula }) {
   const [idx, setIdx] = useState(0);
+  const [asliAcik, setAsliAcik] = useState(false);
   const ornek = g.ornekler[idx] || g.ornekler[0];
   const f = ornek?.fatura;
   const s = ornek?.satir;
@@ -734,7 +736,8 @@ export function DetayPenceresi({ g, malzeme, carpan, onKapat, onUygula }) {
         {f && (
           <section className="rc-pop-bolum">
             <div className="rc-pop-fatura-bas">
-              <b>Fatura {f.faturaNo}</b> · {tarihTR(f.tarih)}
+              <span><b>Fatura {f.faturaNo}</b> · {tarihTR(f.tarih)}</span>
+              <button type="button" className="rc-fa-ac" onClick={() => setAsliAcik(true)}>📄 Faturanın aslını aç</button>
               {g.ornekler.length > 1 && (
                 <span className="rc-pop-gezin">
                   <button type="button" disabled={idx >= g.ornekler.length - 1} onClick={() => setIdx(idx + 1)}>‹ önceki</button>
@@ -773,6 +776,8 @@ export function DetayPenceresi({ g, malzeme, carpan, onKapat, onUygula }) {
                 </tbody>
               </table>
             </div>
+            <FaturadakiSatir xmlId={f.id} siraNo={s.siraNo} />
+            {asliAcik && <FaturaAsliPenceresi xmlId={f.id} siraNo={s.siraNo} onKapat={() => setAsliAcik(false)} />}
             {(!fd || fd.birimFiyat == null) && <p className="rc-pop-not">Bu faturanın kalem ayrıntıları eski yüklemeden. Zip'i bir kez daha yüklerseniz birim fiyat, iskonto ve KDV de görünür.</p>}
             {s.indirimOrani > 0 && s.listeFiyatKdvDahil > 0 && (
               <p className="rc-pop-not yesil">Liste fiyatına göre toplam indirim: %{fmt(s.indirimOrani, 1)} (liste {TL(s.listeFiyatKdvDahil)} → ödenen {TL(s.birimFiyatKdvDahil)}, KDV dahil, fatura birimi başına)</p>

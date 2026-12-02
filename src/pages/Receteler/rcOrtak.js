@@ -55,6 +55,30 @@ export function xmlInceltt(xml) {
     .replace(/<ext:UBLExtensions>[\s\S]*?<\/ext:UBLExtensions>/g, '');
 }
 
+// Faturanın içindeki görünüm şablonunu (XSLT, base64) çıkarır. Aynı firmanın faturalarında şablon aynı olduğu için
+// sunucuda bir kez saklanır; fatura da şablonsuz (inceltilmiş) saklanır → "akıllı saklama".
+export async function faturaSablonuCikar(xml) {
+  const re = /<cbc:EmbeddedDocumentBinaryObject\b[^>]*>([\s\S]*?)<\/cbc:EmbeddedDocumentBinaryObject>/g;
+  let m;
+  while ((m = re.exec(String(xml)))) {
+    const b64 = m[1].replace(/\s+/g, '');
+    if (b64.length < 200) continue;
+    try {
+      const ikili = atob(b64);
+      const bytes = new Uint8Array(ikili.length);
+      for (let i = 0; i < ikili.length; i++) bytes[i] = ikili.charCodeAt(i);
+      const metin = new TextDecoder('utf-8').decode(bytes);
+      if (!/xsl:(stylesheet|transform)/.test(metin.slice(0, 5000))) continue;
+      const ozet = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(metin));
+      const hash = [...new Uint8Array(ozet)].map((x) => x.toString(16).padStart(2, '0')).join('');
+      return { hash, xslt: metin };
+    } catch {
+      // bozuk base64 → şablon yok sayılır
+    }
+  }
+  return null;
+}
+
 // Seçilen XML/ZIP dosyalarını sunucuya gönderir; toplam sonuç döner.
 // Zip'ler tarayıcıda açılır, XML'ler küçük gruplar halinde gönderilir (Vercel ≈4,5 MB gövde sınırına takılmaz).
 // onIlerleme({ gonderilen, toplam }) her gruptan sonra çağrılır.
@@ -72,6 +96,20 @@ export async function xmlDosyalariniYukle(dosyalar, onIlerleme) {
     sonuc.faturaIndirimleri.push(...(j.faturaIndirimleri || []));
   };
   const xmller = [];
+  const sablonlar = new Map(); // hash → xslt
+  const hazirla = async (dosya, ham) => {
+    let sablonHash = null;
+    try {
+      const sb = await faturaSablonuCikar(ham);
+      if (sb) {
+        sablonHash = sb.hash;
+        if (!sablonlar.has(sb.hash)) sablonlar.set(sb.hash, sb.xslt);
+      }
+    } catch {
+      // şablon çıkarılamazsa fatura şablonsuz saklanır
+    }
+    xmller.push({ dosya, xml: xmlInceltt(ham), sablonHash });
+  };
   for (const f of dosyalar) {
     const ad = f.name.toLowerCase();
     if (ad.endsWith('.zip')) {
@@ -79,13 +117,28 @@ export async function xmlDosyalariniYukle(dosyalar, onIlerleme) {
         const { default: JSZip } = await import('jszip');
         const zip = await JSZip.loadAsync(f);
         const girdiler = Object.values(zip.files).filter((z) => !z.dir && z.name.toLowerCase().endsWith('.xml') && !z.name.startsWith('__MACOSX'));
-        for (const z of girdiler) xmller.push({ dosya: z.name, xml: xmlInceltt(await z.async('string')) });
+        for (const z of girdiler) await hazirla(z.name, await z.async('string'));
         if (!girdiler.length) sonuc.hatalar.push({ dosya: f.name, hata: 'Zip içinde XML bulunamadı' });
       } catch (e) {
         sonuc.hatalar.push({ dosya: f.name, hata: `Zip açılamadı: ${e.message}` });
       }
     } else if (ad.endsWith('.xml')) {
-      xmller.push({ dosya: f.name, xml: xmlInceltt(await f.text()) });
+      await hazirla(f.name, await f.text());
+    }
+  }
+  // Önce sunucuda olmayan görünüm şablonları gönderilir (her biri ayrı istek; hata olursa fatura şablonsuz saklanır)
+  if (sablonlar.size) {
+    try {
+      const { eksik = [] } = await rcApi('sablonEksik', { method: 'POST', body: { hashler: [...sablonlar.keys()] } });
+      for (const h of eksik) {
+        try {
+          await rcApi('sablonKaydet', { method: 'POST', body: { hash: h, xslt: sablonlar.get(h) } });
+        } catch {
+          // önemli değil
+        }
+      }
+    } catch {
+      // önemli değil
     }
   }
   // Gruplar: en çok 25 XML veya ≈1,5 MB. Başarısız grup bir kez yeniden denenir, yine olmazsa dosyalar tek tek gönderilir.

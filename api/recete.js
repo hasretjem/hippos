@@ -484,6 +484,7 @@ export default async function handler(req, res) {
           fi: g.firma_adi || '',
           no: g.fatura_no || '',
           e: g.ettn || null,
+          sn: g.satir_no ?? null,
           lf: g.liste_fiyat != null ? Number(g.liste_fiyat) : null,
           ua: g.ettn ? faturaUrunAdi.get(`${g.ettn}|${g.satir_no}`) || '' : '',
           io: g.indirim_orani != null ? Number(g.indirim_orani) : null,
@@ -857,6 +858,43 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true });
     }
 
+    // ---------- Faturanın aslı: görünüm şablonları (XSLT) firma başına bir kez saklanır ----------
+    if (resource === 'sablonEksik' && req.method === 'POST') {
+      const hashler = [...new Set((Array.isArray(body.hashler) ? body.hashler : []).filter((h) => typeof h === 'string' && h.length <= 80))].slice(0, 500);
+      if (!hashler.length) return res.status(200).json({ eksik: [] });
+      const { data, error } = await db.from('m2_rc_fatura_sablon').select('hash').in('hash', hashler);
+      kontrol(error);
+      const var_ = new Set((data || []).map((d) => d.hash));
+      return res.status(200).json({ eksik: hashler.filter((h) => !var_.has(h)) });
+    }
+    if (resource === 'sablonKaydet' && req.method === 'POST') {
+      const hash = String(body.hash || '').slice(0, 80);
+      const xslt = String(body.xslt || '');
+      if (!hash || !/xsl:(stylesheet|transform)/.test(xslt)) throw new Hata(400, 'Şablon geçersiz');
+      const { error } = await db.from('m2_rc_fatura_sablon').upsert({ hash, xslt }, { onConflict: 'hash', ignoreDuplicates: true });
+      kontrol(error);
+      return res.status(200).json({ ok: true });
+    }
+    if (resource === 'faturaAsli' && req.method === 'GET') {
+      let ettn = String(req.query.ettn || '');
+      if (!ettn && uuidMi(req.query.xmlId)) {
+        const { data, error } = await db.from('m2_rc_xml').select('ettn').eq('id', req.query.xmlId).maybeSingle();
+        kontrol(error);
+        ettn = data?.ettn || '';
+      }
+      if (!ettn) throw new Hata(400, 'Fatura belirtilmedi');
+      const { data: a, error } = await db.from('m2_rc_fatura_asli').select('xml,sablon_hash').eq('ettn', ettn).maybeSingle();
+      kontrol(error);
+      if (!a) return res.status(200).json({ yok: true });
+      let xslt = null;
+      if (req.query.sablon === '1' && a.sablon_hash) {
+        const { data: sb, error: se } = await db.from('m2_rc_fatura_sablon').select('xslt').eq('hash', a.sablon_hash).maybeSingle();
+        kontrol(se);
+        xslt = sb?.xslt || null;
+      }
+      return res.status(200).json({ xml: a.xml, xslt, sablonVar: !!a.sablon_hash });
+    }
+
     // ---------- XML yükleme (zip veya tek tek xml metinleri) ----------
     if (resource === 'xmlYukle') {
       const hamlar = [];
@@ -864,11 +902,12 @@ export default async function handler(req, res) {
         const zip = new AdmZip(Buffer.from(body.zipBase64, 'base64'));
         zip.getEntries().filter((e) => !e.isDirectory && e.entryName.toLowerCase().endsWith('.xml')).forEach((e) => hamlar.push({ dosya: e.entryName, xml: e.getData().toString('utf8') }));
       }
-      (Array.isArray(body.xmlMetinleri) ? body.xmlMetinleri : []).forEach((x) => hamlar.push({ dosya: x.dosya || 'xml', xml: String(x.xml || '') }));
+      (Array.isArray(body.xmlMetinleri) ? body.xmlMetinleri : []).forEach((x) => hamlar.push({ dosya: x.dosya || 'xml', xml: String(x.xml || ''), sablonHash: typeof x.sablonHash === 'string' ? x.sablonHash.slice(0, 80) : null }));
       if (!hamlar.length) throw new Hata(400, 'Yüklenecek XML bulunamadı');
 
       const okunan = [];
       const hatalar = [];
+      const asliMap = new Map(); // ettn → faturanın aslı (inceltilmiş XML + görünüm şablonu anahtarı)
       let satisAtlandi = 0;
       for (const h of hamlar) {
         try {
@@ -882,6 +921,7 @@ export default async function handler(req, res) {
             continue;
           }
           okunan.push(p);
+          asliMap.set(p.uuid, { ettn: p.uuid, xml: h.xml, sablon_hash: h.sablonHash || null });
         } catch (e) {
           hatalar.push({ dosya: h.dosya, hata: e.message });
         }
@@ -976,6 +1016,22 @@ export default async function handler(req, res) {
         // Sözlükte karşılığı olan satırların fiyatları hemen yazılır (iade faturaları atlanır)
         const sozluk = await sozlukOku();
         islenenFiyat = await fiyatlariIsle(yeniler.map((y) => ({ ...y, satirlar: y.satirlar })), sozluk);
+      }
+      // Faturanın aslını sakla ("Faturanın aslını aç" için). Şablonu henüz kayıtlı olmayanlar şablonsuz saklanır.
+      if (asliMap.size) {
+        const asliler = [...asliMap.values()];
+        const hashler = [...new Set(asliler.map((a) => a.sablon_hash).filter(Boolean))];
+        const varOlan = new Set();
+        if (hashler.length) {
+          const { data, error } = await db.from('m2_rc_fatura_sablon').select('hash').in('hash', hashler);
+          kontrol(error);
+          (data || []).forEach((d) => varOlan.add(d.hash));
+        }
+        asliler.forEach((a) => { if (a.sablon_hash && !varOlan.has(a.sablon_hash)) a.sablon_hash = null; });
+        for (let i = 0; i < asliler.length; i += 25) {
+          const { error } = await db.from('m2_rc_fatura_asli').upsert(asliler.slice(i, i + 25), { onConflict: 'ettn' });
+          if (error) hatalar.push({ dosya: 'faturanın aslı', hata: error.message });
+        }
       }
       // Yeni faturalarda liste fiyatına göre toplam indirim (Metro gibi gizli indirimler dahil)
       const faturaIndirimleri = yeniler

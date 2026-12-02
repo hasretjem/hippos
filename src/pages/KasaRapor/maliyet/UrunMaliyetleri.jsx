@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw, Search, X } from 'lucide-react';
 import { bugunIso, kisaFirma, malzemeDetayi, maliyetSatirlari } from './maliyetHesap';
+import { FaturaAsliPenceresi } from '../../Receteler/FaturaAsli';
 import './UrunMaliyetleri.css';
 
 // Raporlar > Ürün Maliyetleri: Fatura Girişi'nden gelen alış fiyatları (iskonto düşülmüş, KDV dahil, kg/lt/adet başına).
@@ -244,6 +245,7 @@ function MalzemeDetay({ satir, onKapat }) {
   const d = useMemo(() => malzemeDetayi(satir), [satir]);
   const renk = useMemo(() => new Map(d.firmalar.map((f, i) => [f.ad, i < RENKLER.length ? RENKLER[i] : '#868e96'])), [d]);
   const ilkSon = satir.liste.length > 1 ? ((satir.son.f - satir.ilk.f) / satir.ilk.f) * 100 : null;
+  const [asli, setAsli] = useState(null);
 
   useEffect(() => {
     const k = (e) => e.key === 'Escape' && onKapat();
@@ -365,7 +367,7 @@ function MalzemeDetay({ satir, onKapat }) {
                     {kisaFirma(a.fi) || '—'}
                   </td>
                   <td className="um-urunadi">{a.ua || (a.k === 'elle' ? 'elle girildi' : '—')}</td>
-                  <td className="um-faturano">{a.no || '—'}</td>
+                  <td className="um-faturano">{a.e ? <button type="button" className="um-fatura-ac" onClick={() => setAsli(a)} title="Faturanın aslını aç">📄 {a.no || 'fatura'}</button> : a.no || '—'}</td>
                   <td className="sayi">{a.q != null ? `${miktarFmt(a.q)} ${satir.birim}` : '—'}</td>
                   <td className="sayi">{a.tt != null ? `${para(a.tt)} ₺` : '—'}</td>
                   <td className="sayi um-soluk-yazi">{a.lf > 0 ? `${fiyat(a.lf)} ₺` : '—'}</td>
@@ -381,6 +383,7 @@ function MalzemeDetay({ satir, onKapat }) {
             </tbody>
           </table>
         </div>
+        {asli && <FaturaAsliPenceresi ettn={asli.e} siraNo={asli.sn} onKapat={() => setAsli(null)} />}
       </div>
     </div>,
     document.body,
