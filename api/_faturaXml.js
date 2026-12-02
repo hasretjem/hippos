@@ -3,6 +3,12 @@
 // Satırda "efektifBirimFiyatKdvDahil" ve "satirTutariKdvDahil": iskonto düşülmüş + KDV eklenmiş gerçek ödenen tutar.
 
 // XML karakter kodlarını çöz: "DOMATES&amp;FES." → "DOMATES&FES."
+// Boşluksuz, rakam içeren kısa bir değer (örn. "01410", "V.003", "AB-12") ürün kodudur.
+function kodGibiMi(v) {
+  const t = String(v || '').trim();
+  return t.length > 0 && t.length <= 14 && !/\s/.test(t) && /\d/.test(t) && /^[\p{L}\d.\-_/]+$/u.test(t);
+}
+
 export function cozEntity(s) {
   if (s == null) return s;
   return String(s)
@@ -149,9 +155,19 @@ function parseInvoiceLines(xml) {
       // Çoğu tedarikçide cbc:Name gerçek ürün adı. Ama bazıları (örn. Beşler Et) buraya
       // ürün KODUNU yazıp asıl adı cbc:Description'a koyuyor — Description doluysa
       // onu tercih ediyoruz, boşsa Name'e düşüyoruz.
-      urunAdi = cozEntity((descMatch && descMatch[1].trim()) ? descMatch[1].trim() : (nameMatch ? nameMatch[1].trim() : null));
+      const desc = descMatch ? descMatch[1].trim() : '';
+      const ad = nameMatch ? nameMatch[1].trim() : '';
       const kodMatch = itemBlock[1].match(/<cac:SellersItemIdentification>\s*<cbc:ID[^>]*>([^<]*)<\/cbc:ID>/);
       urunKodu = kodMatch ? kodMatch[1].trim() : null;
+      // Bazı tedarikçiler (örn. Recai Yüksel) tam tersini yapıyor: Description'a kısa bir
+      // kod ("01410"), Name'e asıl adı yazıyor. Description kod gibiyse ve Name gerçek bir
+      // adsa Name'i kullan, kodu da ürün kodu olarak sakla.
+      if (desc && kodGibiMi(desc) && ad && !kodGibiMi(ad)) {
+        urunAdi = cozEntity(ad);
+        if (!urunKodu) urunKodu = cozEntity(desc);
+      } else {
+        urunAdi = cozEntity(desc || ad || null);
+      }
     }
 
     const taxBlock = block.match(/<cac:TaxTotal>([\s\S]*?)<\/cac:TaxTotal>/);

@@ -218,7 +218,7 @@ export default function FaturaEsleme({ onYenile, bildir }) {
           Sözlük <b>{sozluk.length}</b>
         </button>
         <button className={`m2-chip ${bolum === 'gizli' ? 'on' : ''}`} onClick={() => setBolum('gizli')}>
-          Gizli firmalar{gizliFirmalar ? <b>{gizliFirmalar.length}</b> : null}
+          Gizli firmalar{gizliFirmalar ? <> <b>{gizliFirmalar.length}</b></> : null}
         </button>
         <span className="rc-bosluk" />
         {bolum === 'bekleyen' && tamOneriler.length > 0 && (
