@@ -210,6 +210,11 @@ function kullanimHaritasi(v, urunAdlari) {
 }
 
 // ------------------------------ XML yardımcıları ------------------------------
+// Gizli firma anahtarı: vergi no, yoksa normalize ad
+function firmaAnahtari(vkn, tedAd) {
+  return vkn ? String(vkn).trim() : `ad:${norm(tedAd)}`;
+}
+
 function sozlukAnahtari(vkn, tedAd, kod, urunAdi) {
   return `${vkn || norm(tedAd)}|${kod ? `k:${norm(kod)}` : `a:${norm(urunAdi)}`}`;
 }
@@ -506,12 +511,14 @@ export default async function handler(req, res) {
 
     // ---------- XML: liste ----------
     if (resource === 'xmlListe' && req.method === 'GET') {
-      const [xmller, sozluk, malzemeler, fiyatSatirlari] = await Promise.all([
+      const [xmller, sozluk, malzemeler, fiyatSatirlari, gizliler] = await Promise.all([
         hepsiniOku('m2_rc_xml', '*', { kolon: 'tarih', artan: false }),
         sozlukOku(),
         hepsiniOku('m2_rc_malzemeler', 'id,ad,birim', { kolon: 'ad' }),
         hepsiniOku('m2_rc_fiyatlar', 'ettn,satir_no,malzeme_id,birim_fiyat', { kolon: 'tarih', artan: false }),
+        hepsiniOku('m2_rc_gizli_firmalar', 'anahtar'),
       ]);
+      const gizliSet = new Set(gizliler.map((g) => g.anahtar));
       const mAd = new Map(malzemeler.map((m) => [m.id, m]));
       const islendi = new Map(fiyatSatirlari.filter((f) => f.ettn).map((f) => [`${f.ettn}|${f.satir_no}`, f]));
       const faturalar = xmller.map((x) => {
@@ -558,6 +565,8 @@ export default async function handler(req, res) {
           tarih: x.tarih,
           tedarikciAdi: x.tedarikci_ad,
           tedarikciVkn: x.tedarikci_vkn,
+          firmaAnahtari: firmaAnahtari(x.tedarikci_vkn, x.tedarikci_ad),
+          gizli: gizliSet.has(firmaAnahtari(x.tedarikci_vkn, x.tedarikci_ad)), // eşleme listesinde gösterilmez
           toplam: x.toplam_kdv_dahil != null ? Number(x.toplam_kdv_dahil) : null,
           odenecek: x.odenecek != null ? Number(x.odenecek) : null,
           detay: x.detay || null,
@@ -585,7 +594,36 @@ export default async function handler(req, res) {
       });
     }
 
+    // Gizli firmalar (eşleme listesinde gösterilmeyen tedarikçiler: iş güvenliği, elektronik vb.)
+    if (resource === 'gizliFirmalar' && req.method === 'GET') {
+      const [liste, xmller] = await Promise.all([hepsiniOku('m2_rc_gizli_firmalar', '*', { kolon: 'ad' }), hepsiniOku('m2_rc_xml', 'tedarikci_vkn,tedarikci_ad,tarih')]);
+      const say = new Map();
+      xmller.forEach((x) => {
+        const k = firmaAnahtari(x.tedarikci_vkn, x.tedarikci_ad);
+        const o = say.get(k) || { adet: 0, son: null };
+        o.adet += 1;
+        if (!o.son || x.tarih > o.son) o.son = x.tarih;
+        say.set(k, o);
+      });
+      return res.status(200).json({ firmalar: liste.map((g) => ({ id: g.id, ad: g.ad, vkn: g.vkn, faturaSayisi: say.get(g.anahtar)?.adet || 0, sonFatura: say.get(g.anahtar)?.son || null, tarih: g.olusturma })) });
+    }
+
     if (req.method !== 'POST') throw new Hata(405, 'Method not allowed');
+
+    if (resource === 'firmaGizle') {
+      const vkn = body.vkn ? String(body.vkn).trim() : null;
+      const ad = String(body.ad || '').trim();
+      if (!vkn && !ad) throw new Hata(400, 'Firma bilgisi yok');
+      const { error } = await db.from('m2_rc_gizli_firmalar').upsert({ anahtar: firmaAnahtari(vkn, ad), vkn, ad }, { onConflict: 'anahtar' });
+      kontrol(error);
+      return res.status(200).json({ ok: true });
+    }
+    if (resource === 'firmaGoster') {
+      if (!uuidMi(body.id)) throw new Hata(400, 'id geçersiz');
+      const { error } = await db.from('m2_rc_gizli_firmalar').delete().eq('id', body.id);
+      kontrol(error);
+      return res.status(200).json({ ok: true });
+    }
 
     // ---------- Malzeme ----------
     if (resource === 'malzemeKaydet') {

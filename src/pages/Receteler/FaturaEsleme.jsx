@@ -43,11 +43,12 @@ export default function FaturaEsleme({ onYenile, bildir }) {
   const bekleyenler = useMemo(() => {
     const harita = new Map();
     (faturalar || []).forEach((f) => {
+      if (f.gizli) return; // gizli firma: eşleme listesinde gösterilmez
       f.satirlar.forEach((s) => {
         if (s.durum !== 'bekliyor') return;
         let g = harita.get(s.anahtar);
         if (!g) {
-          g = { anahtar: s.anahtar, tedarikci: f.tedarikciAdi, urunKodu: s.urunKodu, urunAdi: s.urunAdi, birimKodu: s.birimKodu, birimAdi: s.birimAdi, xmlId: f.id, satirNo: s.siraNo, satirSayisi: 0, faturaSayisi: new Set(), ornekFiyat: s.birimFiyatKdvDahil, ornekTarih: f.tarih, listeFiyat: s.listeFiyatKdvDahil, indirim: s.indirimOrani, supheli: false, ornekler: [], onceki: s.onceki || null };
+          g = { anahtar: s.anahtar, tedarikci: f.tedarikciAdi, urunKodu: s.urunKodu, urunAdi: s.urunAdi, birimKodu: s.birimKodu, birimAdi: s.birimAdi, xmlId: f.id, satirNo: s.siraNo, satirSayisi: 0, faturaSayisi: new Set(), ornekFiyat: s.birimFiyatKdvDahil, ornekTarih: f.tarih, listeFiyat: s.listeFiyatKdvDahil, indirim: s.indirimOrani, supheli: false, ornekler: [], onceki: s.onceki || null, tedarikciVkn: f.tedarikciVkn, firmaAnahtari: f.firmaAnahtari };
           harita.set(s.anahtar, g);
         }
         g.satirSayisi += 1;
@@ -147,6 +148,56 @@ export default function FaturaEsleme({ onYenile, bildir }) {
     onYenile();
   }
 
+  // Gıda dışı görünen firmalar: tüm kalemleri hizmet/komisyon türü ya da %20 KDV'li ve hiçbiri eşlenmemiş
+  const gidaDisiFirmalar = useMemo(() => {
+    const hizmet = /hizmet|bedel|komisyon|danışman|danisman|abonelik|kira|eğitim|egitim|lisans|yazılım|yazilim|servis ücret|kargo|nakliye/i;
+    const durum = new Map();
+    (faturalar || []).forEach((f) => {
+      if (f.gizli) return;
+      const d = durum.get(f.firmaAnahtari) || { gidaDisi: true, eslenmis: false, satir: 0 };
+      f.satirlar.forEach((s) => {
+        d.satir += 1;
+        if (s.durum === 'islendi') d.eslenmis = true;
+        if (!(hizmet.test(s.urunAdi || '') || Number(s.kdvOrani) >= 20)) d.gidaDisi = false;
+      });
+      durum.set(f.firmaAnahtari, d);
+    });
+    return new Set([...durum].filter(([, d]) => d.gidaDisi && !d.eslenmis && d.satir > 0).map(([k]) => k));
+  }, [faturalar]);
+
+  const [gizliFirmalar, setGizliFirmalar] = useState(null);
+  async function gizliYukle() {
+    try {
+      setGizliFirmalar((await rcApi('gizliFirmalar')).firmalar || []);
+    } catch (e) {
+      bildir(e.message, true);
+    }
+  }
+  useEffect(() => {
+    if (bolum === 'gizli' || gizliFirmalar === null) gizliYukle();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bolum]);
+
+  async function firmaGizle(g) {
+    if (!window.confirm(`"${g.tedarikci}" firmasından gelen tüm faturalar (şimdiki ve sonraki) eşleme listesinde gizlensin mi?\n\nFaturalar silinmez; "Gizli firmalar" sekmesinden geri alabilirsiniz.`)) return;
+    try {
+      await rcApi('firmaGizle', { method: 'POST', body: { vkn: g.tedarikciVkn, ad: g.tedarikci } });
+      bildir(`${g.tedarikci} gizlendi`);
+      await yukle();
+    } catch (e) {
+      bildir(e.message, true);
+    }
+  }
+  async function firmaGoster(k) {
+    try {
+      await rcApi('firmaGoster', { method: 'POST', body: { id: k.id } });
+      bildir(`${k.ad} yeniden gösteriliyor`);
+      await Promise.all([gizliYukle(), yukle()]);
+    } catch (e) {
+      bildir(e.message, true);
+    }
+  }
+
   async function sozlukSil(id) {
     if (!window.confirm('Bu eşleme sözlükten silinsin mi? (Daha önce işlenmiş fiyatlar silinmez.)')) return;
     try {
@@ -165,6 +216,9 @@ export default function FaturaEsleme({ onYenile, bildir }) {
         </button>
         <button className={`m2-chip ${bolum === 'sozluk' ? 'on' : ''}`} onClick={() => setBolum('sozluk')}>
           Sözlük <b>{sozluk.length}</b>
+        </button>
+        <button className={`m2-chip ${bolum === 'gizli' ? 'on' : ''}`} onClick={() => setBolum('gizli')}>
+          Gizli firmalar{gizliFirmalar ? <b>{gizliFirmalar.length}</b> : null}
         </button>
         <span className="rc-bosluk" />
         {bolum === 'bekleyen' && tamOneriler.length > 0 && (
@@ -242,7 +296,7 @@ export default function FaturaEsleme({ onYenile, bildir }) {
                 <tr><td colSpan={7} className="m2-empty">{faturalar.length ? 'Eşleme bekleyen kalem yok.' : 'Henüz fatura yüklenmedi. XML veya ZIP yükleyin.'}</td></tr>
               )}
               {bekleyenler.map((g) => (
-                <EsleSatiri key={g.anahtar} g={g} malzemeler={malzemeler} oneri={oneriler.get(g.anahtar)} bilinenFiyatlar={bilinenFiyatlar} onYeniMalzeme={() => setYeniMalzeme(g)} onMalzemeDuzenle={malzemeDuzenle} yeniSecilen={yeniMalzeme && yeniMalzeme.sonuc && yeniMalzeme.anahtar === g.anahtar ? yeniMalzeme.sonuc : null} onYeniTuketildi={() => setYeniMalzeme(null)}
+                <EsleSatiri key={g.anahtar} g={g} malzemeler={malzemeler} oneri={oneriler.get(g.anahtar)} bilinenFiyatlar={bilinenFiyatlar} onYeniMalzeme={() => setYeniMalzeme(g)} onMalzemeDuzenle={malzemeDuzenle} onFirmaGizle={() => firmaGizle(g)} gidaDisi={gidaDisiFirmalar.has(g.firmaAnahtari)} yeniSecilen={yeniMalzeme && yeniMalzeme.sonuc && yeniMalzeme.anahtar === g.anahtar ? yeniMalzeme.sonuc : null} onYeniTuketildi={() => setYeniMalzeme(null)}
                   onKaydet={async (body) => {
                     try {
                       const j = await rcApi('xmlSatirEsle', { method: 'POST', body: { xmlId: g.xmlId, satirNo: g.satirNo, ...body } });
@@ -256,6 +310,23 @@ export default function FaturaEsleme({ onYenile, bildir }) {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {bolum === 'gizli' && (
+        <div className="rc-gizli">
+          <p className="m2-hint" style={{ marginTop: 0 }}>Bu firmaların faturaları yüklenmeye devam eder ama eşleme listesinde görünmez. "Göster" ile geri alabilirsiniz.</p>
+          {gizliFirmalar === null && <p className="m2-empty">Yükleniyor…</p>}
+          {gizliFirmalar && gizliFirmalar.length === 0 && <p className="m2-empty">Gizli firma yok. Eşleme kartlarındaki "firmayı gizle" ile ekleyebilirsiniz.</p>}
+          {(gizliFirmalar || []).map((k) => (
+            <div key={k.id} className="rc-gizli-satir">
+              <div>
+                <b>{k.ad || k.vkn}</b>
+                <small>{k.vkn ? `VKN/TCKN ${k.vkn} · ` : ''}{k.faturaSayisi} fatura{k.sonFatura ? ` · son ${tarihTR(k.sonFatura)}` : ''}</small>
+              </div>
+              <button className="m2-btn sec mini" onClick={() => firmaGoster(k)}>Göster</button>
+            </div>
+          ))}
         </div>
       )}
 
@@ -314,7 +385,7 @@ export default function FaturaEsleme({ onYenile, bildir }) {
   );
 }
 
-function EsleSatiri({ g, malzemeler, oneri, bilinenFiyatlar, onKaydet, onYeniMalzeme, onMalzemeDuzenle, yeniSecilen, onYeniTuketildi }) {
+function EsleSatiri({ g, malzemeler, oneri, bilinenFiyatlar, onKaydet, onYeniMalzeme, onMalzemeDuzenle, onFirmaGizle, gidaDisi, yeniSecilen, onYeniTuketildi }) {
   const [malzemeId, setMalzemeId] = useState(oneri ? oneri.id : '');
   const [carpan, setCarpan] = useState(oneri && oneri.carpan ? String(oneri.carpan).replace('.', ',') : '');
   const [oneriAktif, setOneriAktif] = useState(!!oneri);
@@ -386,11 +457,18 @@ function EsleSatiri({ g, malzemeler, oneri, bilinenFiyatlar, onKaydet, onYeniMal
             <div className="rc-mk-gri">
               {kisaFirma(g.tedarikci)} · {g.faturaSayisi.size} fatura ·{' '}
               <button type="button" className="rc-mk-link" onClick={() => setDetayAcik(true)}>faturayı gör ›</button>
+              {!gidaDisi && (
+                <>
+                  {' · '}
+                  <button type="button" className="rc-mk-link gri" onClick={onFirmaGizle}>gizle</button>
+                </>
+              )}
             </div>
             <div className="rc-mk-gri">
               {g.birimAdi || g.birimKodu} · <b>{g.ornekFiyat != null ? TL(g.ornekFiyat) : '—'}</b> · {tarihTR(g.ornekTarih)}
               {g.indirim > 0 && <span className="rc-mk-indirim"> · %{fmt(g.indirim, 0)} indirim</span>}
               {g.supheli && <span className="rc-mk-uyari"> · ⚠ şüpheli</span>}
+              {gidaDisi && <div className="rc-gidadisi">Bu firma gıda dışı görünüyor · <button type="button" className="rc-gizle-link" onClick={onFirmaGizle}>firmayı gizle</button></div>}
               {g.onceki && <div className="rc-onceki">↺ Önceki: {g.onceki.malzemeAdi} ×{fmt(g.onceki.carpan, 4).replace(/,?0+$/, '')} · birim değişti, çarpanı kontrol edin</div>}
             </div>
 
@@ -456,6 +534,10 @@ function EsleSatiri({ g, malzemeler, oneri, bilinenFiyatlar, onKaydet, onYeniMal
       <td>
         <b>{g.urunAdi || '(adsız)'}</b> {g.urunKodu && <small className="rc-sonuk">{g.urunKodu}</small>}
         <div className="rc-sonuk">{g.tedarikci} · {g.faturaSayisi.size} fatura{g.supheli ? ' · ⚠ miktar/tutar şüpheli' : ''}</div>
+        <div className="rc-gizle-satir">
+          {gidaDisi && <span className="rc-gidadisi">Bu firma gıda dışı görünüyor ·</span>}
+          <button type="button" className="rc-gizle-link" onClick={onFirmaGizle}>firmayı gizle</button>
+        </div>
         {g.onceki && <div className="rc-onceki">↺ Önceki eşleme: {g.onceki.malzemeAdi} ×{fmt(g.onceki.carpan, 4).replace(/,?0+$/, '')} — malzemenin birimi değişti, çarpanı kontrol edin</div>}
         <button type="button" className="rc-detay-link" onClick={() => setDetayAcik(true)}>Detaylı düzenle · faturayı gör</button>
         {detayAcik && (
