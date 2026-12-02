@@ -609,6 +609,26 @@ export default async function handler(req, res) {
       return res.status(200).json({ firmalar: liste.map((g) => ({ id: g.id, ad: g.ad, vkn: g.vkn, faturaSayisi: say.get(g.anahtar)?.adet || 0, sonFatura: say.get(g.anahtar)?.son || null, tarih: g.olusturma })) });
     }
 
+    if (resource === 'faturaAsli' && req.method === 'GET') {
+      let ettn = String(req.query.ettn || '');
+      if (!ettn && uuidMi(req.query.xmlId)) {
+        const { data, error } = await db.from('m2_rc_xml').select('ettn').eq('id', req.query.xmlId).maybeSingle();
+        kontrol(error);
+        ettn = data?.ettn || '';
+      }
+      if (!ettn) throw new Hata(400, 'Fatura belirtilmedi');
+      const { data: a, error } = await db.from('m2_rc_fatura_asli').select('xml,sablon_hash').eq('ettn', ettn).maybeSingle();
+      kontrol(error);
+      if (!a) return res.status(200).json({ yok: true });
+      let xslt = null;
+      if (req.query.sablon === '1' && a.sablon_hash) {
+        const { data: sb, error: se } = await db.from('m2_rc_fatura_sablon').select('xslt').eq('hash', a.sablon_hash).maybeSingle();
+        kontrol(se);
+        xslt = sb?.xslt || null;
+      }
+      return res.status(200).json({ xml: a.xml, xslt, sablonVar: !!a.sablon_hash });
+    }
+
     if (req.method !== 'POST') throw new Hata(405, 'Method not allowed');
 
     if (resource === 'firmaGizle') {
@@ -875,26 +895,6 @@ export default async function handler(req, res) {
       kontrol(error);
       return res.status(200).json({ ok: true });
     }
-    if (resource === 'faturaAsli' && req.method === 'GET') {
-      let ettn = String(req.query.ettn || '');
-      if (!ettn && uuidMi(req.query.xmlId)) {
-        const { data, error } = await db.from('m2_rc_xml').select('ettn').eq('id', req.query.xmlId).maybeSingle();
-        kontrol(error);
-        ettn = data?.ettn || '';
-      }
-      if (!ettn) throw new Hata(400, 'Fatura belirtilmedi');
-      const { data: a, error } = await db.from('m2_rc_fatura_asli').select('xml,sablon_hash').eq('ettn', ettn).maybeSingle();
-      kontrol(error);
-      if (!a) return res.status(200).json({ yok: true });
-      let xslt = null;
-      if (req.query.sablon === '1' && a.sablon_hash) {
-        const { data: sb, error: se } = await db.from('m2_rc_fatura_sablon').select('xslt').eq('hash', a.sablon_hash).maybeSingle();
-        kontrol(se);
-        xslt = sb?.xslt || null;
-      }
-      return res.status(200).json({ xml: a.xml, xslt, sablonVar: !!a.sablon_hash });
-    }
-
     // ---------- XML yükleme (zip veya tek tek xml metinleri) ----------
     if (resource === 'xmlYukle') {
       const hamlar = [];
