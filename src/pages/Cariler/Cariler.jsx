@@ -14,6 +14,7 @@ import { faturaPdfIndir } from '../../utils/faturaPdf';
 import { odemeGunuDurumu, odemeSecimiGecerli, trTarih, isGunuAnahtarMs } from '../../utils/odemeTarihi';
 import { supabase } from '../../services/supabase';
 import PlatformOdemeModal from './PlatformOdeme';
+import PlatformAyarlari, { otoFaturaAcik } from './PlatformAyarlari';
 import { bekleyenOzet, bitmisDonemler, bugunStr, donemFaturaId, gunStr, odemeNotu, tahminiOdeme, tutarOku } from './platformOdeme';
 
 function fmtDateTime(ts) {
@@ -675,7 +676,7 @@ export default function Cariler({ data, onNavigate }) {
   // iki kasa aynı anda denerse ikincisi reddedilir.
   const otoFaturaCalisiyor = useRef(false);
   useEffect(() => {
-    const ysIdler = Object.entries(platformCariler).filter(([, pl]) => pl && pl.anahtar === 'yemeksepeti').map(([id]) => Number(id));
+    const ysIdler = Object.entries(platformCariler).filter(([, pl]) => otoFaturaAcik(pl)).map(([id]) => Number(id));
     if (ysIdler.length === 0 || otoFaturaCalisiyor.current) return;
     otoFaturaCalisiyor.current = true;
     (async () => {
@@ -713,7 +714,7 @@ export default function Cariler({ data, onNavigate }) {
       } finally {
         otoFaturaCalisiyor.current = false;
       }
-      if (olusan > 0) showToast(`Yemeksepeti: ${olusan} dönem faturalandı`);
+      if (olusan > 0) showToast(`${olusan} platform dönemi faturalandı`);
     })();
     // Sayfa açılışında ve platform listesi gelince bir kez çalışır.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1431,7 +1432,7 @@ export default function Cariler({ data, onNavigate }) {
                 )}
 
                 {detailTab === 'fatura' && selectedCari.tip === 'firma' && (() => {
-                  const ysCari = platformCariler[selectedCari.id]?.anahtar === 'yemeksepeti';
+                  const ysCari = otoFaturaAcik(platformCariler[selectedCari.id]);
                   // Yemeksepeti dönem faturaları ödeme sırasıyla (en eski dönem üstte); diğerleri en yeni üstte
                   const futuraFaturalar = cariFaturalar
                     .filter((f) => f.cariId === selectedCari.id)
@@ -1444,7 +1445,7 @@ export default function Cariler({ data, onNavigate }) {
                         const acik = cariFaturalar.filter((f) => f.cariId === selectedCari.id && f.tutar - (f.tahsilatTutar || 0) > 0.005);
                         const acikToplam = acik.reduce((t, f) => t + Math.max(0, f.tutar - (f.tahsilatTutar || 0)), 0);
                         // Yemeksepeti: dönemler otomatik faturalandığı için yalnızca tek satır özet (para yatınca faturadan Tahsil Et)
-                        if (pl.anahtar === 'yemeksepeti') {
+                        if (otoFaturaAcik(pl)) {
                           return (
                             <div className="cr-po-ozet">
                               Bekleyen: <b>{acik.length} fatura · {TL(acikToplam)}</b>
@@ -1457,7 +1458,7 @@ export default function Cariler({ data, onNavigate }) {
                             <div className="cr-po-bekleyen">
                               {acik.length > 0 && <div>Ödeme bekleyen: <b>{acik.length} fatura · {TL(acikToplam)}</b></div>}
                               {bek
-                                ? <div>{pl.anahtar === 'yemeksepeti' ? 'Bu dönem (henüz faturalanmadı)' : 'Faturalanmamış'}: <b>{bek.adet} sipariş · {TL(bek.toplam)}</b>{pl.anahtar !== 'yemeksepeti' && <> · en eskisi {fmtDate(bek.enEski)}</>}</div>
+                                ? <div>Faturalanmamış: <b>{bek.adet} sipariş · {TL(bek.toplam)}</b><> · en eskisi {fmtDate(bek.enEski)}</></div>
                                 : acik.length === 0 && <div>Ödemesi bekleyen sipariş yok</div>}
                             </div>
                             <button
@@ -1483,7 +1484,7 @@ export default function Cariler({ data, onNavigate }) {
                           <div key={f.id} className="cr-futura-card">
                             <div className="cr-futura-donem">{futuraDonemStr(f) || f.tarih}</div>
                             {f.faturaNo && <div className="cr-futura-no">{f.faturaNo}</div>}
-                            {platformCariler[selectedCari.id]?.anahtar === 'yemeksepeti' && f.donemBitis && kalan > 0 && (() => {
+                            {ysCari && f.donemBitis && kalan > 0 && (() => {
                               const t = tahminiOdeme(f.donemBitis);
                               const gecti = bugunStr() > t;
                               const [y, a, g] = t.split('-');
@@ -1568,7 +1569,7 @@ export default function Cariler({ data, onNavigate }) {
                     <label>Not</label>
                     <input value={selectedCari.not} onChange={(e) => updateCari(selectedCari.id, { not: e.target.value })} />
 
-                    {selectedCari.tip === 'firma' && (
+                    {selectedCari.tip === 'firma' && !platformCariler[selectedCari.id] && (
                       <>
                       <label>İskonto (%)</label>
                       <input
@@ -1584,16 +1585,33 @@ export default function Cariler({ data, onNavigate }) {
                       </>
                     )}
 
-                    <label>Ön Ödeme (₺)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={selectedCari.onOdeme || 0}
-                      onChange={(e) => {
-                        const v = Math.max(0, parseInt(e.target.value) || 0);
-                        updateCari(selectedCari.id, { onOdeme: v });
-                      }}
-                    />
+                    {!platformCariler[selectedCari.id] && (
+                      <>
+                      <label>Ön Ödeme (₺)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={selectedCari.onOdeme || 0}
+                        onChange={(e) => {
+                          const v = Math.max(0, parseInt(e.target.value) || 0);
+                          updateCari(selectedCari.id, { onOdeme: v });
+                        }}
+                      />
+                      </>
+                    )}
+
+                    {selectedCari.tip === 'firma' && (
+                      <PlatformAyarlari
+                        cari={selectedCari}
+                        platform={platformCariler[selectedCari.id] || null}
+                        tumPlatformlar={platformCariler}
+                        onDegisti={(id, pl) => setPlatformCariler((prev) => {
+                          const m = { ...prev };
+                          if (pl) m[id] = pl; else delete m[id];
+                          return m;
+                        })}
+                      />
+                    )}
 
                     {selectedCari.tip === 'firma' && (
                       <PersonelYonetim
