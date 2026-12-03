@@ -5,7 +5,7 @@ import { olYukle } from './olVeri';
 import { urunBul, yaziRengi } from './olRenk';
 import { useSvgIcon } from '../../components/ProductButton';
 import { resolveButtonStyle } from '../../constants/themeDefaults';
-import { BUFE_AD, EKMEKLER, boyAd, bufeKalemi, ekstraKalemi, icecekKalemi, menuKalemi, menuListesi, menuSorulari, siparisNoBul, yatan } from './olSatis';
+import { BUFE_AD, EKMEKLER, boyAd, bufeKalemi, ekstraKalemi, icecekKalemi, menuKalemi, menuListesi, menuSorulari, platformP, siparisNoBul, yatan } from './olSatis';
 
 const TL0 = (n) => `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(Number(n) || 0)} ₺`;
 const SEKMELER = [
@@ -18,6 +18,8 @@ const BOYLAR = ['buyuk', 'normal'];
 // Veriyi her kategori değişiminde yeniden çekmemek için kısa ömürlü önbellek.
 let onbellek = null;
 let onbellekZaman = 0;
+// Seçilen platform kategori değişiminde kaybolmasın (sepette online kalem yokken).
+let sonPlatform = null;
 
 // Menü düğmeleri için uyumlu zemin renkleri (her sandviç sabit bir renk alır).
 const MENU_RENKLERI = ['#f4a259', '#5b8e7d', '#bc4b51', '#8cb369', '#4a6fa5', '#e9c46a', '#9b5de5', '#2a9d8f', '#d17a22', '#6d597a'];
@@ -144,6 +146,17 @@ export default function OnlineSatis({ data, draftItems, onEkle, onSiparisNo, bil
   const [popup, setPopup] = useState(null); // { boy, menu? }
   const [aktifBufe, setAktifBufe] = useState(null); // { id, boy, ekmek }
   const kolonRef = { buyuk: useRef(null), normal: useRef(null) };
+  const [secilenPlatform, setSecilenPlatform] = useState(() => sonPlatform);
+  const platformSec = (a) => { sonPlatform = a; setSecilenPlatform(a); };
+  const onlineAdet = draftItems.filter((i) => i.online).length;
+  // Sepette online kalem varsa platform onlardan gelir (eski kayıtlarda platform yoksa Yemeksepeti sayılır).
+  const sepetPlatform = onlineAdet ? draftItems.find((i) => i.online?.platform)?.online.platform.anahtar || 'yemeksepeti' : null;
+  // Sipariş kapanıp sepet boşalınca bir sonraki sipariş için platform yeniden sorulur.
+  const oncekiAdet = useRef(onlineAdet);
+  useEffect(() => {
+    if (oncekiAdet.current > 0 && onlineAdet === 0) platformSec(null);
+    oncekiAdet.current = onlineAdet;
+  }, [onlineAdet]);
 
   useEffect(() => {
     let iptal = false;
@@ -167,7 +180,12 @@ export default function OnlineSatis({ data, draftItems, onEkle, onSiparisNo, bil
   const sandvicUrunleri = useMemo(() => urunler.filter((u) => u.kategori === 'SOĞUK SANDVİÇ'), [urunler]);
   const urunMap = useMemo(() => new Map((data.products || []).map((u) => [u.id, u])), [data.products]);
   const kategoriMap = useMemo(() => new Map((data.categories || []).map((c) => [c.name, c])), [data.categories]);
-  const menuler = useMemo(() => (veri && veri.p ? menuListesi(veri, urunMap) : { buyuk: [], normal: [] }), [veri, urunMap]);
+  const platformlar = veri?.platformlar || [];
+  const aktifPlatform = platformlar.find((x) => x.anahtar === (sepetPlatform || secilenPlatform)) || null;
+  const platformBekliyor = platformlar.length > 0 && !aktifPlatform;
+  // Seçilen platformun oranları ve fiyatlarıyla parametreler (satış ekranında yalnızca o platformun fiyatı görünür).
+  const pp = useMemo(() => (veri && veri.p ? platformP(veri.p, aktifPlatform) : null), [veri, aktifPlatform]);
+  const menuler = useMemo(() => (veri && pp ? menuListesi(veri, urunMap, pp) : { buyuk: [], normal: [] }), [veri, urunMap, pp]);
   const ekstralar = useMemo(() => (veri?.ekstralar || []).filter((e) => e.aktif !== false), [veri]);
   // Ekstra düğmeleri Soğuk Sandviç ile aynı yerde dursun: "Sıra" = düğmenin yeri; atlanan numaralar boş kalır.
   const ekstraYerleri = useMemo(() => {
@@ -229,7 +247,7 @@ export default function OnlineSatis({ data, draftItems, onEkle, onSiparisNo, bil
   }, [draftItems]);
 
   function popupEkle({ ekmek, altEkmek, secimler, not, siparisNo: no }) {
-    const p = veri.p;
+    const p = pp;
     const kalem = popup.menu
       ? menuKalemi({ menu: popup.menu, p, ekmek, altEkmek, secimler, not, siparisNo: no })
       : bufeKalemi({ boy: popup.boy, p, ekmek, altEkmek, not, siparisNo: no });
@@ -256,8 +274,35 @@ export default function OnlineSatis({ data, draftItems, onEkle, onSiparisNo, bil
     </div>
   );
 
+  if (veri && platformBekliyor) {
+    return (
+      <div className="os-panel">
+        <div className="os-platform-sec">
+          <h3>Sipariş hangi platformdan geldi?</h3>
+          <div className="os-platform-dugmeler">
+            {platformlar.map((x) => (
+              <button key={x.anahtar} type="button" className="os-platform-dugme" style={{ '--pl-bg': x.renk || '#444', '--pl-fg': x.yazi || '#fff' }} onClick={() => platformSec(x.anahtar)}>
+                <span>{x.ad}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="os-panel">
+      {aktifPlatform && (
+        <div className="os-platform-serit" style={{ '--pl-bg': aktifPlatform.renk, '--pl-fg': aktifPlatform.yazi }}>
+          <b>{aktifPlatform.ad}</b>
+          <span>fiyatları · düğmelerde hesabına yatacak tutar</span>
+          <span className="os-bosluk" />
+          {!onlineAdet && (
+            <button type="button" onClick={() => platformSec(null)}>Platformu değiştir</button>
+          )}
+        </div>
+      )}
       <div className="os-ust">
         <div className="os-sekmeler">
           {SEKMELER.map(([k, e]) => (
@@ -292,7 +337,7 @@ export default function OnlineSatis({ data, draftItems, onEkle, onSiparisNo, bil
                   <div className="ds-product-grid os-menu-grid">
                     <Dugme
                       ad={BUFE_AD}
-                      fiyat={yatan(boy === 'buyuk' ? veri.p.ekmek_fiyat_buyuk : veri.p.ekmek_fiyat_kucuk, veri.p)}
+                      fiyat={yatan(boy === 'buyuk' ? pp.ekmek_fiyat_buyuk : pp.ekmek_fiyat_kucuk, pp)}
                       renk="#e94f37"
                       yazi="#ffffff"
                       ikon="bread.svg"
@@ -311,11 +356,11 @@ export default function OnlineSatis({ data, draftItems, onEkle, onSiparisNo, bil
                       <Dugme
                         key={e.id}
                         ad={e.ad}
-                        fiyat={yatan(boy === 'buyuk' ? e.fiyat_buyuk : e.fiyat_kucuk, veri.p)}
+                        fiyat={yatan(boy === 'buyuk' ? e.fiyat_buyuk : e.fiyat_kucuk, pp, e, boy)}
                         {...ekstraStili(e, yer, boy)}
                         rozet={ekstraSayisi.get(`${boy}|${e.ad}`)}
                         onClick={() => {
-                          onEkle([ekstraKalemi({ ekstra: e, boy, p: veri.p, ustId: aktifBufe && aktifBufe.boy === boy ? aktifBufe.id : null, siparisNo })]);
+                          onEkle([ekstraKalemi({ ekstra: e, boy, p: pp, ustId: aktifBufe && aktifBufe.boy === boy ? aktifBufe.id : null, siparisNo })]);
                           bildir(`${e.ad} eklendi`);
                         }}
                       />
@@ -336,11 +381,11 @@ export default function OnlineSatis({ data, draftItems, onEkle, onSiparisNo, bil
               <Dugme
                 key={e.id}
                 ad={e.ad}
-                fiyat={yatan(e.fiyat, veri.p)}
+                fiyat={yatan(e.fiyat, pp, e)}
                 {...icecekStilleri.get(e.id)}
                 rozet={icecekSayisi.get(e.ad)}
                 onClick={() => {
-                  onEkle([icecekKalemi({ icecek: e, p: veri.p, siparisNo })]);
+                  onEkle([icecekKalemi({ icecek: e, p: pp, siparisNo })]);
                   bildir(`${e.ad} eklendi`);
                 }}
               />

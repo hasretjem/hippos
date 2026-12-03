@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { ekstraKaydet, ekstraSil, icecekKaydet, icecekSil } from './olVeri';
 
@@ -36,23 +36,75 @@ const TANIM = {
   },
 };
 
-const metne = (r, sutunlar) => {
+const yaz = (v) => (v === null || v === undefined || v === '' ? '' : String(v).replace('.', ','));
+const sayiOku = (v) => Number(String(v ?? '').replace(',', '.')) || 0;
+// Liste fiyatları Yemeksepeti'nin fiyatıdır; diğer platformların (Uber Eats…) fiyatı satırın platform_fiyat alanında durur.
+const ANA_PLATFORM = 'yemeksepeti';
+// Diğer platformun fiyat alanları: ekstrada pf_<anahtar>_kucuk / _buyuk, içecekte pf_<anahtar>
+const pfAlan = (a, boy) => (boy ? `pf_${a}_${boy}` : `pf_${a}`);
+const metne = (r, sutunlar, digerleri) => {
   const o = { ...r };
   sutunlar.forEach(([k, , tip]) => {
-    if (tip === 'sayi') o[k] = r[k] === null || r[k] === undefined ? '' : String(r[k]).replace('.', ',');
+    if (tip === 'sayi') o[k] = yaz(r[k]);
+  });
+  digerleri.forEach((a) => {
+    const x = r.platform_fiyat?.[a];
+    if (x && typeof x === 'object') {
+      o[pfAlan(a, 'kucuk')] = yaz(x.kucuk);
+      o[pfAlan(a, 'buyuk')] = yaz(x.buyuk);
+    } else o[pfAlan(a)] = yaz(x);
   });
   return o;
 };
+// Kaydederken diğer platform alanlarından platform_fiyat yeniden kurulur (boş = otomatik: liste × (1 − indirim)).
+function platformFiyatiKur(r, tur, digerleri) {
+  const pf = { ...(r.platform_fiyat || {}) };
+  digerleri.forEach((a) => {
+    if (tur === 'ekstra') {
+      const k = sayiOku(r[pfAlan(a, 'kucuk')]);
+      const b = sayiOku(r[pfAlan(a, 'buyuk')]);
+      if (k > 0 || b > 0) pf[a] = { ...(k > 0 ? { kucuk: k } : {}), ...(b > 0 ? { buyuk: b } : {}) };
+      else delete pf[a];
+    } else {
+      const v = sayiOku(r[pfAlan(a)]);
+      if (v > 0) pf[a] = v;
+      else delete pf[a];
+    }
+  });
+  return pf;
+}
 
 export default function ListeSekmesi({ tur, veri, onYenile, bildir }) {
   const t = TANIM[tur];
-  const [satirlar, setSatirlar] = useState(() => veri[t.anahtar].map((r) => metne(r, t.sutunlar)));
+  const platformlar = useMemo(() => veri.platformlar || [], [veri]);
+  const digerleri = useMemo(() => platformlar.map((x) => x.anahtar).filter((a) => a !== ANA_PLATFORM), [platformlar]);
+  const [platform, setPlatform] = useState(ANA_PLATFORM);
+  const aktif = platformlar.find((x) => x.anahtar === platform) || null;
+  const anaMi = !aktif || platform === ANA_PLATFORM;
+  const [satirlar, setSatirlar] = useState(() => veri[t.anahtar].map((r) => metne(r, t.sutunlar, digerleri)));
   const [degisen, setDegisen] = useState(() => new Set());
   const [bekliyor, setBekliyor] = useState(false);
   useEffect(() => {
-    setSatirlar(veri[t.anahtar].map((r) => metne(r, t.sutunlar)));
+    setSatirlar(veri[t.anahtar].map((r) => metne(r, t.sutunlar, digerleri)));
     setDegisen(new Set());
-  }, [veri, t]);
+  }, [veri, t, digerleri]);
+
+  // Seçilen platformun sütunları: Yemeksepeti'de liste fiyatı, diğerinde o platformun müşteri fiyatı (iki fiyat aynı anda görünmez).
+  const sutunlar = useMemo(() => {
+    if (anaMi) return t.sutunlar;
+    return t.sutunlar.map(([k, e, tip]) => {
+      if (k === 'fiyat_kucuk') return [pfAlan(platform, 'kucuk'), `Küçük fiyat (${aktif.ad})`, tip, 'fiyat_kucuk'];
+      if (k === 'fiyat_buyuk') return [pfAlan(platform, 'buyuk'), `Büyük fiyat (${aktif.ad})`, tip, 'fiyat_buyuk'];
+      if (k === 'fiyat') return [pfAlan(platform), `Fiyat (${aktif.ad})`, tip, 'fiyat'];
+      return [k, e, tip];
+    });
+  }, [anaMi, t, platform, aktif]);
+  // Platform fiyatı boşsa satışta kullanılacak otomatik fiyat (liste × (1 − indirim)) silik yazılır.
+  const otomatik = (r, listeAlan) => {
+    if (!listeAlan || !aktif) return undefined;
+    const v = Math.round(sayiOku(r[listeAlan]) * (1 - Number(aktif.indirim || 0)) * 100) / 100;
+    return v > 0 ? yaz(v) : undefined;
+  };
 
   const guncelle = (i, alan, deger) => {
     setSatirlar((p) => p.map((r, j) => (j === i ? { ...r, [alan]: deger } : r)));
@@ -69,7 +121,7 @@ export default function ListeSekmesi({ tur, veri, onYenile, bildir }) {
     if (idler.some((i) => !String(satirlar[i].ad || '').trim())) return bildir('Adı boş satır var.', true);
     setBekliyor(true);
     try {
-      for (const i of idler) await t.kaydet(satirlar[i]);
+      for (const i of idler) await t.kaydet({ ...satirlar[i], ...(digerleri.length ? { platform_fiyat: platformFiyatiKur(satirlar[i], tur, digerleri) } : {}) });
       bildir('Liste kaydedildi');
       onYenile();
     } catch (e) {
@@ -96,8 +148,25 @@ export default function ListeSekmesi({ tur, veri, onYenile, bildir }) {
 
   return (
     <div className="m2-card ol-kart">
+      {platformlar.length > 1 && (
+        <div className="ol-platform-sec">
+          {platformlar.map((x) => (
+            <button
+              key={x.anahtar}
+              type="button"
+              className={platform === x.anahtar ? 'on' : ''}
+              style={{ '--pl-bg': x.renk || '#444', '--pl-fg': x.yazi || '#fff' }}
+              onClick={() => setPlatform(x.anahtar)}
+            >
+              {x.ad}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="rc-arac">
-        <p className="m2-hint ol-liste-ipucu">{t.ipucu}</p>
+        <p className="m2-hint ol-liste-ipucu">
+          {anaMi ? t.ipucu : `${aktif.ad} fiyatları: müşterinin ${aktif.ad}'ta ödediği fiyat. Boş bırakılan satırda Yemeksepeti liste fiyatının %${Math.round(Number(aktif.indirim || 0) * 100)} eksiği (silik yazan) kullanılır.`}
+        </p>
         <span className="rc-bosluk" />
         <button className="m2-btn sec" onClick={ekle}><Plus size={15} /> Yeni satır</button>
         <button className="m2-btn" disabled={bekliyor || degisen.size === 0} onClick={kaydet}>{bekliyor ? '…' : 'Kaydet'}</button>
@@ -106,26 +175,26 @@ export default function ListeSekmesi({ tur, veri, onYenile, bildir }) {
         <table className="m2-table ol-kalem-tablo ol-liste-tablo">
           <thead>
             <tr>
-              {t.sutunlar.map(([k, e]) => <th key={k}>{e}</th>)}
+              {sutunlar.map(([k, e]) => <th key={k}>{e}</th>)}
               <th />
             </tr>
           </thead>
           <tbody>
             {satirlar.map((r, i) => (
               <tr key={r.id || `yeni-${i}`} className={degisen.has(i) ? 'ol-degisti' : ''}>
-                {t.sutunlar.map(([k, , tip]) => (
+                {sutunlar.map(([k, , tip, listeAlan]) => (
                   <td key={k} className={tip === 'metin' ? 'ol-liste-ad' : ''}>
                     {tip === 'onay' ? (
                       <input type="checkbox" checked={!!r[k]} onChange={(e) => guncelle(i, k, e.target.checked)} />
                     ) : (
-                      <input className={`m2-input ${tip === 'sayi' ? 'ol-adet' : ''}`} inputMode={tip === 'sayi' ? 'decimal' : undefined} value={r[k] ?? ''} onChange={(e) => guncelle(i, k, e.target.value)} />
+                      <input className={`m2-input ${tip === 'sayi' ? 'ol-adet' : ''}`} inputMode={tip === 'sayi' ? 'decimal' : undefined} placeholder={otomatik(r, listeAlan)} value={r[k] ?? ''} onChange={(e) => guncelle(i, k, e.target.value)} />
                     )}
                   </td>
                 ))}
                 <td><button className="rc-ikon-btn" onClick={() => sil(i)} aria-label="Sil"><Trash2 size={16} /></button></td>
               </tr>
             ))}
-            {satirlar.length === 0 && <tr><td colSpan={t.sutunlar.length + 1} className="ol-bos">Liste boş</td></tr>}
+            {satirlar.length === 0 && <tr><td colSpan={sutunlar.length + 1} className="ol-bos">Liste boş</td></tr>}
           </tbody>
         </table>
       </div>

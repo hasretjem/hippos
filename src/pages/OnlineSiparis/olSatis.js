@@ -16,19 +16,45 @@ export const BUFE_AD = 'Kendi Sandviçini Oluştur';
 
 const yeniId = () => Date.now() + Math.random();
 const indirimli = (liste, p) => kurus(Number(liste) * (1 - Number(p.indirim)));
+
+// Platform (Yemeksepeti / Uber Eats…): oranlar firma carisindeki "platform" alanından gelir.
+// Satış hesapları için parametrelerin (p) üstüne platformun indirim/komisyon/stopaj oranları yazılır.
+export function platformP(p, pl) {
+  if (!p) return p;
+  if (!pl) return { ...p, platform: null };
+  return {
+    ...p,
+    indirim: Number(pl.indirim ?? p.indirim),
+    kom: Number(pl.kom ?? p.kom_iletim),
+    vale: Number(pl.vale ?? p.kom_dagitim),
+    kdv: Number(pl.kdv ?? p.kom_kdv),
+    stopaj: Number(pl.stopaj) || 0,
+    satis_kdv: Number(pl.satis_kdv ?? 0.1),
+    platform: { anahtar: pl.anahtar, ad: pl.ad, cariId: pl.cariId, renk: pl.renk, yazi: pl.yazi },
+  };
+}
+// Platforma özel girilmiş müşteri fiyatı (yoksa null): kayıt.platform_fiyat = { uber: { kucuk, buyuk } } ya da { uber: 96 }
+function ozelFiyat(kayit, p, boy) {
+  const a = p?.platform?.anahtar;
+  const x = a ? kayit?.platform_fiyat?.[a] : null;
+  const v = Number(boy ? x?.[boy === 'buyuk' ? 'buyuk' : 'kucuk'] : x);
+  return v > 0 ? kurus(v) : null;
+}
+// Müşterinin ödediği tutar: platforma özel fiyat varsa o, yoksa liste × (1 − indirim)
+export const musteriFiyat = (liste, p, kayit, boy) => ozelFiyat(kayit, p, boy) ?? indirimli(liste, p);
 // Satış ekranında her yerde HESABA YATACAK tutar görünür; müşterinin ödediği (indirimli) tutar yalnızca online.musteri'de saklanır.
-export const yatan = (liste, p) => yatanTutar(indirimli(liste, p), p);
+export const yatan = (liste, p, kayit, boy) => yatanTutar(musteriFiyat(liste, p, kayit, boy), p);
 
 // Satışa hazır menüler: platform fiyatı ve malzemesi olan sandviç boyları.
-export function menuListesi(veri, urunMap) {
+export function menuListesi(veri, urunMap, pp = veri.p) {
   const malzMap = new Map(veri.malzemeler.map((m) => [m.id, m]));
   const liste = { buyuk: [], normal: [] };
   veri.sandvicler.forEach((s) => {
     ['buyuk', 'normal'].forEach((boy) => {
       const h = boyHesap(s[boy], malzMap, veri.p, 0, urunMap);
       if (h.satirlar.length === 0 || !h.carpanli) return;
-      const musteri = kurus(h.carpanli.indirimli);
-      liste[boy].push({ sandvic: s, boy, h, liste: h.carpanli.fiyat, musteri, fiyat: yatanTutar(musteri, veri.p) });
+      const musteri = Number(pp.indirim) === Number(veri.p.indirim) ? kurus(h.carpanli.indirimli) : indirimli(h.carpanli.fiyat, pp);
+      liste[boy].push({ sandvic: s, boy, h, liste: h.carpanli.fiyat, musteri, fiyat: yatanTutar(musteri, pp) });
     });
   });
   return liste;
@@ -56,7 +82,7 @@ function fisKalemleri(h, secimler) {
 }
 
 function online(p, alanlar) {
-  return { netOran: netOran(p), oran: oranlar(p), ...alanlar };
+  return { netOran: netOran(p), oran: oranlar(p), platform: p.platform || null, ...alanlar };
 }
 
 export function menuKalemi({ menu, p, ekmek, altEkmek, secimler, not, siparisNo }) {
@@ -105,8 +131,8 @@ export function ekstraKalemi({ ekstra, boy, p, ustId, siparisNo }) {
   return {
     id: yeniId(),
     ad: `${ekstra.ad} (${boyAd(boy)} ekstra)`,
-    fiyat: yatan(liste, p),
-    musteri: indirimli(liste, p),
+    fiyat: yatan(liste, p, ekstra, boy),
+    musteri: musteriFiyat(liste, p, ekstra, boy),
     kategori: ONLINE_KATEGORI,
     altKategori: 'Ekstralar',
     selected: false,
@@ -128,8 +154,8 @@ export function icecekKalemi({ icecek, p, siparisNo }) {
   return {
     id: yeniId(),
     ad: icecek.ad,
-    fiyat: yatan(icecek.fiyat, p),
-    musteri: indirimli(icecek.fiyat, p),
+    fiyat: yatan(icecek.fiyat, p, icecek),
+    musteri: musteriFiyat(icecek.fiyat, p, icecek),
     kategori: ONLINE_KATEGORI,
     altKategori: 'İçecekler',
     selected: false,
@@ -230,7 +256,8 @@ export function onlineOzet(items) {
   const online = (items || []).filter((i) => i.online && !i.note);
   const musteri = kurus(online.reduce((t, i) => t + musteriTutari(i), 0));
   const net = online.length ? yatanTutar(musteri, kalemOrani(online)) : 0;
-  return { adet: online.length, musteri, net };
+  const platform = online.find((i) => i.online.platform)?.online.platform || null;
+  return { adet: online.length, musteri, net, platform };
 }
 
 // Yatacak tutarı kalemlere paylaştırır (cari hareketi / satış günlüğü için); toplamı onlineOzet().net ile birebir aynı.

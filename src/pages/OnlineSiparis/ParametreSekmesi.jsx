@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { komisyonToplam, onerilenCarpan, yuzde } from './olHesap';
-import { parametreKaydet } from './olVeri';
+import { parametreKaydet, platformKaydet } from './olVeri';
 import { sayi } from '../Muhasebe2/m2Ortak';
 
 const YUZDE_ALANLARI = [
@@ -48,6 +48,7 @@ export default function ParametreSekmesi({ veri, onYenile, bildir }) {
   }
 
   return (
+    <>
     <div className="m2-card ol-kart">
       <div className="ol-form ol-param">
         <label>
@@ -94,6 +95,62 @@ export default function ParametreSekmesi({ veri, onYenile, bildir }) {
         </div>
       </div>
       <p className="m2-hint">Platform fiyatı = dükkân fiyatı × çarpan (yukarı yuvarlanır). Yemeksepeti'nin yatıracağı tutar = menü fiyatı × (1 − indirim) × (1 − toplam komisyon). Kâr KDV dahil gösterilir (yatan tutar − maliyet).</p>
+      <div className="m2-modal-actions">
+        <button className="m2-btn" disabled={bekliyor} onClick={kaydet}>{bekliyor ? '…' : 'Kaydet'}</button>
+      </div>
+    </div>
+    {(veri.platformlar || []).map((pl) => <PlatformOranlari key={pl.anahtar} pl={pl} onYenile={onYenile} bildir={bildir} />)}
+    </>
+  );
+}
+
+// Platform oranları: ilgili firma carisinin "platform" alanına yazılır; satış ekranı ve cari kaydı bunlarla hesaplanır.
+const PLATFORM_ALANLARI = [
+  ['indirim', 'Fiyat indirimi', 'Yemeksepeti liste fiyatından düşülen oran (Uber Eats\'te fiyatlar Yemeksepeti listesinin %20 altında).'],
+  ['kom', 'Komisyon', ''],
+  ['vale', 'Kurye / dağıtım', ''],
+  ['kdv', 'Komisyon KDV', ''],
+  ['stopaj', 'Stopaj', 'KDV hariç tutar üzerinden (Uber Eats %1).'],
+];
+function PlatformOranlari({ pl, onYenile, bildir }) {
+  const [f, setF] = useState(() => ({
+    renk: pl.renk || '#444444',
+    yazi: pl.yazi || '#ffffff',
+    ...Object.fromEntries(PLATFORM_ALANLARI.map(([k]) => [k, String(Math.round(Number(pl[k] || 0) * 100000) / 1000).replace('.', ',')])),
+  }));
+  const [bekliyor, setBekliyor] = useState(false);
+  async function kaydet() {
+    setBekliyor(true);
+    try {
+      await platformKaydet(pl.cariId, { ...pl, renk: f.renk, yazi: f.yazi, ...Object.fromEntries(PLATFORM_ALANLARI.map(([k]) => [k, sayi(f[k]) / 100])) });
+      bildir(`${pl.ad} oranları kaydedildi`);
+      onYenile();
+    } catch (e) {
+      bildir(e.message, true);
+    }
+    setBekliyor(false);
+  }
+  return (
+    <div className="m2-card ol-kart">
+      <h3 className="ol-platform-baslik" style={{ '--pl-bg': f.renk, '--pl-fg': f.yazi }}>{pl.ad} <small>· {pl.cariAd} carisi</small></h3>
+      <div className="ol-form ol-param">
+        {PLATFORM_ALANLARI.map(([k, etiket, not]) => (
+          <label key={k} title={not}>
+            <span className="rc-etiket">{etiket} (%)</span>
+            <input className="m2-input" inputMode="decimal" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+            {not && <small className="ol-sonuk">{not}</small>}
+          </label>
+        ))}
+        <label>
+          <span className="rc-etiket">Düğme rengi</span>
+          <input type="color" value={f.renk} onChange={(e) => setF({ ...f, renk: e.target.value })} />
+        </label>
+        <label>
+          <span className="rc-etiket">Yazı rengi</span>
+          <input type="color" value={f.yazi} onChange={(e) => setF({ ...f, yazi: e.target.value })} />
+        </label>
+      </div>
+      <p className="m2-hint">Hesabına yatan = sipariş tutarı − komisyon − dağıtım − ikisinin KDV'si − stopaj. Cariye ve Günsonu'na yalnızca bu net tutar yazılır.</p>
       <div className="m2-modal-actions">
         <button className="m2-btn" disabled={bekliyor} onClick={kaydet}>{bekliyor ? '…' : 'Kaydet'}</button>
       </div>

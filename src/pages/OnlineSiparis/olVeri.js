@@ -55,12 +55,13 @@ export async function olYukle() {
   }
 }
 async function olYukleSunucu() {
-  const [m, p, s, e, i] = await Promise.all([
+  const [m, p, s, e, i, c] = await Promise.all([
     supabase.from('ol_malzemeler').select('*').order('sira').order('id'),
     supabase.from('ol_parametreler').select('*').eq('id', 1).maybeSingle(),
     supabase.from('ol_sandvicler').select('*').order('sira').order('id'),
     supabase.from('ol_ekstralar').select('*').order('sira').order('id'),
     supabase.from('ol_icecekler').select('*').order('sira').order('id'),
+    supabase.from('cariler').select('id, ad, platform').not('platform', 'is', null),
   ]);
   const par = kontrol(p);
   return {
@@ -69,7 +70,20 @@ async function olYukleSunucu() {
     sandvicler: kontrol(s).map(sandvicNormalle),
     ekstralar: kontrol(e).map((r) => ({ ...r, sira: Number(r.sira), fiyat_kucuk: Number(r.fiyat_kucuk), fiyat_buyuk: Number(r.fiyat_buyuk), adet_kucuk: Number(r.adet_kucuk), adet_buyuk: Number(r.adet_buyuk) })),
     icecekler: kontrol(i).map((r) => ({ ...r, sira: Number(r.sira), fiyat: Number(r.fiyat) })),
+    platformlar: platformlariNormalle(c.error ? [] : c.data),
   };
+}
+
+// Online platformlar (Yemeksepeti, Uber Eats…): oranları ilgili firma carisinin "platform" alanında durur.
+function platformlariNormalle(satirlar) {
+  return (satirlar || [])
+    .filter((r) => r.platform && r.platform.anahtar)
+    .map((r) => ({ ...r.platform, cariId: r.id, cariAd: r.ad, ad: r.platform.ad || r.ad }))
+    .sort((a, b) => (Number(a.sira) || 99) - (Number(b.sira) || 99));
+}
+export async function platformKaydet(cariId, platform) {
+  const { cariId: _c, cariAd: _a, ...alanlar } = platform;
+  kontrol(await supabase.from('cariler').update({ platform: alanlar }).eq('id', cariId));
 }
 
 // Ekstralar / İçecekler (satış ekranındaki Online sipariş kategorisinin listeleri)
@@ -78,6 +92,7 @@ export async function ekstraKaydet(x) {
   const satir = {
     ad: x.ad.trim(), sira: sayiYap(x.sira), fiyat_kucuk: sayiYap(x.fiyat_kucuk), fiyat_buyuk: sayiYap(x.fiyat_buyuk),
     adet_kucuk: sayiYap(x.adet_kucuk) || 1, adet_buyuk: sayiYap(x.adet_buyuk) || 1, surulebilir: !!x.surulebilir, aktif: x.aktif !== false,
+    ...(x.platform_fiyat ? { platform_fiyat: x.platform_fiyat } : {}),
   };
   if (x.id) kontrol(await supabase.from('ol_ekstralar').update(satir).eq('id', x.id));
   else kontrol(await supabase.from('ol_ekstralar').insert(satir));
@@ -86,7 +101,7 @@ export async function ekstraSil(id) {
   kontrol(await supabase.from('ol_ekstralar').delete().eq('id', id));
 }
 export async function icecekKaydet(x) {
-  const satir = { ad: x.ad.trim(), sira: sayiYap(x.sira), fiyat: sayiYap(x.fiyat), aktif: x.aktif !== false };
+  const satir = { ad: x.ad.trim(), sira: sayiYap(x.sira), fiyat: sayiYap(x.fiyat), aktif: x.aktif !== false, ...(x.platform_fiyat ? { platform_fiyat: x.platform_fiyat } : {}) };
   if (x.id) kontrol(await supabase.from('ol_icecekler').update(satir).eq('id', x.id));
   else kontrol(await supabase.from('ol_icecekler').insert(satir));
 }

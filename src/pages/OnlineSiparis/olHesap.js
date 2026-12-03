@@ -35,9 +35,12 @@ export const kurus = (n) => Math.round((Number(n) || 0) * 100 + Number.EPSILON *
 // Platformun hesabımıza yatıracağı tutar — Yemeksepeti ekranıyla kuruşu kuruşuna aynı yuvarlama:
 // komisyon ve vale dağıtım ayrı ayrı yuvarlanır, KDV her birinin KDV'si ayrı yuvarlanıp toplanır.
 // tutar: müşterinin ödediği indirimli tutar (sipariş toplamı). oran: { kom, vale, kdv } ya da parametreler (p).
+// Platformun stopajı (ör. Uber Eats %1): KDV hariç tutar üzerinden kesilir → stopaj = (tutar / (1 + satış KDV'si)) × oran.
 export function oranlar(p) {
-  if (p && p.kom !== undefined) return p;
-  return { kom: Number(p?.kom_iletim ?? 0.2), vale: Number(p?.kom_dagitim ?? 0.12), kdv: Number(p?.kom_kdv ?? 0.2) };
+  if (p && p.kom !== undefined) {
+    return { kom: Number(p.kom) || 0, vale: Number(p.vale) || 0, kdv: Number(p.kdv) || 0, stopaj: Number(p.stopaj) || 0, satis_kdv: Number(p.satis_kdv ?? 0.1) };
+  }
+  return { kom: Number(p?.kom_iletim ?? 0.2), vale: Number(p?.kom_dagitim ?? 0.12), kdv: Number(p?.kom_kdv ?? 0.2), stopaj: 0, satis_kdv: 0.1 };
 }
 export function yatanDetay(tutar, p) {
   const o = oranlar(p);
@@ -45,7 +48,8 @@ export function yatanDetay(tutar, p) {
   const komisyon = kurus(taban * o.kom);
   const vale = kurus(taban * o.vale);
   const kdv = kurus(kurus(komisyon * o.kdv) + kurus(vale * o.kdv));
-  return { taban, komisyon, vale, kdv, yatan: kurus(taban - komisyon - vale - kdv) };
+  const stopaj = o.stopaj ? kurus((taban / (1 + o.satis_kdv)) * o.stopaj) : 0;
+  return { taban, komisyon, vale, kdv, stopaj, yatan: kurus(taban - komisyon - vale - kdv - stopaj) };
 }
 export const yatanTutar = (tutar, p) => yatanDetay(tutar, p).yatan;
 

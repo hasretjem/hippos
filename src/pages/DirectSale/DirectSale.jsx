@@ -896,6 +896,9 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
     const secili = payable.filter((i) => i.selected);
     return onlineOzet(secili.length > 0 ? secili : payable);
   }, [currentOrder]);
+  // Online siparişin platformu (Yemeksepeti / Uber Eats) → ödemede o platformun firma carisi tek tuşla seçilir.
+  const onlinePlatformCari = onlineOdeme.platform?.cariId ? (cariler || []).find((c) => c.id === onlineOdeme.platform.cariId) || null : null;
+  const sepetPlatform = currentOrder.find((i) => i.online?.platform)?.online.platform || null;
   const fisSiparisNo = siparisNoBul(currentOrder);
   const fisOnline = currentOrder.some((i) => i.online);
 
@@ -1331,6 +1334,12 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
             className={`ds-order-list ${currentOrder.length > 14 ? 'ultra-compact' : currentOrder.length > 7 ? 'compact' : ''}`}
           >
             {currentOrder.length === 0 && <div className="ds-empty">Sipariş boş — ürüne dokunarak ekleyin</div>}
+            {sepetPlatform && (
+              <div className="os-sepet-platform" style={{ '--pl-bg': sepetPlatform.renk || '#444', '--pl-fg': sepetPlatform.yazi || '#fff' }}>
+                <span>{sepetPlatform.ad} siparişi</span>
+                {onlineOdeme.adet > 0 && <span>Yatacak: {TL(onlineOdeme.net)}</span>}
+              </div>
+            )}
             {currentOrder.map((item, index) => {
               if (item.note) {
                 return (
@@ -1743,7 +1752,17 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                 <span>Ödenecek Tutar</span>
                 <strong>{TL(selectedItems.length > 0 ? selectedTotal : finalTotal)}</strong>
               </div>
-              {onlineOdeme.adet > 0 && (
+              {onlineOdeme.adet > 0 && onlinePlatformCari && (
+                <button
+                  className="os-platform-cari"
+                  style={{ '--pl-bg': onlineOdeme.platform.renk || '#444', '--pl-fg': onlineOdeme.platform.yazi || '#fff' }}
+                  onClick={() => setCariConfirm({ cari: onlinePlatformCari })}
+                >
+                  <span>{onlineOdeme.platform.ad} carisine yaz</span>
+                  <small>Cariye ve Günsonu'na hesabına yatacak <b>{TL(onlineOdeme.net)}</b> yazılır</small>
+                </button>
+              )}
+              {onlineOdeme.adet > 0 && !onlinePlatformCari && (
                 <div className="os-odeme-bilgi">
                   Online sipariş: <b>Cari</b> ile kapat; cariye ve Günsonu'na hesabına yatacak <b>{TL(onlineOdeme.net)}</b> yazılır.
                 </div>

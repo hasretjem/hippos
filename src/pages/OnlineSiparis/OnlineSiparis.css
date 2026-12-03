@@ -198,3 +198,10 @@
 .ol-liste-tablo .ol-liste-ad { min-width: 220px; }
 .ol-liste-tablo .ol-liste-ad .m2-input { width: 100%; }
 .ol-liste-tablo tr.ol-degisti td { background: #fff4d6 !important; }
+
+/* Liste sekmesi: platform seçimi (yalnızca seçilen platformun fiyatları görünür) */
+.ol-platform-sec { display: flex; gap: 10px; margin-bottom: 12px; }
+.ol-platform-sec button { padding: 9px 22px; border-radius: 10px; border: 2px solid var(--pl-bg); font-weight: 800; font-size: 15px; cursor: pointer; background: transparent !important; color: var(--pl-bg) !important; }
+.ol-platform-sec button.on { background: var(--pl-bg) !important; color: var(--pl-fg) !important; }
+.ol-platform-baslik { display: inline-block; margin: 0 0 12px; padding: 6px 14px; border-radius: 8px; font-size: 17px; background: var(--pl-bg) !important; color: var(--pl-fg) !important; }
+.ol-platform-baslik small { font-weight: 500; color: var(--pl-fg) !important; opacity: 0.85; }
