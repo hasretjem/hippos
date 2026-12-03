@@ -82,7 +82,7 @@ function fisKalemleri(h, secimler) {
 }
 
 function online(p, alanlar) {
-  return { netOran: netOran(p), oran: oranlar(p), platform: p.platform || null, ...alanlar };
+  return { netOran: netOran(p), oran: oranlar(p), ind: Number(p.indirim) || 0, platform: p.platform || null, ...alanlar };
 }
 
 export function menuKalemi({ menu, p, ekmek, altEkmek, secimler, not, siparisNo }) {
@@ -252,12 +252,22 @@ export function fisYapisi(items) {
 const kalemOrani = (online) => online[0]?.online?.oran || oranlar(null);
 // Kalemin müşteri tutarı (eski kayıtlarda musteri yoksa fiyat müşteri tutarıdır).
 const musteriTutari = (i) => Number(i.musteri ?? i.fiyat) || 0;
+// Platform ekranındaki "Ara Toplam" payı (indirimsiz menü fiyatı). Platforma özel fiyat girilmişse indirimsiz karşılığı.
+export function araTutar(i) {
+  const m = musteriTutari(i);
+  const l = Number(i.online?.liste) || 0;
+  const kayitli = i.online?.ind;
+  const ind = Number.isFinite(Number(kayitli)) && kayitli !== undefined && kayitli !== null ? Number(kayitli) : (l > 0 && Math.abs(kurus(l * 0.8) - m) < 0.011 ? 0.2 : 0);
+  if (ind > 0 && l > 0 && Math.abs(kurus(l * (1 - ind)) - m) < 0.011) return l;
+  return ind > 0 && ind < 1 ? kurus(m / (1 - ind)) : m;
+}
 export function onlineOzet(items) {
   const online = (items || []).filter((i) => i.online && !i.note);
   const musteri = kurus(online.reduce((t, i) => t + musteriTutari(i), 0));
+  const ara = kurus(online.reduce((t, i) => t + araTutar(i), 0));
   const net = online.length ? yatanTutar(musteri, kalemOrani(online)) : 0;
   const platform = online.find((i) => i.online.platform)?.online.platform || null;
-  return { adet: online.length, musteri, net, platform };
+  return { adet: online.length, musteri, ara, net, platform };
 }
 
 // Yatacak tutarı kalemlere paylaştırır (cari hareketi / satış günlüğü için); toplamı onlineOzet().net ile birebir aynı.

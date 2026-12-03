@@ -1,0 +1,60 @@
+// Platform (Yemeksepeti / Uber Eats) ödemesi eşleştirme — saf fonksiyonlar, ekrandan bağımsız.
+// Platform ödemeleri en eski siparişten başlayarak yapılır: yatan tutarı veren en kısa sipariş dizisi aranır.
+
+export const kurus2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+const ESIK = 0.015; // kuruş yuvarlama toleransı
+
+// "1.153,15" / "1153,15" / "1153.15" → 1153.15
+export function tutarOku(metin) {
+  let s = String(metin ?? '').trim().replace(/[₺\s]/g, '');
+  if (!s) return 0;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  const n = Number(s);
+  return Number.isFinite(n) && n > 0 ? kurus2(n) : 0;
+}
+
+// hareketler: o carinin faturalanmamış hareketleri. Dönüş: { siraliIdler, secili:Set, toplam, fark, tam }
+// fark = yatan − seçilen siparişlerin toplamı (+ fazla yattı, − eksik yattı)
+export function eslestir(hareketler, yatan) {
+  const sirali = [...(hareketler || [])].sort((a, b) => a.ts - b.ts || a.id - b.id);
+  const siraliIdler = sirali.map((h) => h.id);
+  if (!(yatan > 0) || sirali.length === 0) return { siraliIdler, secili: new Set(), toplam: 0, fark: kurus2(yatan), tam: false };
+  let toplam = 0;
+  let enIyi = { n: 0, toplam: 0, fark: Infinity };
+  for (let i = 0; i < sirali.length; i += 1) {
+    toplam = kurus2(toplam + Number(sirali[i].toplam));
+    const fark = Math.abs(toplam - yatan);
+    if (fark < ESIK) {
+      return { siraliIdler, secili: new Set(siraliIdler.slice(0, i + 1)), toplam, fark: 0, tam: true };
+    }
+    if (fark < enIyi.fark) enIyi = { n: i + 1, toplam, fark };
+    if (toplam > yatan + ESIK) break; // daha fazla sipariş eklemek farkı büyütür
+  }
+  return { siraliIdler, secili: new Set(siraliIdler.slice(0, enIyi.n)), toplam: enIyi.toplam, fark: kurus2(yatan - enIyi.toplam), tam: false };
+}
+
+export function seciliToplam(hareketler, secili) {
+  return kurus2((hareketler || []).filter((h) => secili.has(h.id)).reduce((t, h) => t + Number(h.toplam), 0));
+}
+
+// Bekleyen (faturalanmamış) siparişlerin özeti
+export function bekleyenOzet(hareketler) {
+  const liste = hareketler || [];
+  if (liste.length === 0) return null;
+  const enEski = Math.min(...liste.map((h) => h.ts));
+  return { adet: liste.length, toplam: kurus2(liste.reduce((t, h) => t + Number(h.toplam), 0)), enEski };
+}
+
+export const gunStr = (ts) => new Date(ts).toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
+
+// Faturanın "fatura no" alanına yazılan açıklama: ödeme ID'si ve (varsa) fark
+export function odemeNotu(odemeId, fark, aciklama) {
+  const parca = [];
+  if ((odemeId || '').trim()) parca.push(`Ödeme ${odemeId.trim()}`);
+  if (Math.abs(fark) >= ESIK) {
+    const f = `${fark > 0 ? '+' : '−'}${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(fark))} ₺`;
+    parca.push(`fark ${f}${(aciklama || '').trim() ? ` (${aciklama.trim()})` : ''}`);
+  }
+  return parca.join(' · ');
+}

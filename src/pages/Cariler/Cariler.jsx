@@ -12,6 +12,9 @@ import { m2Cagri, musteriFaturaVeri } from '../../services/muhasebe2Koprusu';
 import { getDisplayName } from '../../components/ProductButton';
 import { faturaPdfIndir } from '../../utils/faturaPdf';
 import { odemeGunuDurumu, odemeSecimiGecerli, trTarih, isGunuAnahtarMs } from '../../utils/odemeTarihi';
+import { supabase } from '../../services/supabase';
+import PlatformOdemeModal from './PlatformOdeme';
+import { bekleyenOzet, gunStr, odemeNotu } from './platformOdeme';
 
 function fmtDateTime(ts) {
   if (!ts) return '—';
@@ -649,6 +652,48 @@ export default function Cariler({ data, onNavigate }) {
     } else {
       setGeriAlHata(sonuc.mesaj || 'Geri alınamadı');
     }
+  }
+
+  // ---- Platform (Yemeksepeti / Uber Eats) ödemesi ----
+  // Platform carileri: cariler.platform alanı dolu olanlar (renkleri de oradan).
+  const [platformCariler, setPlatformCariler] = useState({}); // { cariId: platform }
+  const [platformOdemeOpen, setPlatformOdemeOpen] = useState(false);
+  useEffect(() => {
+    let iptal = false;
+    supabase.from('cariler').select('id, platform').not('platform', 'is', null).then(({ data: satirlar, error }) => {
+      if (iptal || error) return;
+      const m = {};
+      (satirlar || []).forEach((r) => { if (r.platform) m[r.id] = r.platform; });
+      setPlatformCariler(m);
+    });
+    return () => { iptal = true; };
+  }, []);
+  useEffect(() => { setPlatformOdemeOpen(false); }, [selectedCari?.id]);
+
+  // Seçilen siparişleri yatan tutarla faturalar, ardından Tahsil Et penceresini açar (Havale → banka seçimi).
+  async function platformOdemeKaydet({ secilenIdler, yatan, odemeId, fark, aciklama }) {
+    if (!selectedCari) return false;
+    const idSet = new Set(secilenIdler);
+    const hareketler = cariHareketler.filter((h) => h.cariId === selectedCari.id && idSet.has(h.id)).sort((a, b) => a.ts - b.ts);
+    if (hareketler.length === 0) { showToast('Sipariş seçilmedi'); return false; }
+    const tarih = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
+    const hareketlerSnapshot = hareketler.map((h) => ({ id: h.id, ts: h.ts, urunler: h.urunler || [], toplam: h.toplam, mutfakNotu: h.mutfakNotu || '', personelAd: h.personelAd || null }));
+    const faturaId = await addCariFatura(selectedCari.id, {
+      tarih,
+      faturaNo: odemeNotu(odemeId, fark, aciklama),
+      tutar: yatan,
+      donemBaslangic: gunStr(hareketler[0].ts),
+      donemBitis: gunStr(hareketler[hareketler.length - 1].ts),
+      hareketlerSnapshot,
+      odemelerSnapshot: [],
+    });
+    if (!faturaId) { showToast('Fatura kaydedilemedi, hiçbir kayıt silinmedi'); return false; }
+    await deleteCariHareketler(hareketler.map((h) => h.id));
+    setDetailTab('fatura');
+    setFuturaTahsilatInput('');
+    setFuturaTahsilatModal({ faturaId, kalan: yatan, mod: 'tam' });
+    showToast('Faturalandı — ödeme yöntemini seç');
+    return true;
   }
 
   async function submitFutura() {
@@ -1290,6 +1335,26 @@ export default function Cariler({ data, onNavigate }) {
                     .sort((a, b) => b.eklenmeTs - a.eklenmeTs);
                   return (
                     <div className="cr-futura-wrap">
+                      {platformCariler[selectedCari.id] && (() => {
+                        const pl = platformCariler[selectedCari.id];
+                        const bek = bekleyenOzet(cariHareketler.filter((h) => h.cariId === selectedCari.id));
+                        return (
+                          <div className="cr-po-kutu">
+                            <div className="cr-po-bekleyen">
+                              {bek
+                                ? <>Ödemesi bekleyen: <b>{bek.adet} sipariş · {TL(bek.toplam)}</b> · en eskisi {fmtDate(bek.enEski)}</>
+                                : <>Ödemesi bekleyen sipariş yok</>}
+                            </div>
+                            <button
+                              className="cr-po-btn"
+                              style={{ background: pl.renk || '#E94F37', color: pl.yazi || '#fff' }}
+                              onClick={() => setPlatformOdemeOpen(true)}
+                            >
+                              <Banknote size={15} /> Ödeme Geldi
+                            </button>
+                          </div>
+                        );
+                      })()}
                       <button className="cr-fatura-btn" onClick={() => { setFuturaBaslangic(null); setFuturaBitis(null); setFuturaOpen(true); }}>
                         + Tarih Aralığı Faturalandır
                       </button>
@@ -1302,6 +1367,7 @@ export default function Cariler({ data, onNavigate }) {
                         return (
                           <div key={f.id} className="cr-futura-card">
                             <div className="cr-futura-donem">{futuraDonemStr(f) || f.tarih}</div>
+                            {f.faturaNo && <div className="cr-futura-no">{f.faturaNo}</div>}
                             <div className="cr-futura-info">
                               <span className="cr-futura-gun">{gun} gündür ödeme bekliyor</span>
                               <strong className="cr-futura-tutar">{TL(f.tutar)}</strong>
@@ -1643,6 +1709,16 @@ export default function Cariler({ data, onNavigate }) {
           </div>
         );
       })()}
+
+      {platformOdemeOpen && selectedCari && platformCariler[selectedCari.id] && (
+        <PlatformOdemeModal
+          cari={selectedCari}
+          platform={platformCariler[selectedCari.id]}
+          hareketler={cariHareketler.filter((h) => h.cariId === selectedCari.id)}
+          onKapat={() => setPlatformOdemeOpen(false)}
+          onOnay={platformOdemeKaydet}
+        />
+      )}
 
       {futuraTahsilatModal && (
         <div className="cr-modal-overlay" onClick={() => setFuturaTahsilatModal(null)}>

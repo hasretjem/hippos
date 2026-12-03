@@ -173,3 +173,19 @@
 .os-platform-cari span { font-size: 18px; font-weight: 900; color: var(--pl-fg) !important; }
 .os-platform-cari small { font-size: 13px; font-weight: 600; color: var(--pl-fg) !important; opacity: 0.9; }
 .os-platform-cari b { color: var(--pl-fg) !important; }
+
+/* Online sipariş — cariye göndermeden önce tutar teyidi (platform renginde) */
+.ds-modal.os-teyit-modal { width: min(460px, 94vw); max-width: 460px; padding: 0; overflow: hidden; background: #fff; }
+.os-teyit-bas { background: var(--pl-bg); color: var(--pl-fg) !important; font-size: 19px; font-weight: 800; padding: 16px 20px; }
+.os-teyit-govde { padding: 22px 20px 8px; text-align: center; }
+.os-teyit-etiket { font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #6b6f63 !important; }
+.os-teyit-tutar { font-size: 46px; font-weight: 900; line-height: 1.1; margin: 4px 0 10px; color: #E94F37 !important; font-variant-numeric: tabular-nums; }
+.os-teyit-soru { font-size: 17px; font-weight: 700; color: #393e41 !important; }
+.os-teyit-kazanc { margin-top: 8px; font-size: 14px; color: #6b6f63 !important; }
+.os-teyit-kazanc b { color: #393e41 !important; }
+.os-teyit-dugmeler { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; padding: 18px 20px 20px; }
+.os-teyit-dugmeler button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 56px; border-radius: 12px; font-size: 16px; font-weight: 800; cursor: pointer; }
+.os-teyit-geri { background: #fff; border: 2px solid #c9cbbd !important; color: #393e41 !important; }
+.os-teyit-geri svg { color: #393e41 !important; }
+.os-teyit-evet { background: var(--pl-bg); border: none; color: var(--pl-fg) !important; }
+.os-teyit-evet svg { color: var(--pl-fg) !important; }

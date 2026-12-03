@@ -1208,3 +1208,26 @@
 }
 .cr-fh-pdf-btn:disabled { opacity: .6; cursor: default; }
 .cr-fh-pdf-btn svg { color: #FFFFFF !important; }
+
+/* ---- Platform (Yemeksepeti / Uber Eats) ödemesi ---- */
+.cr-po-kutu { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--panel-2); border: 1px solid var(--border-soft); border-radius: var(--r-card); padding: 10px 12px; margin-bottom: 10px; }
+.cr-po-bekleyen { flex: 1; min-width: 180px; font-size: 12.5px; color: var(--ink) !important; }
+.cr-po-bekleyen b { color: var(--ink) !important; }
+.cr-po-btn { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 16px; border: none; border-radius: var(--r-btn); font-size: 13px; font-weight: 800; cursor: pointer; }
+.cr-futura-no { font-size: 11.5px; color: var(--ink-muted) !important; margin: 2px 0 4px; }
+.cr-po-modal { max-width: 460px; max-height: 90vh; overflow-y: auto; }
+.cr-po-baslik { color: #E94F37 !important; }
+.cr-po-tutar { font-size: 18px !important; font-weight: 700; height: 46px !important; color: var(--ink) !important; }
+.cr-po-not { font-size: 12px; color: var(--ink-muted) !important; margin: 6px 0; }
+.cr-po-durum { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; border-radius: var(--r-card); padding: 10px 12px; margin: 6px 0 8px; font-size: 13px; line-height: 1.45; }
+.cr-po-durum.tam { background: #e7f6ec; color: #1e6b3a !important; }
+.cr-po-durum.tam b { color: #1e6b3a !important; }
+.cr-po-durum.fark { background: #fdecea; color: #a3261a !important; display: block; }
+.cr-po-durum.fark b { color: #a3261a !important; }
+.cr-po-liste { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow-y: auto; margin-bottom: 8px; }
+.cr-po-satir { display: grid; grid-template-columns: 20px 82px 1fr auto; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--border-soft); border-radius: 9px; font-size: 12px; cursor: pointer; color: var(--ink-muted) !important; background: var(--panel); }
+.cr-po-satir.on { border-color: #E94F37; background: #fff5f3; color: var(--ink) !important; }
+.cr-po-satir strong { color: var(--ink) !important; }
+.cr-po-tarih { font-variant-numeric: tabular-nums; color: inherit !important; }
+.cr-po-urun { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit !important; }
+.cr-po-onay:disabled { opacity: 0.45; cursor: not-allowed; }

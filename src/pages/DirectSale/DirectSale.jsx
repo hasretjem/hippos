@@ -282,12 +282,12 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   selectedTableRef.current = selectedTable;
   const onlineSiparisVarRef = useRef(false);
   onlineSiparisVarRef.current = draftItems.some((i) => i.online);
-  const onlineUyariGecildiRef = useRef(new Set());
   const [onlineUyari, setOnlineUyari] = useState(null); // eklenmek istenen ürün
   const [onlineSekmeIstegi, setOnlineSekmeIstegi] = useState(null); // { sekme, n }
 
   const addProductToOrder = useCallback((product, uyariAtla = false) => {
-    if (!uyariAtla && product.kategori === 'SOĞUK SANDVİÇ' && onlineSiparisVarRef.current && !onlineUyariGecildiRef.current.has(selectedTableRef.current)) {
+    // Online siparişin içine dükkân ürünü eklenemez (dükkân fiyatıyla girip cari tutarını bozuyordu). Fiyatsız not kalemleri serbest.
+    if (!uyariAtla && Number(product.fiyat) > 0 && onlineSiparisVarRef.current) {
       setOnlineUyari(product);
       return;
     }
@@ -611,6 +611,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   const [cariSearch, setCariSearch] = useState('');
   const [cariYeniForm, setCariYeniForm] = useState(null); // { ad, telefon, adres }
   const [cariConfirm, setCariConfirm] = useState(null); // { cari }
+  const [tutarTeyit, setTutarTeyit] = useState(null); // { cari } — online siparişte cariye göndermeden önce platform tutarı teyidi
   const [onOdemeKalan, setOnOdemeKalan] = useState(null); // { tutar, cariId, ... }
   const [kalanCariOnay, setKalanCariOnay] = useState(null); // kalan tutar cariye yazılmadan önce onay: seçilen cari
   const [cariPickerMod, setCariPickerMod] = useState('normal'); // 'normal' | 'onOdemeKalan'
@@ -746,6 +747,12 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   // Onayla — sadece cariye işler, WhatsApp'a hiç dokunmaz
   function confirmSendPlain() {
     if (!cariConfirm) return;
+    // Online siparişte önce platformdaki tutarla son bir teyit
+    if (onlineOdeme.adet > 0) {
+      setTutarTeyit({ cari: cariConfirm.cari });
+      setCariConfirm(null);
+      return;
+    }
     handlePayToCari(cariConfirm.cari.id);
   }
 
@@ -1756,7 +1763,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                 <button
                   className="os-platform-cari"
                   style={{ '--pl-bg': onlineOdeme.platform.renk || '#444', '--pl-fg': onlineOdeme.platform.yazi || '#fff' }}
-                  onClick={() => setCariConfirm({ cari: onlinePlatformCari })}
+                  onClick={() => setTutarTeyit({ cari: onlinePlatformCari })}
                 >
                   <span>{onlineOdeme.platform.ad} carisine yaz</span>
                   <small>Cariye ve Günsonu'na hesabına yatacak <b>{TL(onlineOdeme.net)}</b> yazılır</small>
@@ -1836,34 +1843,51 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
         <div className="ds-modal-overlay" onClick={() => setOnlineUyari(null)}>
           <div className="ds-modal os-uyari-modal" onClick={(e) => e.stopPropagation()}>
             <div className="ds-modal-head">
-              <h3>Bu masada online sipariş var</h3>
+              <h3>Online siparişe dükkân ürünü eklenemez</h3>
               <button className="ds-modal-x" onClick={() => setOnlineUyari(null)}><X size={16} /></button>
             </div>
             <p className="os-uyari-metin">
-              <b>{getDisplayName(onlineUyari)}</b> dükkân fiyatıyla eklenecek. Platform siparişindeki ekstralar, platform fiyatıyla
-              <b> Online sipariş › Ekstralar</b> sayfasından eklenmeli; yoksa cariye yazılacak tutar platformun yatıracağıyla tutmaz.
+              Bu masada online sipariş var. <b>{getDisplayName(onlineUyari)}</b> dükkân fiyatıyla eklenemez; platform siparişindeki ürünler
+              platform fiyatıyla <b>Online sipariş</b> sayfasından (Ekstralar / İçecekler) eklenmeli. Yoksa cariye yazılacak tutar platformun yatıracağıyla tutmaz.
             </p>
             <div className="os-uyari-dugmeler">
-              <button
-                className="os-uyari-evet"
-                onClick={() => {
-                  onlineUyariGecildiRef.current.add(selectedTable);
-                  addProductToOrder(onlineUyari, true);
-                  setOnlineUyari(null);
-                }}
-              >
-                Evet, buradan ekleyeceğim
+              <button className="os-uyari-evet" onClick={() => setOnlineUyari(null)}>
+                Vazgeç
               </button>
               <button
                 className="os-uyari-git"
                 onClick={() => {
+                  const sekme = onlineUyari.kategori === 'SOĞUK SANDVİÇ' ? 'ekstralar' : 'icecekler';
                   setOnlineUyari(null);
                   setSearchQuery('');
                   setActiveCategory(ONLINE_KATEGORI);
-                  setOnlineSekmeIstegi((x) => ({ sekme: 'ekstralar', n: (x?.n || 0) + 1 }));
+                  setOnlineSekmeIstegi((x) => ({ sekme, n: (x?.n || 0) + 1 }));
                 }}
               >
-                Hayır, platformlar için "Ekstralar" sayfasına git <ArrowRight size={18} />
+                Online sipariş › {onlineUyari.kategori === 'SOĞUK SANDVİÇ' ? 'Ekstralar' : 'İçecekler'} sayfasına git <ArrowRight size={18} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ONLINE SİPARİŞ TUTAR TEYİDİ — cariye yazmadan önce platform ekranındaki tutarla karşılaştırma */}
+      {tutarTeyit && (
+        <div className="ds-modal-overlay" onClick={() => setTutarTeyit(null)}>
+          <div className="ds-modal os-teyit-modal" onClick={(e) => e.stopPropagation()} style={{ '--pl-bg': onlineOdeme.platform?.renk || '#E94F37', '--pl-fg': onlineOdeme.platform?.yazi || '#fff' }}>
+            <div className="os-teyit-bas">{onlineOdeme.platform?.ad || tutarTeyit.cari.ad} siparişi</div>
+            <div className="os-teyit-govde">
+              <div className="os-teyit-etiket">Ara Toplam</div>
+              <div className="os-teyit-tutar">{TL(onlineOdeme.ara)}</div>
+              <div className="os-teyit-soru">{onlineOdeme.platform?.ad || 'Platform'} ekranındaki tutar bu mu?</div>
+              <div className="os-teyit-kazanc">Tahmini kazanç: <b>{TL(onlineOdeme.net)}</b></div>
+            </div>
+            <div className="os-teyit-dugmeler">
+              <button className="os-teyit-geri" onClick={() => { setTutarTeyit(null); setPayMode(false); }}>
+                <ArrowLeft size={18} /> Geri Dön
+              </button>
+              <button className="os-teyit-evet" onClick={() => { const c = tutarTeyit.cari; setTutarTeyit(null); handlePayToCari(c.id); }}>
+                <Check size={18} /> Evet, Cariye Gönder
               </button>
             </div>
           </div>
