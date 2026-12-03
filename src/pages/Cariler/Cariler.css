@@ -1238,3 +1238,7 @@
 .cr-po-satir.fatura { grid-template-columns: 20px 1fr auto; }
 .cr-po-tahmini { font-size: 12px; font-weight: 700; margin: 2px 0 6px; color: var(--ink-muted) !important; }
 .cr-po-tahmini.gecti { color: #c0392b !important; }
+.cr-po-ozet { background: var(--panel-2); border: 1px solid var(--border-soft); border-radius: var(--r-card); padding: 9px 12px; margin-bottom: 10px; font-size: 13px; line-height: 1.5; color: var(--ink) !important; }
+.cr-po-ozet b { color: var(--ink) !important; }
+.cr-po-duzelt { width: 100%; margin-top: 8px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: var(--r-btn); border: 1px dashed #E94F37; background: #fff5f3; font-size: 12.5px; font-weight: 700; color: #E94F37 !important; cursor: pointer; }
+.cr-po-duzelt svg { color: #E94F37 !important; }
