@@ -1986,8 +1986,9 @@ export default function useHipposData(scope = 'full') {
 
   // Firma carilerinde: o ana kadarki faturalanmamış bakiyeyi bir faturaya bağlar.
   // Firma carilerinde: o ana kadarki faturalanmamış bakiyeyi bir faturaya bağlar.
-  async function addCariFatura(cariId, { tarih, faturaNo, tutar, donemBaslangic, donemBitis, hareketlerSnapshot = null, odemelerSnapshot = null }) {
-    const id = Date.now() + Math.floor(Math.random() * 1000);
+  // id verilirse (otomatik dönem faturası) o kullanılır: iki kasa aynı faturayı aynı anda açmaya çalışırsa ikincisi reddedilir.
+  async function addCariFatura(cariId, { id: verilenId = null, tarih, faturaNo, tutar, donemBaslangic, donemBitis, hareketlerSnapshot = null, odemelerSnapshot = null }) {
+    const id = verilenId || Date.now() + Math.floor(Math.random() * 1000);
     const eklenmeTs = Date.now();
     const fatura = { id, cariId, tarih, faturaNo, tutar, eklenmeTs, donemBaslangic: donemBaslangic || null, donemBitis: donemBitis || null, tahsilatTutar: 0, odemeLog: [], hareketlerSnapshot, odemelerSnapshot };
     setCariFaturalar((prev) => [...prev, fatura]);
@@ -2111,6 +2112,34 @@ export default function useHipposData(scope = 'full') {
     const kalanHareket = cariHareketler.filter((h) => h.cariId === fatura.cariId);
     if (kalanFatura.length === 0 && kalanHareket.length === 0) {
       archiveCari(fatura.cariId, Math.max(0, fatura.tutar - (fatura.tahsilatTutar || 0)), eklenenOdeme);
+    }
+    return { ok: true };
+  }
+
+  // Tahsilat alınmamış faturanın tutarını düzeltir (ör. platform reklam kesintisi): Muhasebe2'deki müşteri faturası silinip yeni tutarla yeniden yazılır.
+  async function faturaTutarDuzelt(faturaId, yeniTutar, not = '') {
+    const fatura = cariFaturalar.find((f) => f.id === faturaId);
+    if (!fatura) return { ok: false, mesaj: 'Fatura bulunamadı' };
+    if ((fatura.tahsilatTutar || 0) > 0 || (fatura.odemeLog || []).length > 0) return { ok: false, mesaj: 'Tahsilat alınmış faturanın tutarı değiştirilemez' };
+    const tutar = Math.round((Number(yeniTutar) || 0) * 100) / 100;
+    if (!(tutar > 0)) return { ok: false, mesaj: 'Geçerli bir tutar girin' };
+    const fark = Math.round((tutar - fatura.tutar) * 100) / 100;
+    const farkYazi = `${fark > 0 ? '+' : '−'}${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(fark))} ₺`;
+    const ek = `fark ${farkYazi}${(not || '').trim() ? ` (${not.trim()})` : ''}`;
+    const faturaNo = [fatura.faturaNo, ek].filter(Boolean).join(' · ');
+    try {
+      await m2Cagri('musteriFaturaSil', { body: { faturaId } });
+    } catch (e) {
+      return { ok: false, mesaj: 'Muhasebe2 ile bağlantı kurulamadı, tutar değişmedi: ' + e.message };
+    }
+    const { error } = await supabase.from('cari_faturalar').update({ tutar, fatura_no: faturaNo }).eq('id', faturaId);
+    if (error) return { ok: false, mesaj: 'Fatura güncellenemedi: ' + error.message };
+    const yeni = { ...fatura, tutar, faturaNo };
+    setCariFaturalar((prev) => prev.map((f) => (f.id === faturaId ? yeni : f)));
+    const cariAd = cariler.find((c) => c.id === fatura.cariId)?.ad;
+    if (cariAd) {
+      m2Cagri('musteriFaturaYaz', { body: musteriFaturaVeri(yeni, cariAd, tutar) })
+        .catch((e) => console.error('Muhasebe2 müşteri faturası yazılamadı:', e.message));
     }
     return { ok: true };
   }
@@ -2618,6 +2647,7 @@ export default function useHipposData(scope = 'full') {
     geriAlFatura,
     futuraTamOde,
     futuraKismiOde,
+    faturaTutarDuzelt,
     deleteCariHareketler,
     deleteCariOdemeler,
     getCariFaturalanmamisTutar,

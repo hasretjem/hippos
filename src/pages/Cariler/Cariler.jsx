@@ -14,7 +14,7 @@ import { faturaPdfIndir } from '../../utils/faturaPdf';
 import { odemeGunuDurumu, odemeSecimiGecerli, trTarih, isGunuAnahtarMs } from '../../utils/odemeTarihi';
 import { supabase } from '../../services/supabase';
 import PlatformOdemeModal from './PlatformOdeme';
-import { bekleyenOzet, gunStr, odemeNotu } from './platformOdeme';
+import { bekleyenOzet, bitmisDonemler, bugunStr, donemFaturaId, gunStr, odemeNotu, tahminiOdeme } from './platformOdeme';
 
 function fmtDateTime(ts) {
   if (!ts) return '—';
@@ -364,7 +364,7 @@ export default function Cariler({ data, onNavigate }) {
   const {
     cariler, cariHareketler, cariOdemeler, cariFaturalar, cariGecmis,
     getCariBakiye, getCariSonHareket, getCariSonOdeme,
-    addCari, updateCari, deleteCari, addCariOdeme, addCariFatura, geriAlFatura, futuraTamOde, futuraKismiOde, deleteCariHareketler, deleteCariOdemeler, getCariFaturalanmamisTutar, archiveCari,
+    addCari, updateCari, deleteCari, addCariOdeme, addCariFatura, geriAlFatura, futuraTamOde, futuraKismiOde, faturaTutarDuzelt, deleteCariHareketler, deleteCariOdemeler, getCariFaturalanmamisTutar, archiveCari,
     cariPersonel, addCariPersonel, deleteCariPersonel,
     cariTeslimatBildirimleri, onaylaCariTeslimatBildirim, reddetCariTeslimatBildirim,
     cariDuzeltmeler, silCariHareket, guncelleCariHareket, geriAlSilinenCariHareket, products,
@@ -669,6 +669,86 @@ export default function Cariler({ data, onNavigate }) {
     return () => { iptal = true; };
   }, []);
   useEffect(() => { setPlatformOdemeOpen(false); }, [selectedCari?.id]);
+
+  // Yemeksepeti: bitmiş her ödeme dönemi (Pzt–Paz, ayın 15'inde ve sonunda bölünür) kendiliğinden faturalanır.
+  // Veri doğrudan veritabanından okunur (eski önbellekle çift fatura açılmasın); dönem faturasının kimliği sabittir,
+  // iki kasa aynı anda denerse ikincisi reddedilir.
+  const otoFaturaCalisiyor = useRef(false);
+  useEffect(() => {
+    const ysIdler = Object.entries(platformCariler).filter(([, pl]) => pl && pl.anahtar === 'yemeksepeti').map(([id]) => Number(id));
+    if (ysIdler.length === 0 || otoFaturaCalisiyor.current) return;
+    otoFaturaCalisiyor.current = true;
+    (async () => {
+      let olusan = 0;
+      try {
+        for (const cariId of ysIdler) {
+          const [{ data: hs, error: hErr }, { data: fs, error: fErr }] = await Promise.all([
+            supabase.from('cari_hareketler').select('id, ts, urunler, toplam, mutfak_notu, personel_ad').eq('cari_id', cariId),
+            supabase.from('cari_faturalar').select('id, hareketler_snapshot').eq('cari_id', cariId),
+          ]);
+          if (hErr || fErr) continue;
+          const faturadakiler = new Set();
+          const faturaIdler = new Set();
+          (fs || []).forEach((f) => { faturaIdler.add(Number(f.id)); (f.hareketler_snapshot || []).forEach((h) => faturadakiler.add(Number(h.id))); });
+          const hareketler = (hs || [])
+            .filter((h) => !faturadakiler.has(Number(h.id)))
+            .map((h) => ({ id: Number(h.id), ts: Number(h.ts), urunler: h.urunler || [], toplam: Number(h.toplam), mutfakNotu: h.mutfak_notu || '', personelAd: h.personel_ad || null }));
+          for (const d of bitmisDonemler(hareketler)) {
+            const sabitId = donemFaturaId(cariId, d.bas, d.bit);
+            const faturaId = await addCariFatura(cariId, {
+              id: faturaIdler.has(sabitId) ? null : sabitId, // aynı döneme sonradan girilen sipariş: ayrı fatura
+              tarih: bugunStr(),
+              faturaNo: '',
+              tutar: d.toplam,
+              donemBaslangic: d.bas,
+              donemBitis: d.bit,
+              hareketlerSnapshot: d.hareketler.map((h) => ({ id: h.id, ts: h.ts, urunler: h.urunler, toplam: h.toplam, mutfakNotu: h.mutfakNotu, personelAd: h.personelAd })),
+              odemelerSnapshot: [],
+            });
+            if (!faturaId) continue; // başka kasa az önce faturalamış olabilir
+            await deleteCariHareketler(d.hareketler.map((h) => h.id));
+            olusan += 1;
+          }
+        }
+      } finally {
+        otoFaturaCalisiyor.current = false;
+      }
+      if (olusan > 0) showToast(`Yemeksepeti: ${olusan} dönem faturalandı`);
+    })();
+    // Sayfa açılışında ve platform listesi gelince bir kez çalışır.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [platformCariler]);
+
+  // Ödeme Geldi › dönem faturası: tutar tutuyorsa doğrudan Tahsil Et; tutmuyorsa (tahsilat alınmamışsa) önce fatura tutarı yatan tutara düzeltilir.
+  async function platformFaturaTahsil({ fatura, yatan, fark, odemeId, aciklama }) {
+    const kalan = Math.max(0, fatura.tutar - (fatura.tahsilatTutar || 0));
+    const tahsilatVar = (fatura.tahsilatTutar || 0) > 0 || (fatura.odemeLog || []).length > 0;
+    if (Math.abs(fark) >= 0.015 && tahsilatVar) {
+      setFuturaTahsilatInput(String(yatan));
+      setFuturaTahsilatModal({ faturaId: fatura.id, kalan, mod: 'kismi' });
+      return true;
+    }
+    if (Math.abs(fark) >= 0.015 || (odemeId || '').trim()) {
+      // Ödeme ID'si (ve fark) faturaya yazılır; fark varsa tutar da yatan tutara çekilir
+      const not = [(odemeId || '').trim() ? `Ödeme ${odemeId.trim()}` : '', (aciklama || '').trim()].filter(Boolean).join(' · ');
+      if (Math.abs(fark) >= 0.015) {
+        const sonuc = await faturaTutarDuzelt(fatura.id, yatan, not);
+        if (!sonuc.ok) return sonuc.mesaj || 'Fatura tutarı düzeltilemedi';
+        try {
+          const yapilan = JSON.parse(localStorage.getItem('m2-musteri-aktarilan') || '{}');
+          delete yapilan[fatura.id];
+          localStorage.setItem('m2-musteri-aktarilan', JSON.stringify(yapilan));
+        } catch { /* yoksay */ }
+      } else {
+        const faturaNo = [fatura.faturaNo, `Ödeme ${odemeId.trim()}`].filter(Boolean).join(' · ');
+        await supabase.from('cari_faturalar').update({ fatura_no: faturaNo }).eq('id', fatura.id);
+      }
+    }
+    setDetailTab('fatura');
+    setFuturaTahsilatInput('');
+    setFuturaTahsilatModal({ faturaId: fatura.id, kalan: Math.abs(fark) >= 0.015 ? yatan : kalan, mod: 'tam' });
+    return true;
+  }
 
   // Seçilen siparişleri yatan tutarla faturalar, ardından Tahsil Et penceresini açar (Havale → banka seçimi).
   async function platformOdemeKaydet({ secilenIdler, yatan, odemeId, fark, aciklama }) {
@@ -1338,12 +1418,15 @@ export default function Cariler({ data, onNavigate }) {
                       {platformCariler[selectedCari.id] && (() => {
                         const pl = platformCariler[selectedCari.id];
                         const bek = bekleyenOzet(cariHareketler.filter((h) => h.cariId === selectedCari.id));
+                        const acik = cariFaturalar.filter((f) => f.cariId === selectedCari.id && f.tutar - (f.tahsilatTutar || 0) > 0.005);
+                        const acikToplam = acik.reduce((t, f) => t + Math.max(0, f.tutar - (f.tahsilatTutar || 0)), 0);
                         return (
                           <div className="cr-po-kutu">
                             <div className="cr-po-bekleyen">
+                              {acik.length > 0 && <div>Ödeme bekleyen: <b>{acik.length} fatura · {TL(acikToplam)}</b></div>}
                               {bek
-                                ? <>Ödemesi bekleyen: <b>{bek.adet} sipariş · {TL(bek.toplam)}</b> · en eskisi {fmtDate(bek.enEski)}</>
-                                : <>Ödemesi bekleyen sipariş yok</>}
+                                ? <div>{pl.anahtar === 'yemeksepeti' ? 'Bu dönem (henüz faturalanmadı)' : 'Faturalanmamış'}: <b>{bek.adet} sipariş · {TL(bek.toplam)}</b>{pl.anahtar !== 'yemeksepeti' && <> · en eskisi {fmtDate(bek.enEski)}</>}</div>
+                                : acik.length === 0 && <div>Ödemesi bekleyen sipariş yok</div>}
                             </div>
                             <button
                               className="cr-po-btn"
@@ -1368,6 +1451,13 @@ export default function Cariler({ data, onNavigate }) {
                           <div key={f.id} className="cr-futura-card">
                             <div className="cr-futura-donem">{futuraDonemStr(f) || f.tarih}</div>
                             {f.faturaNo && <div className="cr-futura-no">{f.faturaNo}</div>}
+                            {platformCariler[selectedCari.id]?.anahtar === 'yemeksepeti' && f.donemBitis && kalan > 0 && (() => {
+                              const t = tahminiOdeme(f.donemBitis);
+                              const gecti = bugunStr() > t;
+                              const [y, a, g] = t.split('-');
+                              const gunAd = new Date(`${t}T12:00:00`).toLocaleDateString('tr-TR', { weekday: 'short' });
+                              return <div className={`cr-po-tahmini ${gecti ? 'gecti' : ''}`}>{gecti ? 'Ödeme gecikti — beklenen' : 'Tahmini ödeme'}: {gunAd} {g}.{a}.{y}</div>;
+                            })()}
                             <div className="cr-futura-info">
                               <span className="cr-futura-gun">{gun} gündür ödeme bekliyor</span>
                               <strong className="cr-futura-tutar">{TL(f.tutar)}</strong>
@@ -1715,8 +1805,10 @@ export default function Cariler({ data, onNavigate }) {
           cari={selectedCari}
           platform={platformCariler[selectedCari.id]}
           hareketler={cariHareketler.filter((h) => h.cariId === selectedCari.id)}
+          faturalar={cariFaturalar.filter((f) => f.cariId === selectedCari.id).sort((a, b) => (a.donemBaslangic || a.tarih || '').localeCompare(b.donemBaslangic || b.tarih || ''))}
           onKapat={() => setPlatformOdemeOpen(false)}
           onOnay={platformOdemeKaydet}
+          onFaturaTahsil={platformFaturaTahsil}
         />
       )}
 

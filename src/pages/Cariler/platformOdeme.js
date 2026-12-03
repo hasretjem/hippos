@@ -58,3 +58,61 @@ export function odemeNotu(odemeId, fark, aciklama) {
   }
   return parca.join(' · ');
 }
+
+// ---- Yemeksepeti dönemleri ----
+// Yemeksepeti siparişleri Pazartesi–Pazar haftalık faturalar; ayrıca ayın 1–15 ve 16–ay sonu arasında böler
+// (ör. 30 Kasım Pazartesi tek başına bir dönem). Ödeme dönem bitişinden 2 gün sonra yatıyor.
+const gunEkle = (s, n) => {
+  const d = new Date(`${s}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+export function bugunStr(simdi = Date.now()) {
+  return gunStr(simdi);
+}
+export function donemAraligi(ts) {
+  const g = gunStr(ts);
+  const d = new Date(`${g}T00:00:00Z`);
+  const haftaGun = (d.getUTCDay() + 6) % 7; // Pazartesi = 0
+  const haftaBas = gunEkle(g, -haftaGun);
+  const haftaBit = gunEkle(haftaBas, 6);
+  const [y, m, gun] = g.split('-').map(Number);
+  const aySon = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const iki = (n) => String(n).padStart(2, '0');
+  const yariBas = `${y}-${iki(m)}-${gun <= 15 ? '01' : '16'}`;
+  const yariBit = `${y}-${iki(m)}-${gun <= 15 ? '15' : iki(aySon)}`;
+  return { bas: haftaBas > yariBas ? haftaBas : yariBas, bit: haftaBit < yariBit ? haftaBit : yariBit };
+}
+export const tahminiOdeme = (bit) => (bit ? gunEkle(bit, 2) : null);
+
+// Bitmiş dönemlere göre gruplar: [{ bas, bit, hareketler, toplam }] — bugün içinde olan dönem dahil edilmez.
+export function bitmisDonemler(hareketler, simdi = Date.now()) {
+  const bugun = bugunStr(simdi);
+  const m = new Map();
+  (hareketler || []).forEach((h) => {
+    const { bas, bit } = donemAraligi(h.ts);
+    if (bit >= bugun) return;
+    const k = `${bas}|${bit}`;
+    if (!m.has(k)) m.set(k, { bas, bit, hareketler: [] });
+    m.get(k).hareketler.push(h);
+  });
+  return [...m.values()]
+    .map((x) => ({ ...x, hareketler: x.hareketler.sort((a, b) => a.ts - b.ts), toplam: kurus2(x.hareketler.reduce((t, h) => t + Number(h.toplam), 0)) }))
+    .sort((a, b) => (a.bas < b.bas ? -1 : 1));
+}
+
+// Dönem faturasının sabit kimliği: aynı dönem iki kasada aynı anda faturalanamaz (ikinci kayıt reddedilir).
+export function donemFaturaId(cariId, bas, bit) {
+  const k = (s) => s.replace(/-/g, '').slice(2);
+  return Number(`7${String(cariId).slice(-3)}${k(bas)}${k(bit)}`);
+}
+
+// Yatan tutarla eşleşen ya da en yakın açık fatura
+export function faturaEslestir(faturalar, yatan) {
+  const acik = (faturalar || []).map((f) => ({ f, kalan: kurus2(Math.max(0, f.tutar - (f.tahsilatTutar || 0))) })).filter((x) => x.kalan > 0);
+  if (!(yatan > 0) || acik.length === 0) return null;
+  const tam = acik.filter((x) => Math.abs(x.kalan - yatan) < ESIK).sort((a, b) => a.f.eklenmeTs - b.f.eklenmeTs)[0];
+  if (tam) return { ...tam, tam: true, fark: 0 };
+  const yakin = [...acik].sort((a, b) => Math.abs(a.kalan - yatan) - Math.abs(b.kalan - yatan))[0];
+  return { ...yakin, tam: false, fark: kurus2(yatan - yakin.kalan) };
+}

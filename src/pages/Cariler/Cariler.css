@@ -1231,3 +1231,10 @@
 .cr-po-tarih { font-variant-numeric: tabular-nums; color: inherit !important; }
 .cr-po-urun { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit !important; }
 .cr-po-onay:disabled { opacity: 0.45; cursor: not-allowed; }
+.cr-po-bekleyen div { color: var(--ink) !important; line-height: 1.5; }
+.cr-po-mod { display: flex; gap: 6px; margin: 6px 0 8px; }
+.cr-po-mod button { flex: 1; min-height: 36px; border-radius: 9px; border: 1px solid var(--border-soft); background: var(--panel); font-size: 12px; font-weight: 700; color: var(--ink-muted) !important; cursor: pointer; }
+.cr-po-mod button.on { border-color: #E94F37; background: #fff5f3; color: #E94F37 !important; }
+.cr-po-satir.fatura { grid-template-columns: 20px 1fr auto; }
+.cr-po-tahmini { font-size: 12px; font-weight: 700; margin: 2px 0 6px; color: var(--ink-muted) !important; }
+.cr-po-tahmini.gecti { color: #c0392b !important; }
