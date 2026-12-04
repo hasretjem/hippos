@@ -1879,8 +1879,8 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
           <div className="ds-modal os-teyit-modal" onClick={(e) => e.stopPropagation()} style={{ '--pl-bg': onlineOdeme.platform?.renk || '#E94F37', '--pl-fg': onlineOdeme.platform?.yazi || '#fff' }}>
             <div className="os-teyit-bas">{onlineOdeme.platform?.ad || tutarTeyit.cari.ad} siparişi</div>
             <div className="os-teyit-govde">
-              <div className="os-teyit-etiket">Ara Toplam</div>
-              <div className="os-teyit-tutar">{TL(onlineOdeme.ara)}</div>
+              <div className="os-teyit-etiket">Müşterinin ödediği</div>
+              <div className="os-teyit-tutar">{TL(onlineOdeme.musteri)}</div>
               <div className="os-teyit-soru">{onlineOdeme.platform?.ad || 'Platform'} ekranındaki tutar bu mu?</div>
               <div className="os-teyit-kazanc">Tahmini kazanç: <b>{TL(onlineOdeme.net)}</b></div>
             </div>
