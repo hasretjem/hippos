@@ -75,6 +75,15 @@ function korumaKur() {
   if (!korumaVarMi()) window.history.pushState(KORUMA, '');
 }
 
+// Geri basıldıktan sonra koruma kaydına dön. Yeni kayıt EKLEMEK yerine ileri gidiyoruz:
+// Chrome, dokunuş olmadan eklenen kayıtları "atlanabilir" işaretliyor ve bir sonraki
+// geri basışta uygulamayı direkt kapatıyordu. İleri gitmek yeni kayıt eklemediği için bu olmaz.
+function korumayaDon() {
+  window.history.go(1);
+  // İleride koruma kaydı yoksa (hiç dokunulmadıysa) mecburen yenisini ekle
+  setTimeout(() => { if (!korumaVarMi()) korumaKur(); }, 300);
+}
+
 let uyariEl = null;
 let uyariZamanlayici = null;
 function cikisUyarisiGoster() {
@@ -123,24 +132,26 @@ export function useGeriTusu(geriGit) {
     window.addEventListener('pointerdown', ilkDokunus, true);
     window.addEventListener('keydown', ilkDokunus, true);
 
-    const geriBasildi = () => {
+    const geriBasildi = (e) => {
+      // korumayaDon()'un kendi ileri gidişi — geri basışı değil, yok say
+      if (e.state && e.state.hipposGeri) return;
       // 1) Açık pencere
       const pencere = acikPencereBul();
       if (pencere) {
         pencereyiKapat(pencere);
-        korumaKur();
+        korumayaDon();
         return;
       }
       // 2) Sayfa içindeki detay ekranından listeye dön
       const altGeri = altGeriButonuBul();
       if (altGeri) {
         altGeri.click();
-        korumaKur();
+        korumayaDon();
         return;
       }
       // 3) Önceki sayfa
       if (geriRef.current && geriRef.current()) {
-        korumaKur();
+        korumayaDon();
         return;
       }
       // 4) Ana sayfa: ilk basışta uyar, koruma kaydını 2 sn kurma → bu sürede tekrar basılırsa uygulama kapanır
@@ -149,7 +160,7 @@ export function useGeriTusu(geriGit) {
       clearTimeout(korumaZamanlayici);
       korumaZamanlayici = setTimeout(() => {
         cikisBekleniyor = false;
-        korumaKur();
+        korumayaDon();
       }, 2000);
     };
     window.addEventListener('popstate', geriBasildi);
