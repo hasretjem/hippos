@@ -255,6 +255,9 @@ const musteriTutari = (i) => Number(i.musteri ?? i.fiyat) || 0;
 // Platform ekranındaki "Ara Toplam" payı (indirimsiz menü fiyatı). Platforma özel fiyat girilmişse indirimsiz karşılığı.
 export function araTutar(i) {
   const m = musteriTutari(i);
+  // Yemeksepeti dışındaki platformlarda (Uber Eats…) ekranda indirim satırı yok: ara toplam müşterinin ödediği fiyattır.
+  const anahtar = i.online?.platform?.anahtar;
+  if (anahtar && anahtar !== 'yemeksepeti') return kurus(m);
   const l = Number(i.online?.liste) || 0;
   const kayitli = i.online?.ind;
   const ind = Number.isFinite(Number(kayitli)) && kayitli !== undefined && kayitli !== null ? Number(kayitli) : (l > 0 && Math.abs(kurus(l * 0.8) - m) < 0.011 ? 0.2 : 0);

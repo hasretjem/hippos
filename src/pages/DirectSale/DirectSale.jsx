@@ -906,6 +906,8 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   // Online siparişin platformu (Yemeksepeti / Uber Eats) → ödemede o platformun firma carisi tek tuşla seçilir.
   const onlinePlatformCari = onlineOdeme.platform?.cariId ? (cariler || []).find((c) => c.id === onlineOdeme.platform.cariId) || null : null;
   const sepetPlatform = currentOrder.find((i) => i.online?.platform)?.online.platform || null;
+  // Sepet şeridinde platform ekranındaki tutar (ara toplam) görünür; yatacak tutar ödeme penceresinde.
+  const sepetOnline = useMemo(() => onlineOzet(currentOrder), [currentOrder]);
   const fisSiparisNo = siparisNoBul(currentOrder);
   const fisOnline = currentOrder.some((i) => i.online);
 
@@ -1344,7 +1346,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
             {sepetPlatform && (
               <div className="os-sepet-platform" style={{ '--pl-bg': sepetPlatform.renk || '#444', '--pl-fg': sepetPlatform.yazi || '#fff' }}>
                 <span>{sepetPlatform.ad} siparişi</span>
-                {onlineOdeme.adet > 0 && <span>Yatacak: {TL(onlineOdeme.net)}</span>}
+                {sepetOnline.adet > 0 && <span>{sepetPlatform.ad}: {TL(sepetOnline.ara)}</span>}
               </div>
             )}
             {currentOrder.map((item, index) => {
