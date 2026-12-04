@@ -1294,7 +1294,11 @@ export default function Cariler({ data, onNavigate }) {
                       {(() => {
                         const bugunStr = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
                         const gonderildi = selectedCari.ozetTarih === bugunStr;
-                        if (mesajTarih) return null; if (!selectedCari.telefon) return <span className="cr-wa-etiket gri" title="Telefon yok">—</span>;
+                        if (mesajTarih) return null;
+                        // Bugün cariye bir şey yazılmadıysa gönderilecek mesaj yok — etiket gösterilmez
+                        const shBugun = getCariSonHareket(selectedCari.id);
+                        if (!shBugun || shBugun.ts < new Date().setHours(0, 0, 0, 0)) return null;
+                        if (!selectedCari.telefon) return <span className="cr-wa-etiket gri" title="Telefon yok">—</span>;
                         return (
                           <button
                             className={`cr-wa-etiket ${gonderildi ? 'gonderildi' : 'gonderilmedi'}`}
@@ -2073,7 +2077,7 @@ export default function Cariler({ data, onNavigate }) {
               <button className="whatsapp" onClick={() => whatsappShare(ozetText, selectedCari.telefon)}>{mobil ? <><Copy size={14} /> Kopyala</> : <><MessageCircle size={14} /> WhatsApp ile Paylaş</>}</button>
             </div>
             {(() => {
-              const bugunStr = new Date().toISOString().slice(0, 10);
+              const bugunStr = listeYerelGun(Date.now());
               const gonderildi = selectedCari.ozetTarih === bugunStr;
               return (
                 <button
