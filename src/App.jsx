@@ -24,6 +24,8 @@ import useHipposData, { QUICK_SALE } from './hooks/useHipposData';
 import useStokTakip from './hooks/useStokTakip';
 import { useGeriTusu } from './hooks/useGeriTusu';
 import { supabase } from './services/supabase';
+import useWebSiparis from './web/useWebSiparis';
+import WebMenu from './web/WebMenu';
 
 export default function App() {
   // Paketçi kendi telefonundan /paketci adresine girer — ana panelden tamamen ayrı,
@@ -40,7 +42,15 @@ export default function App() {
   // Stok Sipariş modülü — ayrı, izole hook (kendi broadcast kanalı), her scope'ta aktif:
   // ana panel takip listelerini yönetir, mutfak/paketçi kendi sekmelerine sayım gönderir.
   const stok = useStokTakip(true);
-  const data = { ...baseData, stok };
+  // Web sitesinden gelen siparişler (sadece ana panelde: kasa PC'leri ve yönetici telefonu)
+  const web = useWebSiparis({
+    etkin: dataScope === 'full',
+    products: baseData.products,
+    packages: baseData.packages,
+    openPackage: baseData.openPackage,
+    setOrderItemsRemote: baseData.setOrderItemsRemote,
+  });
+  const data = { ...baseData, stok, web };
   const [activePage, setActivePage] = useState('tables');
   // Telefon görünümü: tabloları ekrana sığdıran yardımcı (masaüstünde hiç bağlanmaz)
   const mobil = useIsMobile();
@@ -87,7 +97,7 @@ export default function App() {
   }
 
   function handleNavigate(page, opts) {
-    if (page === 'tables' || page === 'pos' || page === 'settings' || page === 'products' || page === 'cariler' || page === 'endofday' || page === 'muhasebe2' || page === 'muhasebe3' || page === 'personelklasoru' || page === 'stoksiparis' || page === 'veri' || page === 'receteler' || page === 'faturagirisi' || page === 'onlinesiparis' || page === 'reports') {
+    if (page === 'tables' || page === 'pos' || page === 'settings' || page === 'products' || page === 'cariler' || page === 'endofday' || page === 'muhasebe2' || page === 'muhasebe3' || page === 'personelklasoru' || page === 'stoksiparis' || page === 'veri' || page === 'receteler' || page === 'faturagirisi' || page === 'onlinesiparis' || page === 'reports' || page === 'webmenu') {
       // Sadece alt menüden "Hızlı Satış"a bilerek tıklanınca seçili masa sıfırlanır.
       // Masalar sayfasından bir masaya girerken (opts.resetTable verilmez) buna dokunulmaz.
       if (page === 'pos' && opts?.resetTable) setSelectedTable(QUICK_SALE);
@@ -157,10 +167,13 @@ export default function App() {
       {activePage === 'faturagirisi' && (
         <FaturaGirisi onNavigate={handleNavigate} />
       )}
+      {activePage === 'webmenu' && (
+        <WebMenu data={data} onNavigate={handleNavigate} />
+      )}
       {activePage === 'onlinesiparis' && (
         <OnlineSiparis data={data} onNavigate={handleNavigate} />
       )}
-      {activePage !== 'products' && activePage !== 'pos' && activePage !== 'endofday' && activePage !== 'muhasebe2' && activePage !== 'muhasebe3' && activePage !== 'personelklasoru' && activePage !== 'stoksiparis' && activePage !== 'veri' && activePage !== 'receteler' && activePage !== 'faturagirisi' && activePage !== 'onlinesiparis' && <BottomNav activePage={activePage} onNavigate={handleNavigate} paketciBekleyenSayisi={(data.cariTeslimatBildirimleri || []).filter((b) => b.durum === 'bekliyor').length} stokOkunmadi={stok.toplamOkunmadi} />}
+      {activePage !== 'products' && activePage !== 'pos' && activePage !== 'endofday' && activePage !== 'muhasebe2' && activePage !== 'muhasebe3' && activePage !== 'personelklasoru' && activePage !== 'stoksiparis' && activePage !== 'veri' && activePage !== 'receteler' && activePage !== 'faturagirisi' && activePage !== 'onlinesiparis' && activePage !== 'webmenu' && <BottomNav activePage={activePage} onNavigate={handleNavigate} paketciBekleyenSayisi={(data.cariTeslimatBildirimleri || []).filter((b) => b.durum === 'bekliyor').length} stokOkunmadi={stok.toplamOkunmadi} />}
     </>
   );
 }

@@ -1,0 +1,103 @@
+/* Web siparişleri — Paketler kartları, göz açılır penceresi, zil kutusu */
+
+/* Zil kutusu ("Mutfağa Not"un sağında) */
+.web-zil {
+  flex-shrink: 0;
+  display: flex; align-items: center; gap: 10px;
+  height: 72px; padding: 0 18px;
+  border-radius: var(--r-btn, 14px);
+  border: 1.5px solid rgba(57, 62, 65, 0.35);
+  background: var(--panel, #fff);
+  box-shadow: var(--shadow-1);
+  cursor: pointer;
+  color: #393E41 !important;
+}
+.web-zil svg { color: #393E41 !important; stroke: #393E41 !important; }
+.web-zil-sayi { font-family: 'Geom-BlackItalic', sans-serif; font-size: 30px; line-height: 1; min-width: 22px; text-align: center; color: #393E41 !important; }
+/* Bekleyen varken iki açık renk arasında adım adım (geçişsiz) değişir — eski PC'yi yormaz */
+.web-zil-yanip { animation: webZilYanip 1s steps(1, end) infinite; border-color: #E94F37; }
+@keyframes webZilYanip {
+  0% { background: #FFE08A; }
+  50% { background: #FFB4A6; }
+}
+
+/* Paketler sütunundaki web siparişleri */
+.web-kartlar { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.web-kart {
+  position: relative;
+  background: #FFF6EC;
+  border: 2px solid #E94F37;
+  border-radius: 12px;
+  padding: 8px 10px;
+  color: #2B2B2B !important;
+}
+.web-kart-ust { display: flex; align-items: center; gap: 6px; }
+.web-etiket { display: inline-flex; align-items: center; gap: 3px; background: #E94F37; color: #fff !important; font-weight: 800; font-size: 12px; padding: 2px 7px; border-radius: 6px; }
+.web-etiket svg { color: #fff !important; stroke: #fff !important; }
+.web-kart-no { font-weight: 800; font-size: 16px; color: #E94F37 !important; }
+.web-kart-saat { font-size: 13px; color: #6B6B6B !important; }
+.web-kart-tutar { margin-left: auto; font-size: 17px; color: #2B2B2B !important; }
+.web-kart-musteri { font-weight: 700; font-size: 15px; margin-top: 4px; color: #2B2B2B !important; }
+.web-kart-alt { font-size: 13px; color: #555 !important; }
+.web-kart-dugmeler { display: flex; gap: 6px; margin-top: 8px; }
+.web-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  height: 40px; padding: 0 10px; border-radius: 10px; border: 0; cursor: pointer;
+  font-weight: 800; font-size: 15px;
+}
+.web-btn:disabled { opacity: .5; cursor: wait; }
+.web-btn-goz { width: 44px; background: #fff; border: 1.5px solid #D8CFC4; color: #393E41 !important; }
+.web-btn-goz svg { color: #393E41 !important; stroke: #393E41 !important; }
+.web-btn-onay { flex: 1; background: #2E9E5B; color: #fff !important; }
+.web-btn-red { flex: 1; background: #fff; border: 1.5px solid #E94F37; color: #E94F37 !important; }
+.web-btn-onay svg { color: #fff !important; stroke: #fff !important; }
+.web-btn-red svg { color: #E94F37 !important; stroke: #E94F37 !important; }
+
+/* Göz: PC'de üzerine gelince, telefonda dokununca açılır */
+.web-goz-kap { position: relative; }
+.web-pop {
+  display: none;
+  position: absolute; z-index: 400;
+  right: calc(100% + 10px); top: -60px;
+  width: 460px; max-height: 70vh; overflow-y: auto;
+  background: #FFFBF5;
+  border: 2px solid #E94F37;
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .25);
+  padding: 14px 16px;
+  font-size: 26px; line-height: 1.25;
+  color: #1E1E1E !important;
+  text-align: left;
+}
+.web-goz-kap.acik .web-pop { display: block; }
+@media (hover: hover) { .web-goz-kap:hover .web-pop { display: block; } }
+.web-pop-baslik { font-family: 'Geom-BlackItalic', sans-serif; font-size: 28px; color: #E94F37 !important; margin-bottom: 8px; }
+.web-pop-satir { padding: 6px 0; border-bottom: 1px dashed #E3D6C6; }
+.web-pop-ust { display: flex; justify-content: space-between; gap: 12px; color: #1E1E1E !important; }
+.web-pop-ust span, .web-pop-ust b { color: #1E1E1E !important; }
+.web-pop-alt { font-size: 22px; color: #4A4A4A !important; }
+.web-pop-not { font-size: 22px; font-weight: 700; color: #B3261E !important; }
+.web-pop-toplam { display: flex; justify-content: space-between; margin-top: 8px; font-size: 28px; color: #1E1E1E !important; }
+.web-pop-toplam span, .web-pop-toplam b { color: #1E1E1E !important; }
+@media (max-width: 760px) {
+  .web-pop { position: fixed; left: 10px; right: 10px; top: 80px; width: auto; font-size: 20px; }
+  .web-pop-baslik { font-size: 22px; }
+  .web-pop-alt, .web-pop-not { font-size: 17px; }
+  .web-pop-toplam { font-size: 22px; }
+}
+
+/* Red penceresi */
+.web-red-ort { position: fixed; inset: 0; z-index: 500; background: rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.web-red-pencere { width: 100%; max-width: 440px; background: #fff; border-radius: 16px; padding: 18px; color: #2B2B2B !important; }
+.web-red-pencere h3 { margin: 0 0 4px; font-family: 'Geom-BlackItalic', sans-serif; font-weight: normal; font-size: 24px; color: #E94F37 !important; }
+.web-red-pencere p { margin: 0 0 10px; font-size: 14px; color: #555 !important; }
+.web-red-hazir { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.web-red-hazir button { border: 1.5px solid #D8CFC4; background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 700; cursor: pointer; color: #393E41 !important; }
+.web-red-hazir button.on { background: #E94F37; border-color: #E94F37; color: #fff !important; }
+.web-red-pencere textarea { width: 100%; box-sizing: border-box; border: 1.5px solid #D8CFC4; border-radius: 10px; padding: 10px; font: inherit; font-size: 16px; resize: none; color: #2B2B2B !important; background: #fff; }
+.web-red-alt { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.web-red-alt button { height: 44px; padding: 0 18px; border-radius: 10px; border: 1.5px solid #D8CFC4; background: #fff; font-weight: 800; cursor: pointer; color: #393E41 !important; }
+.web-red-alt .web-red-onay { background: #E94F37; border-color: #E94F37; color: #fff !important; }
+.web-red-alt .web-red-onay:disabled { opacity: .5; }
+
+.web-bildirim { background: #393E41; color: #fff !important; border-radius: 10px; padding: 8px 12px; font-size: 14px; font-weight: 700; }

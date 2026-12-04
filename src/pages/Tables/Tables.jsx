@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import './Tables.css';
+import { WebZilKutusu, WebSiparisKartlari } from '../../web/WebSiparisler';
 import { SALON_TABLES, ALT_TABLES, TABLE_PAIRS, QUICK_SALE, TL, getElapsedMinutes, getColorTier, EKMEK_TURLERI_STOK } from '../../hooks/useHipposData';
 
 // Masa/paket kartlarında tutar küsuratsız gösterilir (menüde 0,50 ₺ gibi kuruşlu ürün yok) —
@@ -695,6 +696,7 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
           <StickyNote size={20} />
           <span>Mutfağa Not</span>
         </button>
+        <WebZilKutusu web={data.web} />
       </div>
 
       {mobil && (() => {
@@ -702,7 +704,7 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
         const sekmeler = [
           ['salon', 'Salon', doluSay(SALON_MOBIL)],
           ['alt', 'Alt Kat', doluSay(ALT_TABLES)],
-          ['paket', 'Paketler', packages.length + bosvarKayitListesi.length],
+          ['paket', 'Paketler', packages.length + bosvarKayitListesi.length + (data.web?.bekleyenler?.length || 0)],
         ];
         return (
           <div className="tb-msekmeler">
@@ -785,6 +787,7 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
             </div>
           )}
           <div className={`tb-package-list ${packages.length > 8 ? 'ultra-compact' : packages.length > 4 ? 'compact' : ''}`}>
+            <WebSiparisKartlari web={data.web} />
             {packages.map((p) => renderTableCard(p.name, p.name, true))}
             {bosvarKayitListesi.map((b) => (
               <div key={`bv-${b.id}`} className="tb-bosvar-package-card">

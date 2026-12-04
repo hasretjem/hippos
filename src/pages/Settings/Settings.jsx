@@ -11,6 +11,7 @@ import {
   Banknote, CreditCard, UtensilsCrossed, BookOpen, ExternalLink, ChevronRight, ChevronDown,
   Undo2, Wifi, WifiOff, Printer, Database, FileSpreadsheet, Triangle, Image as ImageIcon, RefreshCw,
   Wheat, Copy, Check, Receipt, AlertTriangle, ClipboardList, ArrowUpDown, Users, ShoppingBag, FileUp,
+  Globe,
 } from 'lucide-react';
 
 // Türkçe karakter duyarsız arama (İ/I/ı/i, ş/s, ğ/g, ü/u, ö/o, ç/c)
@@ -473,6 +474,11 @@ export default function Settings({ data, onNavigate }) {
               <span className="st-action-ico"><ShoppingBag size={22} /></span>
               <span className="st-action-title">Online Sipariş</span>
               <span className="st-action-sub">Yemeksepeti sandviç maliyeti, platform fiyatı ve kâr oranı</span>
+            </button>
+            <button className="st-action-card st-action-stok" onClick={() => onNavigate('webmenu')}>
+              <span className="st-action-ico"><Globe size={22} /></span>
+              <span className="st-action-title">Web Menü</span>
+              <span className="st-action-sub">Sipariş sitesindeki ürünler, fotoğraflar ve içerikler</span>
             </button>
             <button className="st-action-card" onClick={() => onNavigate('muhasebe2')}>
               <span className="st-action-ico"><Receipt size={22} /></span>

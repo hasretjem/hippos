@@ -1,0 +1,119 @@
+import { useState } from 'react';
+import { BellOff, Eye, Check, X, Globe } from 'lucide-react';
+import { odemeAdi } from './webMenu';
+import './web.css';
+
+const TL = (n) => `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(Number(n) || 0)} ₺`;
+const saat = (t) => new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+
+// "Mutfağa Not" düğmesinin sağındaki kutu: susturma ikonu + bekleyen sayısı. Bekleyen varken iki renk arasında yanıp söner.
+export function WebZilKutusu({ web }) {
+  if (!web?.aktif) return null;
+  const n = web.bekleyenler.length;
+  return (
+    <button
+      type="button"
+      className={`web-zil ${n ? 'web-zil-yanip' : ''}`}
+      onClick={web.sustur}
+      title={n ? 'Web siparişi zilini sustur' : 'Bekleyen web siparişi yok'}
+    >
+      <BellOff size={22} />
+      <span className="web-zil-sayi">{n}</span>
+    </button>
+  );
+}
+
+function Icerik({ s }) {
+  return (
+    <div className="web-pop">
+      <div className="web-pop-baslik">Web #{s.kod} · {s.musteri?.ad}</div>
+      {(s.kalemler || []).map((k, i) => (
+        <div key={i} className="web-pop-satir">
+          <div className="web-pop-ust">
+            <span>{k.adet}× {k.ad}</span>
+            <b>{TL((Number(k.birim) || 0) * (Number(k.adet) || 1))}</b>
+          </div>
+          {k.tip === 'byo' && (
+            <div className="web-pop-alt">{[k.ekmek?.ad, ...(k.malzemeler || []).map((m) => (m.adet > 1 ? `${m.ad} ×${m.adet}` : m.ad))].filter(Boolean).join(', ')}</div>
+          )}
+          {k.not && <div className="web-pop-not">Not: {k.not}</div>}
+        </div>
+      ))}
+      {s.not_metni && <div className="web-pop-not">Sipariş notu: {s.not_metni}</div>}
+      <div className="web-pop-toplam"><span>Toplam</span><b>{TL(s.toplam)}</b></div>
+    </div>
+  );
+}
+
+function Kart({ s, web, bildir }) {
+  const [gozAcik, setGozAcik] = useState(false);
+  const [redAcik, setRedAcik] = useState(false);
+  const [sebep, setSebep] = useState('');
+  const mesgul = web.isleniyor === s.id;
+  const m = s.musteri || {};
+
+  async function onay() {
+    const r = await web.onayla(s);
+    if (r.ok) bildir(`${r.paket} açıldı${r.eksikler?.length ? ` — bulunamayan: ${r.eksikler.join(', ')}` : ''}`);
+    else if (r.mesaj) bildir(r.mesaj);
+  }
+  async function red() {
+    const r = await web.reddet(s, sebep);
+    if (r.ok) { setRedAcik(false); bildir(`Web #${s.kod} reddedildi`); } else if (r.mesaj) bildir(r.mesaj);
+  }
+
+  return (
+    <div className="web-kart">
+      <div className="web-kart-ust">
+        <span className="web-etiket"><Globe size={13} /> WEB</span>
+        <span className="web-kart-no">#{s.kod}</span>
+        <span className="web-kart-saat">{saat(s.created_at)}</span>
+        <b className="web-kart-tutar">{TL(s.toplam)}</b>
+      </div>
+      <div className="web-kart-musteri">{m.ad} · {m.blok} Blok {m.kat}. Kat No {m.daire}</div>
+      <div className="web-kart-alt">{m.telefon} · {odemeAdi(s.odeme)}</div>
+      <div className="web-kart-dugmeler">
+        <div
+          className={`web-goz-kap ${gozAcik ? 'acik' : ''}`}
+          onMouseLeave={() => setGozAcik(false)}
+        >
+          <button type="button" className="web-btn web-btn-goz" onClick={() => setGozAcik((a) => !a)} aria-label="Sipariş içeriği"><Eye size={18} /></button>
+          <Icerik s={s} />
+        </div>
+        <button type="button" className="web-btn web-btn-onay" disabled={mesgul} onClick={onay}><Check size={18} /> Onayla</button>
+        <button type="button" className="web-btn web-btn-red" disabled={mesgul} onClick={() => { setRedAcik(true); setSebep(''); }}><X size={18} /> Reddet</button>
+      </div>
+      {redAcik && (
+        <div className="web-red-ort" onClick={() => setRedAcik(false)}>
+          <div className="web-red-pencere" onClick={(e) => e.stopPropagation()}>
+            <h3>Web #{s.kod} reddedilsin mi?</h3>
+            <p>Müşteri sipariş sayfasında bu sebebi görecek.</p>
+            <div className="web-red-hazir">
+              {['Şu an yoğunuz', 'Ürün tükendi', 'Kapanış saati geçti', 'Adrese ulaşamıyoruz'].map((h) => (
+                <button type="button" key={h} className={sebep === h ? 'on' : ''} onClick={() => setSebep(h)}>{h}</button>
+              ))}
+            </div>
+            <textarea rows={2} value={sebep} onChange={(e) => setSebep(e.target.value)} placeholder="Sebep yazın…" autoFocus />
+            <div className="web-red-alt">
+              <button type="button" onClick={() => setRedAcik(false)}>Vazgeç</button>
+              <button type="button" className="web-red-onay" disabled={!sebep.trim() || mesgul} onClick={red}>Reddet</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Paketler sütununun en üstünde bekleyen web siparişleri
+export function WebSiparisKartlari({ web }) {
+  const [mesaj, setMesaj] = useState('');
+  if (!web?.aktif || (!web.bekleyenler.length && !mesaj)) return null;
+  const bildir = (t) => { setMesaj(t); setTimeout(() => setMesaj(''), 5000); };
+  return (
+    <div className="web-kartlar">
+      {web.bekleyenler.map((s) => <Kart key={s.id} s={s} web={web} bildir={bildir} />)}
+      {mesaj && <div className="web-bildirim">{mesaj}</div>}
+    </div>
+  );
+}
