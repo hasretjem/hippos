@@ -304,10 +304,13 @@
   .cr-list-wrap { flex: none; }
   .cr-list { overflow: visible; max-height: none; }
   .cr-item { padding: 12px; }
-  .cr-item-name { font-size: 14.5px; }
-  .cr-item-balance { font-size: 14px; }
-  .cr-item-phone { font-size: 12px; }
-  .cr-item-date, .cr-item-note { font-size: 11px; }
+  .cr-list { gap: 12px; }
+  .cr-item-name { font-size: 16.5px; }
+  .cr-item-balance { font-size: 17.5px; }
+  .cr-item-phone { font-size: 14px; }
+  .cr-item-date, .cr-item-note { font-size: 13px; }
+  .cr-item-mesaj-eksik { font-size: 15px; padding: 6px 13px; }
+  .cr-item-mesaj-ok { font-size: 14.5px; }
   .cr-tabs button { min-height: 44px; }
   .cr-show-all { min-height: 36px; }
   .cr-add-btn { min-height: 50px; }

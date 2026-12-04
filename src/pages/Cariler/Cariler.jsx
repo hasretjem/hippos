@@ -413,6 +413,58 @@ export default function Cariler({ data, onNavigate }) {
     setDeleteCariConfirm(null);
     showToast('Cari silindi');
   }
+  const [bugunTahsilatYapildi, setBugunTahsilatYapildi] = useState({}); // { [cariId]: true }
+
+  // ---- Liste kartı: bugünkü mesaj durumu (sadece görünüm — veriye dokunmaz) ----
+  function listeYerelGun(ts) {
+    const d = new Date(ts);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  // Döner: { cariGerekli, cariAtildi, tahsilatGerekli, tahsilatAtildi, durum: 'bekliyor' | 'tamam' | null }
+  function cariMesajDurumu(c) {
+    const bas = new Date().setHours(0, 0, 0, 0);
+    const gun = listeYerelGun(Date.now());
+    const telVar = !!String(c.telefon || '').trim();
+    const sh = getCariSonHareket(c.id);
+    const cariGerekli = telVar && !!sh && sh.ts >= bas;
+    const tahsilatGerekli = telVar && (
+      cariOdemeler.some((x) => x.cariId === c.id && x.ts >= bas)
+      || cariGecmis.some((g) => g.cariId === c.id && g.ts >= bas)
+      || !!bugunTahsilatYapildi[c.id]
+    );
+    const cariAtildi = c.ozetTarih === gun;
+    const tahsilatAtildi = c.tahsilatMesajTarih === gun;
+    let durum = null;
+    if (cariGerekli || tahsilatGerekli) {
+      durum = (cariGerekli && !cariAtildi) || (tahsilatGerekli && !tahsilatAtildi) ? 'bekliyor' : 'tamam';
+    }
+    return { cariGerekli, cariAtildi, tahsilatGerekli, tahsilatAtildi, durum };
+  }
+  // Son işlem zamanı: son cari kaydı, son tahsilat veya son arşiv (hangisi yeniyse)
+  function cariSonIslemTs(c) {
+    const sh = getCariSonHareket(c.id);
+    const so = getCariSonOdeme(c.id);
+    let ts = Math.max(sh ? sh.ts : 0, so ? so.ts : 0);
+    cariGecmis.forEach((g) => { if (g.cariId === c.id && g.ts > ts) ts = g.ts; });
+    return ts;
+  }
+  // 05316580254 -> "0531 658 02 54" (sadece görünüm; arama ham numarayla çalışır)
+  function telGoster(t) {
+    const r = String(t || '').replace(/\D/g, '');
+    if (r.length === 11 && r[0] === '0') return `${r.slice(0, 4)} ${r.slice(4, 7)} ${r.slice(7, 9)} ${r.slice(9)}`;
+    if (r.length === 10) return `${r.slice(0, 3)} ${r.slice(3, 6)} ${r.slice(6, 8)} ${r.slice(8)}`;
+    return t;
+  }
+  // Bugün / Dün HH:MM, daha eskiyse tarih · saat
+  function listeTarih(ts) {
+    if (!ts) return '—';
+    const saat = new Date(ts).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    const bas = new Date().setHours(0, 0, 0, 0);
+    if (ts >= bas) return `Bugün ${saat}`;
+    if (ts >= bas - 86400000) return `Dün ${saat}`;
+    return fmtDateTime(ts);
+  }
+
   const visibleCariler = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return cariler
@@ -426,16 +478,17 @@ export default function Cariler({ data, onNavigate }) {
           || cariGecmis.some((g) => g.cariId === c.id && g.ts >= bugunBaslangic);
       }) // "Hepsini Göster" kapalıyken pasif (borcu sıfır) cariler gizlenir
       .filter((c) => !q || c.ad.toLowerCase().includes(q) || (c.telefon || '').includes(q) || (c.not || '').toLowerCase().includes(q))
+      .map((c) => ({ c, d: cariMesajDurumu(c), ts: cariSonIslemTs(c) }))
       .sort((a, b) => {
-        const bugunBaslangic = new Date().setHours(0, 0, 0, 0);
-        const aHareket = getCariSonHareket(a.id);
-        const bHareket = getCariSonHareket(b.id);
-        const aYeni = aHareket && aHareket.ts >= bugunBaslangic ? 1 : 0;
-        const bYeni = bHareket && bHareket.ts >= bugunBaslangic ? 1 : 0;
-        if (bYeni !== aYeni) return bYeni - aYeni;
-        return a.ad.localeCompare(b.ad, 'tr');
-      });
-  }, [cariler, activeTab, searchQuery, cariHareketler, cariOdemeler, cariGecmis, showAllCariler]);
+        // 1) mesajı atılmayanlar  2) mesajları atılanlar  3) bugün işlemi olmayanlar
+        const sira = (x) => (x.d.durum === 'bekliyor' ? 0 : x.d.durum === 'tamam' ? 1 : 2);
+        if (sira(a) !== sira(b)) return sira(a) - sira(b);
+        // Grup içinde son işlem saatine göre: en yeni en üstte
+        if (b.ts !== a.ts) return b.ts - a.ts;
+        return a.c.ad.localeCompare(b.c.ad, 'tr');
+      })
+      .map((x) => x.c);
+  }, [cariler, activeTab, searchQuery, cariHareketler, cariOdemeler, cariGecmis, showAllCariler, bugunTahsilatYapildi]);
 
   const selectedCari = cariler.find((c) => c.id === selectedCariId) || null;
 
@@ -467,7 +520,6 @@ export default function Cariler({ data, onNavigate }) {
   const [odemeShareOpen, setOdemeShareOpen] = useState(false);
   const [odemeShareText, setOdemeShareText] = useState('');
   const [lastOdemeKalan, setLastOdemeKalan] = useState(0);
-  const [bugunTahsilatYapildi, setBugunTahsilatYapildi] = useState({}); // { [cariId]: true }
 
   function openOdemeModal() {
     setOdemeTutar('');
@@ -1148,32 +1200,31 @@ export default function Cariler({ data, onNavigate }) {
                 const b = getCariBakiye(c.id);
                 const sh = getCariSonHareket(c.id);
                 const bekleyen = bekleyenBildirim(c.id);
-                const bugunBaslangic = new Date().setHours(0, 0, 0, 0);
-                const bugunYeni = sh && sh.ts >= bugunBaslangic;
-                const bugunStr = new Date().toISOString().slice(0, 10);
-                const ozetGonderildi = c.ozetTarih === bugunStr;
+                const md = cariMesajDurumu(c);
+                const eksik = [];
+                if (md.cariGerekli && !md.cariAtildi) eksik.push('Cari mesajı atılmadı');
+                if (md.tahsilatGerekli && !md.tahsilatAtildi) eksik.push('Tahsilat mesajı atılmadı');
+                const durumSinif = md.durum === 'bekliyor' ? 'cr-item-bekliyor' : md.durum === 'tamam' ? 'cr-item-tamam' : '';
                 return (
-                  <button key={c.id} className={`cr-item ${selectedCariId === c.id ? 'active' : ''}`} onClick={() => { setSelectedCariId(c.id); setDetailTab('hareketler'); }}>
+                  <button key={c.id} className={`cr-item ${durumSinif} ${selectedCariId === c.id ? 'active' : ''}`} onClick={() => { setSelectedCariId(c.id); setDetailTab('hareketler'); }}>
                     <div className="cr-item-top">
-                      <span className="cr-item-name">
-                        {c.ad}
-                        {bugunYeni && <span className="cr-yeni-badge">BUGÜN</span>}
-                        {bugunYeni && (
-                          c.telefon
-                            ? <span className={`cr-wa-durum ${ozetGonderildi ? 'gonderildi' : 'gonderilmedi'}`} title={ozetGonderildi ? 'Özet gönderildi' : 'Özet gönderilmedi'}>
-                                {ozetGonderildi ? '\u2713' : '\u2717'}
-                              </span>
-                            : <span className="cr-wa-durum gri" title="Telefon numarası yok">—</span>
-                        )}
-                      </span>
-                      <span className="cr-item-balance">{bakiyeYazi(b)}</span>                    </div>
+                      <span className="cr-item-name">{c.ad}</span>
+                      <span className="cr-item-balance">{bakiyeYazi(b)}</span>
+                    </div>
                     {c.telefon
-                      ? <div className="cr-item-phone">{c.telefon}</div>
+                      ? <div className="cr-item-phone">{telGoster(c.telefon)}</div>
                       : c.tip === 'bireysel' && <div className="cr-item-phone missing">📵 Numara yok</div>}
                     <div className="cr-item-bottom">
-                      <span className="cr-item-date">{sh ? fmtDateTime(sh.ts) : '—'}</span>
+                      <span className="cr-item-date">{sh ? listeTarih(sh.ts) : '—'}</span>
                       {c.not && <span className="cr-item-note">{c.not}</span>}
                     </div>
+                    {md.durum && (
+                      <div className="cr-item-mesaj">
+                        {md.durum === 'tamam'
+                          ? <span className="cr-item-mesaj-ok">✓ Mesajlar atıldı</span>
+                          : eksik.map((e) => <span key={e} className="cr-item-mesaj-eksik">{e}</span>)}
+                      </div>
+                    )}
                     {(() => {
                       const od = odemeGunuDurumu(c, b);
                       if (!od) return null;
