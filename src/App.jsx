@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import BaglantiSeridi from './components/BaglantiSeridi';
 import DirectSale from './pages/DirectSale/DirectSale';
 import Tables from './pages/Tables/Tables';
@@ -22,6 +22,7 @@ import MobilTabloYoneticisi from './components/MobilTablo/MobilTabloYoneticisi';
 import useIsMobile from './hooks/useIsMobile';
 import useHipposData, { QUICK_SALE } from './hooks/useHipposData';
 import useStokTakip from './hooks/useStokTakip';
+import { useGeriTusu } from './hooks/useGeriTusu';
 import { supabase } from './services/supabase';
 
 export default function App() {
@@ -44,6 +45,24 @@ export default function App() {
   // Telefon görünümü: tabloları ekrana sığdıran yardımcı (masaüstünde hiç bağlanmaz)
   const mobil = useIsMobile();
   const [selectedTable, setSelectedTable] = useState(QUICK_SALE);
+
+  // Geri tuşu: gezilen sayfaların sırası (en son açılan en sonda)
+  const sayfaGecmisi = useRef([]);
+  const aktifSayfaRef = useRef(activePage);
+  aktifSayfaRef.current = activePage;
+  useGeriTusu(() => {
+    if (isPaketciRoute || isMutfakRoute) return false;
+    const gecmis = sayfaGecmisi.current;
+    if (gecmis.length) {
+      setActivePage(gecmis.pop());
+      return true;
+    }
+    if (aktifSayfaRef.current !== 'tables') {
+      setActivePage('tables');
+      return true;
+    }
+    return false;
+  });
 
   useEffect(() => {
     async function testConnection() {
@@ -72,6 +91,14 @@ export default function App() {
       // Sadece alt menüden "Hızlı Satış"a bilerek tıklanınca seçili masa sıfırlanır.
       // Masalar sayfasından bir masaya girerken (opts.resetTable verilmez) buna dokunulmaz.
       if (page === 'pos' && opts?.resetTable) setSelectedTable(QUICK_SALE);
+      if (page !== aktifSayfaRef.current) {
+        const gecmis = sayfaGecmisi.current;
+        const i = gecmis.indexOf(page);
+        // Daha önce geçilen bir sayfaya dönülüyorsa geçmişi oraya kadar kısalt (döngü oluşmasın)
+        if (i >= 0) gecmis.length = i;
+        else gecmis.push(aktifSayfaRef.current);
+        if (gecmis.length > 30) gecmis.shift();
+      }
       setActivePage(page);
     } else {
       // Kasa & Rapor sayfası henüz hazır değil
