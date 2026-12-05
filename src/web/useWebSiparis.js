@@ -49,7 +49,10 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
   const sor = useCallback(async () => {
     try {
       const liste = await webBekleyenler();
-      setBekleyenler(Array.isArray(liste) ? liste : []);
+      // Sunucuda "açık paket" sütunu yoksa bu kasanın kendi kaydı kullanılır
+      let yerel = {};
+      try { yerel = JSON.parse(localStorage.getItem('hippos_web_acik_paket') || '{}'); } catch { /* */ }
+      setBekleyenler(Array.isArray(liste) ? liste.map((x) => (x.acik_paket || !yerel[x.id] ? x : { ...x, acik_paket: yerel[x.id] })) : []);
       setHata('');
     } catch (e) {
       setHata(e.message || 'Web siparişleri alınamadı');
@@ -119,6 +122,11 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
     try {
       const { ad, eksikler } = await pakeDok(siparis);
       webPaketAc(siparis.id, ad).catch(() => { /* sütun yoksa sadece bu kasada bilinir */ });
+      try {
+        const yerel = JSON.parse(localStorage.getItem('hippos_web_acik_paket') || '{}');
+        yerel[siparis.id] = ad;
+        localStorage.setItem('hippos_web_acik_paket', JSON.stringify(yerel));
+      } catch { /* */ }
       setBekleyenler((l) => l.map((x) => (x.id === siparis.id ? { ...x, acik_paket: ad } : x)));
       return { ok: true, paket: ad, eksikler };
     } catch (e) {
