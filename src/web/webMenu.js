@@ -122,6 +122,52 @@ export function tabakOlustur(products, ayarlar = {}) {
 }
 
 
+// ---- Sıralama (Web Menü'de sürükle-bırak) — anahtar 'siralama' ----
+// { kategoriler: [key…], altlar: { kat: [altKey…] }, urunler: { 'kat/alt': [urunKey…] } }
+const siraUygula = (liste, sira, anahtar) => {
+  if (!Array.isArray(sira) || !sira.length) return liste;
+  const r = (x) => { const i = sira.indexOf(anahtar(x)); return i >= 0 ? i : 1000 + liste.indexOf(x); };
+  return [...liste].sort((a, b) => r(a) - r(b));
+};
+export function siraliKategoriler(ayarlar = {}) {
+  const sr = ayarlar.siralama || {};
+  return siraUygula(WEB_KATEGORILER, sr.kategoriler, (k) => k.key)
+    .map((k) => ({ ...k, altlar: siraUygula(k.altlar, sr.altlar?.[k.key], (a) => a[0]) }));
+}
+
+
+// ---- Online Sipariş içecekleri: platformdaki adlarıyla, fiyat ve kasa kalemi Hippos'taki eşleşen üründen ----
+const kucukHarf = (x) => noktaTemizle(x).toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').replace(/\(.*?\)/g, ' ').replace(/[^a-zçğıöşü0-9 ]/giu, ' ').replace(/\s+/g, ' ').trim();
+const ICECEK_KURAL = [
+  [/ice tea.*seftali|ice tea.*şeftali/, 'ice tea şeftali'], [/ice tea.*limon/, 'ice tea limon'], [/ice tea/, 'ice tea şeftali'],
+  [/zero/, 'coca cola zero'], [/coca|kola/, 'coca cola'], [/fanta/, 'fanta'], [/sprite/, 'sprite'],
+  [/gazoz/, 'çamlıca gazoz'], [/ayran/, 'ayran'], [/limonlu soda/, 'limonlu soda'], [/soda/, 'sade soda'],
+  [/şalgam/, 'şalgam suyu'], [/limonata/, 'limonata'], [/portakal/, 'taze portakal suyu'],
+  [/^(.* )?su$/, 'su'], [/dimes|meyve|aroma|cappy|kayısı/, 'kutu meyve suyu'],
+];
+export function icecekEslestir(ad, products) {
+  const n = kucukHarf(ad);
+  const icecekler = products.filter((p) => aktif(p) && p.kategori === 'İÇECEKLER');
+  const kural = ICECEK_KURAL.find(([r]) => r.test(n));
+  if (!kural) return null;
+  const hedef = kural[1];
+  const tam = icecekler.find((p) => kucukHarf(p.ad) === hedef);
+  if (tam) return tam.id;
+  const iceren = icecekler.find((p) => kucukHarf(p.ad).includes(hedef));
+  return iceren ? iceren.id : null;
+}
+export function olIcecekleri(ol, products, ayarlar = {}) {
+  if (!ol?.icecekler) return [];
+  const byId = new Map(products.map((p) => [String(p.id), p]));
+  return ol.icecekler.filter((x) => x.aktif !== false).map((x, i) => {
+    const key = `oli:${x.id}`;
+    const ay = ayarlar[key] || {};
+    const urunId = ay.urun ?? icecekEslestir(x.ad, products);
+    const p = urunId != null ? byId.get(String(urunId)) : null;
+    return { key, x, ay, urunId: p ? p.id : null, p, ad: ay.ad || x.ad, sira: -1000 + i };
+  });
+}
+
 // ---- Site genel ayarları (Web Menü › Site ayarları) — anahtar 'site' ----
 export const SITE_VARSAYILAN = {
   acilis: '08:00', kapanis: '17:00', siparisAcik: true, kapaliMesaj: '',
@@ -242,6 +288,8 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
     const [kat, alt] = yer;
     // Kategori "Hippos'tan otomatik al" kapalıysa sadece elle eklenen (kategorisi seçilmiş) ürünler girer
     if (!ay.kat && ayarlar[`kat:${kat}`]?.otomatik === false) return;
+    // Platform içecekleri açıkken Hippos'un soğuk içecekleri ayrıca listelenmez (elle eklenenler hariç)
+    if (!ay.kat && ol?.icecekler?.length && kat === 'icecek' && alt === 'soguk' && ayarlar['kat:icecek']?.olIcecek !== false) return;
     const fiyat = Number(p.fiyat) || 0;
     if (fiyat <= 0) return;
     urunler.push({
@@ -260,15 +308,32 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
       sira: Number(p.menuSirasi) || 0,
     });
   });
+  if (ol && ayarlar['kat:icecek']?.olIcecek !== false) {
+    olIcecekleri(ol, products, ayarlar).forEach((d) => {
+      if (d.ay.gizli || !d.p || !(Number(d.p.fiyat) > 0)) return;
+      urunler.push({
+        key: d.key, ad: d.ad, fiyat: Number(d.p.fiyat), azFiyat: null, kat: 'icecek', alt: 'soguk', tip: 'urun',
+        foto: d.ay.foto || null, icerik: d.ay.icerik || '', kisa: d.ay.kisa || '', malzemeler: [], iyiGider: d.ay.iyiGider || [], sira: d.sira,
+      });
+    });
+  }
   if (ol && ayarlar['kat:sandvic']?.olSandvic !== false) {
     olSandvicleri(ol, products, ayarlar).forEach((u, i) => urunler.push({ ...u, sira: -1000 + i }));
   }
+  // Web Menü'de sürükleyerek verilen sıra; sıralanmamışlar Hippos menü sırasıyla sona
+  const sr = ayarlar.siralama || {};
+  const rank = (u) => {
+    const l = sr.urunler?.[`${u.kat}/${u.alt || '_'}`] || [];
+    const i = l.indexOf(u.key);
+    return i >= 0 ? i : 10000 + u.sira;
+  };
+  urunler.forEach((u) => { u.sira = rank(u); });
   urunler.sort((a, b) => a.sira - b.sira);
   urunler.forEach((u) => delete u.sira);
 
   const byo = byoOlustur(products, ayarlar);
   const tabak = tabakOlustur(products, ayarlar);
-  const kategoriler = WEB_KATEGORILER.map((k) => {
+  const kategoriler = siraliKategoriler(ayarlar).map((k) => {
     const altlar = k.altlar
       .filter(([a]) => (a === 'yap' ? (k.key === 'kahvalti' ? tabak.malzemeler.length > 0 : byo.ekmekler.length > 0) : urunler.some((u) => u.kat === k.key && u.alt === a)))
       .map(([key, ad]) => ({ key, ad }));
@@ -386,7 +451,11 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
       }
       return;
     }
-    const id = String(k.key || '').replace(/^p:/, '');
+    let id = String(k.key || '').replace(/^p:/, '');
+    if (id.startsWith('oli:')) {
+      const d = olIcecekleri(ctx.ol, products, ctx.ayarlar || {}).find((x) => x.key === id);
+      id = d?.urunId != null ? String(d.urunId) : '';
+    }
     const ana = byId.get(id);
     let urun = ana;
     if (ana && k.porsiyon === 'az') urun = products.find((p) => String(p.parentId) === id && p.isAzVariant) || null;

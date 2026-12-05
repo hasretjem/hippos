@@ -3,9 +3,10 @@ import { AlertTriangle, ArrowLeft, Eye, EyeOff, Image as ImageIcon, Plus, Settin
 import '../pages/Muhasebe2/Muhasebe2.css';
 import './webMenu.css';
 import { webAktif, webAyarKaydet } from './webApi';
+import Surukle from './Surukle';
 import {
   SITE_VARSAYILAN, WEB_KATEGORILER, boyAdi, boyAyari, boyFiyati, byoOlustur, guncelOlmayanlar,
-  noktaTemizle, siteAyari, tabakOlustur, urunToplami, varsayilanYer, yuvarla5,
+  noktaTemizle, olIcecekleri, siraliKategoriler, siteAyari, tabakOlustur, urunToplami, varsayilanYer, yuvarla5,
 } from './webMenu';
 
 const TL = (n) => `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(Number(n) || 0)} ₺`;
@@ -36,7 +37,7 @@ export default function WebMenu({ data, onNavigate }) {
       const yer = ay.kat ? [ay.kat, ay.alt || null] : varsayilanYer(p);
       if (!yer) return;
       const otomatikKapali = !ay.kat && ayarlar[`kat:${yer[0]}`]?.otomatik === false;
-      liste.push({ key, p, ay, kat: yer[0], alt: yer[1], ad: ay.ad || noktaTemizle(p.ad), elle: !!ay.kat, otomatikKapali });
+      liste.push({ key, p, ay, kat: yer[0], alt: yer[1], ad: ay.ad || noktaTemizle(p.ad), elle: !!ay.kat, otomatikKapali, sira: Number(p.menuSirasi) || 0 });
     });
     return liste;
   }, [aktifUrunler, ayarlar]);
@@ -44,6 +45,18 @@ export default function WebMenu({ data, onNavigate }) {
   const byoHam = useMemo(() => byoOlustur(products, {}), [products]);
   const malzemeler = [...byoHam.ekmekler, ...byoHam.malzemeler];
   const tabakHam = useMemo(() => tabakOlustur(products, {}), [products]);
+  const siralama = ayarlar.siralama || {};
+  const kategoriListesi = useMemo(() => siraliKategoriler(ayarlar), [ayarlar]);
+  const olSatirlari = useMemo(() => (ol?.sandvicler || []).map((s, i) => {
+    const ay = ayarlar[`ol:${s.id}`] || {};
+    const fiyatlar = ['normal', 'buyuk'].map((b) => {
+      const cfg = boyAyari(ay, { ...(s[b] || {}), __boy: b });
+      return { b, ...boyFiyati(cfg, byId), cfg };
+    });
+    return { key: `ol:${s.id}`, ol: s, ay, ad: ay.ad || s.ad, fiyatlar, sira: -1000 + i };
+  }), [ol, ayarlar, byId]);
+  const icecekSatirlari = useMemo(() => olIcecekleri(ol, products, ayarlar).map((d) => ({ ...d, icecek: true })), [ol, products, ayarlar]);
+  const eslesmeyenIcecek = icecekSatirlari.filter((d) => !d.p && !d.ay.gizli);
   const eskiFiyatlar = useMemo(() => guncelOlmayanlar(ol, products, ayarlar), [ol, products, ayarlar]);
 
   if (!webAktif) {
@@ -61,6 +74,9 @@ export default function WebMenu({ data, onNavigate }) {
   async function kaydet(key, ayar) {
     await webAyarKaydet(key, ayar);
     await web.ayarlariYenile();
+  }
+  async function siraKaydet(degisiklik) {
+    await kaydet('siralama', { ...siralama, ...degisiklik });
   }
   async function katAyar(katKey, alan, deger) {
     const mevcut = ayarlar[`kat:${katKey}`] || {};
@@ -97,6 +113,13 @@ export default function WebMenu({ data, onNavigate }) {
         </section>
       )}
 
+      {eslesmeyenIcecek.length > 0 && (
+        <section className="wm-bolum wm-zam">
+          <h2><AlertTriangle size={20} /> Hippos karşılığı seçilmemiş içecekler</h2>
+          <p className="wm-aciklama">Bunlar sitede görünmüyor: {eslesmeyenIcecek.map((d) => d.ad).join(', ')}. İçecekler bölümünden tıklayıp karşılığını seç.</p>
+        </section>
+      )}
+
       <div className="wm-ust-satir">
         <input className="wm-ara" placeholder="Ürün ara…" value={filtre} onChange={(e) => setFiltre(e.target.value)} />
         <button className="wm-kucuk-btn" onClick={() => setSiteAcik(true)}><Settings2 size={16} /> Site ayarları</button>
@@ -104,23 +127,29 @@ export default function WebMenu({ data, onNavigate }) {
       </div>
 
       <section className="wm-bolum">
-        <h2>Ana sayfa kategori fotoğrafları</h2>
-        <div className="wm-kat-satir">
-          {WEB_KATEGORILER.map((k) => (
-            <button key={k.key} className="wm-kat" onClick={() => setSecili({ key: `kat:${k.key}`, ad: k.ad, tur: 'kat' })}>
-              {ayarlar[`kat:${k.key}`]?.foto ? <img src={fotoAdres(ayarlar[`kat:${k.key}`].foto)} alt="" /> : <ImageIcon size={20} />}
-              <span>{k.ad}</span>
-            </button>
-          ))}
-        </div>
+        <h2>Kategoriler</h2>
+        <p className="wm-aciklama">⋮⋮ tutamaktan tutup sürükleyerek sırala. Bu sıra sitedeki ana sayfa kutularına ve kategori şeridine uygulanır. Fotoğraf için kutuya tıkla.</p>
+        <Surukle
+          className="wm-kat-satir"
+          ogeler={kategoriListesi}
+          anahtar={(k) => k.key}
+          onDegis={(yeni) => siraKaydet({ kategoriler: yeni })}
+          ciz={(k, tutamak) => (
+            <div className="wm-kat-kap">
+              {tutamak}
+              <button className="wm-kat" onClick={() => setSecili({ key: `kat:${k.key}`, ad: k.ad, tur: 'kat' })}>
+                {ayarlar[`kat:${k.key}`]?.foto ? <img src={fotoAdres(ayarlar[`kat:${k.key}`].foto)} alt="" /> : <ImageIcon size={20} />}
+                <span>{k.ad}</span>
+              </button>
+            </div>
+          )}
+        />
       </section>
 
-      {WEB_KATEGORILER.map((k) => {
-        const kendi = satirlar.filter((s) => s.kat === k.key && uyar(s.ad));
+      {kategoriListesi.map((k) => {
         const otomatik = ayarlar[`kat:${k.key}`]?.otomatik !== false;
-        const altlar = k.altlar.length ? k.altlar.filter(([a]) => a !== 'yap') : [[null, '']];
-        const olListe = k.key === 'sandvic' ? (ol?.sandvicler || []).filter((s) => uyar(ayarlar[`ol:${s.id}`]?.ad || s.ad)) : [];
         const olAcik = ayarlar['kat:sandvic']?.olSandvic !== false;
+        const altlar = k.altlar.length ? k.altlar.filter(([a]) => a !== 'yap') : [[null, '']];
         return (
           <section key={k.key} className="wm-bolum">
             <div className="wm-bolum-ust">
@@ -128,61 +157,96 @@ export default function WebMenu({ data, onNavigate }) {
               <label className="wm-anahtar" title="Kapatırsan bu kategoride sadece elle eklediğin ürünler görünür">
                 <input type="checkbox" checked={otomatik} onChange={(e) => katAyar(k.key, 'otomatik', e.target.checked)} /> Hippos'tan otomatik al
               </label>
+              {k.key === 'icecek' && (
+                <label className="wm-anahtar">
+                  <input type="checkbox" checked={ayarlar['kat:icecek']?.olIcecek !== false} onChange={(e) => katAyar('icecek', 'olIcecek', e.target.checked)} /> Online Sipariş içecekleri
+                </label>
+              )}
+              {k.key === 'sandvic' && (
+                <label className="wm-anahtar">
+                  <input type="checkbox" checked={olAcik} onChange={(e) => katAyar('sandvic', 'olSandvic', e.target.checked)} /> Online Sipariş sandviçleri
+                </label>
+              )}
               <button className="wm-kucuk-btn" onClick={() => setEkleKat(k.key)}><Plus size={16} /> Hippos'tan ürün ekle</button>
             </div>
 
-            {k.key === 'sandvic' && (
-              <div>
-                <div className="wm-bolum-ust">
-                  <h3>Online Sipariş sandviçleri</h3>
-                  <label className="wm-anahtar">
-                    <input type="checkbox" checked={olAcik} onChange={(e) => katAyar('sandvic', 'olSandvic', e.target.checked)} /> Sitede göster
-                  </label>
-                </div>
-                {!ol && <p className="wm-aciklama">Online Sipariş verisi yükleniyor…</p>}
-                {olListe.map((s) => {
-                  const ay = ayarlar[`ol:${s.id}`] || {};
-                  const fiyatlar = ['normal', 'buyuk'].map((b) => {
-                    const cfg = boyAyari(ay, { ...(s[b] || {}), __boy: b });
-                    return { b, ...boyFiyati(cfg, byId), cfg };
-                  });
-                  return (
-                    <button key={s.id} className={`wm-satir ${ay.gizli || !olAcik ? 'gizli' : ''}`} onClick={() => setSecili({ key: `ol:${s.id}`, ad: ay.ad || s.ad, tur: 'sandvic', varsayilanAd: s.ad, ol: s })}>
-                      <span className="wm-foto">{ay.foto ? <img src={fotoAdres(ay.foto)} alt="" /> : <ImageIcon size={18} />}</span>
-                      <span className="wm-ad">{ay.ad || s.ad}</span>
-                      <span className="wm-fiyat">
-                        {fiyatlar.map((f) => (
-                          <span key={f.b} className={f.uyari ? 'wm-eski' : ''}>
-                            {f.b === 'normal' ? 'Küçük' : 'Büyük'} {f.fiyat > 0 ? TL(f.fiyat) : '—'}{f.cfg.mod === 'manuel' ? (f.cfg.oto ? ' (elle·oto)' : ' (elle)') : ''}{f.uyari ? ' ⚠' : ''}
-                            {f.b === 'normal' ? ' · ' : ''}
-                          </span>
-                        ))}
-                      </span>
-                      {ay.gizli ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
-                  );
-                })}
-                {kendi.length > 0 && <h3>Hippos ürünleri</h3>}
+            {k.altlar.length > 1 && (
+              <div className="wm-alt-sira">
+                <span className="wm-aciklama">Alt kategori sırası:</span>
+                <Surukle
+                  className="wm-alt-haplar"
+                  ogeler={k.altlar}
+                  anahtar={(a) => a[0]}
+                  onDegis={(yeni) => siraKaydet({ altlar: { ...(siralama.altlar || {}), [k.key]: yeni } })}
+                  ciz={(a, tutamak) => <span className="wm-alt-hap">{tutamak}{a[1]}</span>}
+                />
               </div>
             )}
 
             {altlar.map(([a, ad]) => {
-              const grup = kendi.filter((s) => (k.altlar.length ? s.alt === a : true));
-              if (!grup.length) return null;
+              const grupKey = `${k.key}/${k.altlar.length ? a : '_'}`;
+              const satirlarGrup = [
+                ...(k.key === 'sandvic' && a === 'hazir' ? olSatirlari : []),
+                ...(k.key === 'icecek' && a === 'soguk' && ayarlar['kat:icecek']?.olIcecek !== false ? icecekSatirlari : []),
+                ...satirlar.filter((s) => s.kat === k.key && (k.altlar.length ? s.alt === a : true)),
+              ].filter((s) => uyar(s.ad));
+              const kayitli = siralama.urunler?.[grupKey] || [];
+              const sirali = [...satirlarGrup].sort((x, y) => {
+                const ix = kayitli.indexOf(x.key);
+                const iy = kayitli.indexOf(y.key);
+                return (ix >= 0 ? ix : 10000 + x.sira) - (iy >= 0 ? iy : 10000 + y.sira);
+              });
+              if (!sirali.length) return null;
               return (
                 <div key={a || '_'}>
-                  {ad && k.key !== 'sandvic' && <h3>{ad}</h3>}
-                  {grup.map((s) => (
-                    <button key={s.key} className={`wm-satir ${s.ay.gizli || s.otomatikKapali ? 'gizli' : ''}`} onClick={() => setSecili({ key: s.key, ad: s.ad, tur: 'urun', p: s.p, kat: s.kat, alt: s.alt })}>
-                      <span className="wm-foto">{s.ay.foto ? <img src={fotoAdres(s.ay.foto)} alt="" /> : <ImageIcon size={18} />}</span>
-                      <span className="wm-ad">{s.ad}{s.elle ? <em> · elle eklendi</em> : ''}{s.otomatikKapali ? <em> · otomatik kapalı</em> : ''}{!s.ay.icerik ? <em> · içerik yok</em> : ''}</span>
-                      <span className="wm-fiyat">{TL(s.p.fiyat)}{s.p.azPorsiyon && s.p.azFiyat ? ` / az ${TL(s.p.azFiyat)}` : ''}</span>
-                      {s.ay.gizli ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
-                  ))}
+                  {ad && <h3>{ad}</h3>}
+                  <Surukle
+                    ogeler={sirali}
+                    anahtar={(x) => x.key}
+                    onDegis={(yeni) => siraKaydet({ urunler: { ...(siralama.urunler || {}), [grupKey]: yeni } })}
+                    ciz={(x, tutamak) => (x.icecek ? (
+                      <div className={`wm-satir ${x.ay.gizli || !x.p ? 'gizli' : ''}`}>
+                        {tutamak}
+                        <button className="wm-satir-ic" onClick={() => setSecili({ key: x.key, ad: x.ad, tur: 'icecek', varsayilanAd: x.x.ad, urunId: x.urunId })}>
+                          <span className="wm-foto">{x.ay.foto ? <img src={fotoAdres(x.ay.foto)} alt="" /> : <ImageIcon size={18} />}</span>
+                          <span className="wm-ad">{x.ad}<em> · {x.p ? `kasada: ${noktaTemizle(x.p.ad)}` : 'Hippos karşılığı seçilmedi — sitede görünmez'}</em></span>
+                          <span className="wm-fiyat">{x.p ? TL(x.p.fiyat) : '—'}</span>
+                          {x.ay.gizli ? <EyeOff size={18} /> : <Eye size={18} />}
+                        </button>
+                      </div>
+                    ) : x.ol ? (
+                      <div className={`wm-satir ${x.ay.gizli || !olAcik ? 'gizli' : ''}`}>
+                        {tutamak}
+                        <button className="wm-satir-ic" onClick={() => setSecili({ key: x.key, ad: x.ad, tur: 'sandvic', varsayilanAd: x.ol.ad, ol: x.ol })}>
+                          <span className="wm-foto">{x.ay.foto ? <img src={fotoAdres(x.ay.foto)} alt="" /> : <ImageIcon size={18} />}</span>
+                          <span className="wm-ad">{x.ad}<em> · online sandviç</em></span>
+                          <span className="wm-fiyat">
+                            {x.fiyatlar.map((f) => (
+                              <span key={f.b} className={f.uyari ? 'wm-eski' : ''}>
+                                {f.b === 'normal' ? 'Küçük' : 'Büyük'} {f.fiyat > 0 ? TL(f.fiyat) : '—'}{f.cfg.mod === 'manuel' ? (f.cfg.oto ? ' (elle·oto)' : ' (elle)') : ''}{f.uyari ? ' ⚠' : ''}
+                                {f.b === 'normal' ? ' · ' : ''}
+                              </span>
+                            ))}
+                          </span>
+                          {x.ay.gizli ? <EyeOff size={18} /> : <Eye size={18} />}
+                        </button>
+                      </div>
+                    ) : (
+                      <div className={`wm-satir ${x.ay.gizli || x.otomatikKapali ? 'gizli' : ''}`}>
+                        {tutamak}
+                        <button className="wm-satir-ic" onClick={() => setSecili({ key: x.key, ad: x.ad, tur: 'urun', p: x.p, kat: x.kat, alt: x.alt })}>
+                          <span className="wm-foto">{x.ay.foto ? <img src={fotoAdres(x.ay.foto)} alt="" /> : <ImageIcon size={18} />}</span>
+                          <span className="wm-ad">{x.ad}{x.elle ? <em> · elle eklendi</em> : ''}{x.otomatikKapali ? <em> · otomatik kapalı</em> : ''}{!x.ay.icerik ? <em> · içerik yok</em> : ''}</span>
+                          <span className="wm-fiyat">{TL(x.p.fiyat)}{x.p.azPorsiyon && x.p.azFiyat ? ` / az ${TL(x.p.azFiyat)}` : ''}</span>
+                          {x.ay.gizli ? <EyeOff size={18} /> : <Eye size={18} />}
+                        </button>
+                      </div>
+                    ))}
+                  />
                 </div>
               );
             })}
+            {k.key === 'sandvic' && !ol && <p className="wm-aciklama">Online Sipariş verisi yükleniyor…</p>}
           </section>
         );
       })}
@@ -394,6 +458,14 @@ function Duzenle({ secili, ayar, tumUrunler, products, byId, kapat, kaydet }) {
           <input value={a.foto || ''} placeholder="ör. kasarli-omlet.webp" onChange={(e) => set('foto', e.target.value.trim())} />
           {a.foto && <img className="wm-onizleme" src={fotoAdres(a.foto)} alt="" />}
         </label>
+        {secili.tur === 'icecek' && (
+          <label>Hippos'taki karşılığı (fiyat bundan gelir, kasaya bu ürün girer)
+            <select value={a.urun ?? secili.urunId ?? ''} onChange={(e) => set('urun', e.target.value ? Number(e.target.value) : undefined)}>
+              <option value="">Seçin</option>
+              {products.filter((p) => p.kategori === 'İÇECEKLER').map((p) => <option key={p.id} value={p.id}>{noktaTemizle(p.ad)} · {TL(p.fiyat)}</option>)}
+            </select>
+          </label>
+        )}
         {secili.tur === 'sandvic' && ['normal', 'buyuk'].map((b) => (
           <BoyFiyat
             key={b}
@@ -430,7 +502,7 @@ function Duzenle({ secili, ayar, tumUrunler, products, byId, kapat, kaydet }) {
             )}
           </div>
         )}
-        {(secili.tur === 'urun' || secili.tur === 'sandvic') && (
+        {(secili.tur === 'urun' || secili.tur === 'sandvic' || secili.tur === 'icecek') && (
           <label>Yanına iyi gider (en çok 2)
             <div className="wm-iyi">
               {[0, 1].map((i) => (

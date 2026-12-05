@@ -64,3 +64,19 @@
 .wm-cip button svg { color: #6B6B6B !important; stroke: #6B6B6B !important; }
 .wm-cipler select { width: auto !important; flex: 1; min-width: 160px; }
 .wm-uyari .wm-kucuk-btn { margin-top: 6px; }
+
+/* Sürükle-bırak */
+.srk-oge { position: relative; }
+.srk-tutamak { display: inline-flex; align-items: center; justify-content: center; width: 28px; min-height: 36px; cursor: grab; touch-action: none; flex-shrink: 0; border-radius: 8px; color: #9A8F84 !important; user-select: none; }
+.srk-tutamak svg { color: #9A8F84 !important; stroke: #9A8F84 !important; }
+.srk-tutamak:hover { background: #F4EADB; }
+.srk-aktif, .srk-aktif * { cursor: grabbing !important; user-select: none; }
+.srk-tutulan { opacity: .85; z-index: 5; }
+.srk-tutulan > * { background: #FFF1E6 !important; box-shadow: 0 6px 18px rgba(0,0,0,.15); border-radius: 10px; }
+.wm-satir { display: flex; align-items: center; gap: 4px; }
+.wm-satir-ic { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; background: none; cursor: pointer; text-align: left; padding: 0; color: #2B2B2B !important; }
+.wm-kat-satir.srk { display: flex; flex-wrap: wrap; gap: 8px; }
+.wm-kat-kap { display: flex; align-items: center; }
+.wm-alt-sira { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 6px; }
+.wm-alt-haplar.srk { display: flex; flex-wrap: wrap; gap: 6px; }
+.wm-alt-hap { display: inline-flex; align-items: center; gap: 2px; padding: 2px 10px 2px 2px; border: 1.5px solid #E3D6C6; border-radius: 999px; background: #FFFBF5; font-weight: 700; font-size: 13px; color: #393E41 !important; }
