@@ -80,3 +80,14 @@
 .wm-alt-sira { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 6px; }
 .wm-alt-haplar.srk { display: flex; flex-wrap: wrap; gap: 6px; }
 .wm-alt-hap { display: inline-flex; align-items: center; gap: 2px; padding: 2px 10px 2px 2px; border: 1.5px solid #E3D6C6; border-radius: 999px; background: #FFFBF5; font-weight: 700; font-size: 13px; color: #393E41 !important; }
+
+.wm-foto-alan { display: flex; flex-direction: column; gap: 6px; }
+.wm-etiket { font-weight: 700; font-size: 14px; color: #393E41 !important; }
+.wm-foto-satir { display: flex; gap: 12px; align-items: center; }
+.wm-onizleme-kap { width: 110px; height: 110px; border-radius: 12px; background: #F4EADB; display: grid; place-items: center; overflow: hidden; flex-shrink: 0; border: 1.5px solid #E3D6C6; }
+.wm-onizleme-kap.yuvarlak { border-radius: 50%; }
+.wm-onizleme-kap.dikey { width: 90px; height: 120px; }
+.wm-onizleme-kap img { width: 100%; height: 100%; object-fit: cover; }
+.wm-onizleme-kap svg { color: #9A8F84 !important; stroke: #9A8F84 !important; }
+.wm-foto-dugmeler { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.wm-yukle { cursor: pointer; }

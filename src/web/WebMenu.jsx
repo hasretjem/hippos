@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, ArrowLeft, Eye, EyeOff, Image as ImageIcon, Plus, Settings2, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Eye, EyeOff, Image as ImageIcon, Plus, Settings2, Upload, X } from 'lucide-react';
 import '../pages/Muhasebe2/Muhasebe2.css';
 import './webMenu.css';
-import { webAktif, webAyarKaydet } from './webApi';
+import { fotoYukle, webAktif, webAyarKaydet } from './webApi';
 import Surukle from './Surukle';
 import {
   SITE_VARSAYILAN, WEB_KATEGORILER, boyAdi, boyAyari, boyFiyati, byoOlustur, guncelOlmayanlar,
@@ -14,6 +14,7 @@ const ODEME_ADLARI = { nakit: 'Nakit', kart: 'Kredi kartı', pluxee: 'Pluxee (So
 
 // Fotoğraflar sipariş sitesinin /foto klasöründen gelir; tam adres de yazılabilir.
 const SITE = 'https://perpasandvic.hasretcem23.workers.dev';
+// (yüklenen fotoğraflar '/f/…' yoluyla bu siteden sunulur)
 export const fotoAdres = (f) => (/^https?:\/\//.test(f) ? f : `${SITE}${f.startsWith('/') ? '' : '/foto/'}${f}`);
 
 // Ayarlar › Web Menü: müşteri sipariş sitesindeki her şey buradan yönetilir.
@@ -421,6 +422,7 @@ function BoyFiyat({ boy, deger, olBoy, products, byId, degis }) {
 }
 
 function Duzenle({ secili, ayar, tumUrunler, products, byId, kapat, kaydet }) {
+  const [yukleniyor, setYukleniyor] = useState(false);
   const [a, setA] = useState(() => ({ ...ayar, ...(secili.yeniKat && !ayar.kat ? { kat: secili.yeniKat } : {}) }));
   const [kayitta, setKayitta] = useState(false);
   const [hata, setHata] = useState('');
@@ -453,11 +455,29 @@ function Duzenle({ secili, ayar, tumUrunler, products, byId, kapat, kaydet }) {
         {secili.tur !== 'kat' && (
           <label>Sitedeki adı<input value={a.ad || ''} placeholder={secili.varsayilanAd || secili.ad} onChange={(e) => set('ad', e.target.value)} /></label>
         )}
-        <label>
-          Fotoğraf
-          <input value={a.foto || ''} placeholder="ör. kasarli-omlet.webp" onChange={(e) => set('foto', e.target.value.trim())} />
-          {a.foto && <img className="wm-onizleme" src={fotoAdres(a.foto)} alt="" />}
-        </label>
+        <div className="wm-foto-alan">
+          <span className="wm-etiket">Fotoğraf</span>
+          <div className="wm-foto-satir">
+            <span className={`wm-onizleme-kap ${secili.tur === 'malzeme' ? 'yuvarlak' : secili.tur === 'kat' ? 'dikey' : ''}`}>
+              {a.foto ? <img src={fotoAdres(a.foto)} alt="" /> : <ImageIcon size={28} />}
+            </span>
+            <div className="wm-foto-dugmeler">
+              <label className="wm-kucuk-btn wm-yukle">
+                <Upload size={16} /> {yukleniyor ? 'Yükleniyor…' : a.foto ? 'Fotoğrafı değiştir' : 'Fotoğraf yükle'}
+                <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={yukleniyor} onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!f) return;
+                  setYukleniyor(true);
+                  setHata('');
+                  try { set('foto', await fotoYukle(f, secili.tur === 'malzeme' ? 600 : 1200)); } catch (er) { setHata(er.message); } finally { setYukleniyor(false); }
+                }} />
+              </label>
+              {a.foto && <button className="wm-kucuk-btn" onClick={() => set('foto', '')}><X size={16} /> Kaldır</button>}
+              <small className="wm-aciklama">JPEG/PNG seç; otomatik küçültülür. {secili.tur === 'kat' ? 'İdeal: dikey 3:4.' : 'İdeal: kare, ürün ortada.'}</small>
+            </div>
+          </div>
+        </div>
         {secili.tur === 'icecek' && (
           <label>Hippos'taki karşılığı (fiyat bundan gelir, kasaya bu ürün girer)
             <select value={a.urun ?? secili.urunId ?? ''} onChange={(e) => set('urun', e.target.value ? Number(e.target.value) : undefined)}>
@@ -521,7 +541,7 @@ function Duzenle({ secili, ayar, tumUrunler, products, byId, kapat, kaydet }) {
         {hata && <p className="wm-uyari">{hata}</p>}
         <div className="wm-alt">
           <button onClick={kapat}>Vazgeç</button>
-          <button className="wm-kaydet" disabled={kayitta} onClick={tamam}>{kayitta ? 'Kaydediliyor…' : 'Kaydet'}</button>
+          <button className="wm-kaydet" disabled={kayitta || yukleniyor} onClick={tamam}>{kayitta ? 'Kaydediliyor…' : 'Kaydet'}</button>
         </div>
       </div>
     </div>
