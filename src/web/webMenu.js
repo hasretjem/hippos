@@ -4,7 +4,7 @@
 
 export const WEB_KATEGORILER = [
   { key: 'kahvalti', ad: 'Kahvaltı', altlar: [['yap', 'Kendi Tabağını Yap'], ['tabak', 'Hazır Tabaklar'], ['omlet', 'Omletler'], ['sahanda', 'Sahanda Yumurtalar'], ['menemen', 'Menemenler']] },
-  { key: 'sandvic', ad: 'Sandviç', altlar: [['yap', 'Kendi Sandviçini Yap'], ['hazir', 'Hazır Sandviçler'], ['yanina', 'Yanına']] },
+  { key: 'sandvic', ad: 'Sandviç', altlar: [['yap', 'Kendi Sandviçini Yap'], ['hazir', 'Sandviçler'], ['yanina', 'Yanına']] },
   { key: 'sicak', ad: 'Sıcak Yemekler', altlar: [['corba', 'Çorba'], ['sicak', 'Sıcak Yemekler'], ['yardimci', 'Yardımcı Yemekler'], ['zeytinyagli', 'Zeytinyağlılar'], ['tatli', 'Tatlılar']] },
   { key: 'salata', ad: 'Salatalar', altlar: [] },
   { key: 'tatli', ad: 'Tatlılar', altlar: [] },
@@ -28,9 +28,9 @@ export function varsayilanYer(p) {
     if (a === 'Sahanda Yumurta') return ['kahvalti', 'sahanda'];
     if (a === 'Melemen') return ['kahvalti', 'menemen'];
   }
-  if (k === 'SOĞUK SANDVİÇ' && /^Menü Sandviç/i.test(a)) return ['sandvic', 'hazir'];
-  if (k === 'SICAK SANDVİÇ') return /tabak/i.test(a) ? ['sandvic', 'yanina'] : ['sandvic', 'hazir'];
-  if (k === 'TATLI SANDVİÇ') return ['tatli', null];
+  // Sandviçler artık Online Sipariş'teki sandviçlerden gelir; Hippos'un sandviç ürünleri
+  // (menü / sıcak / tatlı sandviç, yanına) varsayılan olarak sitede yok — Web Menü'den tek tek eklenebilir.
+  if (k === 'SOĞUK SANDVİÇ' || k === 'SICAK SANDVİÇ' || k === 'TATLI SANDVİÇ') return null;
   if (k === 'YEMEKLER') {
     const g = p.gununMenusuKategori;
     if (g === 'corba') return ['sicak', 'corba'];
@@ -121,7 +121,116 @@ export function tabakOlustur(products, ayarlar = {}) {
   return { malzemeler, kapId: kap ? kap.id : null };
 }
 
-export function webMenuOlustur(products, ayarlar = {}) {
+
+// ---- Site genel ayarları (Web Menü › Site ayarları) — anahtar 'site' ----
+export const SITE_VARSAYILAN = {
+  acilis: '08:00', kapanis: '17:00', siparisAcik: true, kapaliMesaj: '',
+  whatsapp: '905510086248',
+  odemeler: ['nakit', 'kart', 'pluxee', 'multinet', 'edenred', 'setcard', 'metropol', 'tokenflex'],
+  bannerGunun: true, bannerYap: true, bannerTabak: true, bannerMetin: '',
+};
+export const siteAyari = (ayarlar = {}) => ({ ...SITE_VARSAYILAN, ...(ayarlar.site || {}) });
+
+// ---- Online Sipariş sandviçleri ----
+export const yuvarla5 = (x) => Math.round((Number(x) || 0) / 5) * 5;
+const BOY_ADI = { normal: 'Küçük ekmek', buyuk: 'Büyük ekmek' };
+export const boyAdi = (b) => BOY_ADI[b] || b;
+
+// Bir sandviç boyunun fiyat ayarı: Web Menü'de girilen yoksa Online Sipariş'teki dükkan ayarı.
+//  mod 'urun'   → fiyat = seçili dükkan ürünlerinin Hippos'taki güncel toplamı (zamlar kendiliğinden yansır)
+//  mod 'manuel' → elle yazılan fiyat; 'taban' o gün ürünlerin toplamıdır.
+//                 oto açıksa ürünler zamlandıkça aynı oranda artar (5 ₺'ye yuvarlanır),
+//                 kapalıysa toplam değişince "güncel değil" uyarısı verilir.
+export function boyAyari(ay, olBoy) {
+  const kayitli = ay?.fiyat?.[olBoy?.__boy] || null;
+  if (kayitli) return { mod: kayitli.mod === 'manuel' ? 'manuel' : 'urun', urunler: (kayitli.urunler || []).map(Number), tutar: Number(kayitli.tutar) || 0, taban: Number(kayitli.taban) || 0, oto: !!kayitli.oto };
+  const urunler = (olBoy?.dukkan_urunler || []).map(Number);
+  const df = Number(olBoy?.dukkan_fiyat) || 0;
+  if (df > 0) return { mod: 'manuel', urunler, tutar: df, taban: 0, oto: false };
+  return { mod: 'urun', urunler, tutar: 0, taban: 0, oto: false };
+}
+export function urunToplami(ids, byId) {
+  return Math.round(ids.reduce((t, id) => t + (Number(byId.get(String(id))?.fiyat) || 0), 0) * 100) / 100;
+}
+export function boyFiyati(cfg, byId) {
+  const toplam = urunToplami(cfg.urunler, byId);
+  if (cfg.mod === 'urun') return { fiyat: toplam, toplam, uyari: null };
+  let fiyat = cfg.tutar;
+  let uyari = null;
+  if (cfg.taban > 0 && toplam > 0 && Math.abs(toplam - cfg.taban) >= 0.01) {
+    const oneri = yuvarla5(cfg.tutar * (toplam / cfg.taban));
+    if (cfg.oto) fiyat = oneri;
+    else uyari = { taban: cfg.taban, toplam, oneri };
+  }
+  return { fiyat, toplam, uyari };
+}
+
+export function olSandvicleri(ol, products, ayarlar = {}) {
+  if (!ol?.sandvicler) return [];
+  const byId = new Map(products.map((p) => [String(p.id), p]));
+  const malz = new Map((ol.malzemeler || []).map((m) => [Number(m.id), m]));
+  return ol.sandvicler.map((s) => {
+    const key = `ol:${s.id}`;
+    const ay = ayarlar[key] || {};
+    if (ay.gizli) return null;
+    const boylar = {};
+    ['normal', 'buyuk'].forEach((b) => {
+      const olBoy = { ...(s[b] || {}), __boy: b };
+      const cfg = boyAyari(ay, olBoy);
+      const { fiyat } = boyFiyati(cfg, byId);
+      if (fiyat > 0) boylar[b] = { fiyat };
+    });
+    if (!Object.keys(boylar).length) return null;
+    const kaynak = s.buyuk?.kalemler?.length ? s.buyuk : s.normal;
+    const sorular = (kaynak?.kalemler || [])
+      .map((k, index) => ({ k, index }))
+      .filter(({ k }) => k.secimli && (k.secenekler || []).length)
+      .map(({ k, index }) => ({
+        index,
+        soru: k.soru || 'Seçiminiz',
+        secenekler: k.secenekler.map((id) => ({ id: Number(id), ad: malz.get(Number(id))?.ad || String(id) })),
+      }));
+    const varsayilanHaplar = (kaynak?.kalemler || [])
+      .filter((k) => !k.secimli)
+      .map((k) => malz.get(Number(k.malzeme_id)))
+      .filter((m) => m && m.tur !== 'ambalaj' && m.tur !== 'ekmek')
+      .map((m) => m.ad);
+    return {
+      key,
+      ad: ay.ad || s.ad,
+      tip: 'sandvic',
+      kat: 'sandvic',
+      alt: 'hazir',
+      fiyat: Math.min(...Object.values(boylar).map((x) => x.fiyat)),
+      boylar,
+      sorular,
+      foto: ay.foto || null,
+      icerik: ay.icerik || '',
+      kisa: ay.kisa || '',
+      malzemeler: Array.isArray(ay.malzemeler) && ay.malzemeler.length ? ay.malzemeler : varsayilanHaplar,
+      iyiGider: Array.isArray(ay.iyiGider) ? ay.iyiGider : [],
+    };
+  }).filter(Boolean);
+}
+
+// Web Menü'de "zam sonrası güncellenmemiş" elle fiyatlar
+export function guncelOlmayanlar(ol, products, ayarlar = {}) {
+  if (!ol?.sandvicler) return [];
+  const byId = new Map(products.map((p) => [String(p.id), p]));
+  const liste = [];
+  ol.sandvicler.forEach((s) => {
+    const ay = ayarlar[`ol:${s.id}`] || {};
+    if (ay.gizli) return;
+    ['normal', 'buyuk'].forEach((b) => {
+      const cfg = boyAyari(ay, { ...(s[b] || {}), __boy: b });
+      const { uyari } = boyFiyati(cfg, byId);
+      if (uyari) liste.push({ key: `ol:${s.id}`, ad: ay.ad || s.ad, boy: b, ...uyari });
+    });
+  });
+  return liste;
+}
+
+export function webMenuOlustur(products, ayarlar = {}, ol = null) {
   const urunler = [];
   products.forEach((p) => {
     if (!aktif(p)) return;
@@ -131,6 +240,8 @@ export function webMenuOlustur(products, ayarlar = {}) {
     const yer = ay.kat ? [ay.kat, ay.alt || null] : varsayilanYer(p);
     if (!yer) return;
     const [kat, alt] = yer;
+    // Kategori "Hippos'tan otomatik al" kapalıysa sadece elle eklenen (kategorisi seçilmiş) ürünler girer
+    if (!ay.kat && ayarlar[`kat:${kat}`]?.otomatik === false) return;
     const fiyat = Number(p.fiyat) || 0;
     if (fiyat <= 0) return;
     urunler.push({
@@ -149,6 +260,9 @@ export function webMenuOlustur(products, ayarlar = {}) {
       sira: Number(p.menuSirasi) || 0,
     });
   });
+  if (ol && ayarlar['kat:sandvic']?.olSandvic !== false) {
+    olSandvicleri(ol, products, ayarlar).forEach((u, i) => urunler.push({ ...u, sira: -1000 + i }));
+  }
   urunler.sort((a, b) => a.sira - b.sira);
   urunler.forEach((u) => delete u.sira);
 
@@ -166,7 +280,7 @@ export function webMenuOlustur(products, ayarlar = {}) {
     const k = kategoriler.find((x) => x.key === u.kat);
     if (k && k.altlar.length === 0) u.alt = null;
   });
-  return { surum: 1, kategoriler, urunler, byo, tabak };
+  return { surum: 2, kategoriler, urunler, byo, tabak, site: siteAyari(ayarlar) };
 }
 
 // ---- Onaylanan web siparişini kasa kalemlerine çevirir (fiyatlar kasadaki güncel fiyattan) ----
@@ -186,12 +300,56 @@ function kasaKalemi(p) {
 }
 const notKalemi = (metin) => ({ id: Date.now() + Math.random(), ad: metin, fiyat: 0, selected: false, note: true });
 
-export function siparisiKalemlereCevir(siparis, products, menu) {
+export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
   const byId = new Map(products.map((p) => [String(p.id), p]));
   const items = [];
   const eksikler = [];
   (siparis.kalemler || []).forEach((k) => {
     const adet = Math.max(1, Math.min(50, Number(k.adet) || 1));
+    if (k.tip === 'sandvic') {
+      // Online Sipariş sandviçi: dükkanda tuşlar gibi ürün ürün girer
+      const boy = k.boy === 'normal' ? 'normal' : 'buyuk';
+      const sid = String(k.key || '').replace(/^ol:/, '');
+      const s = (ctx.ol?.sandvicler || []).find((x) => String(x.id) === sid);
+      if (!s) {
+        eksikler.push(k.ad || k.key);
+        items.push(notKalemi(`⚠ Bulunamadı: ${adet}× ${k.ad || k.key}`));
+        return;
+      }
+      const ay = ctx.ayarlar?.[`ol:${sid}`] || {};
+      const cfg = boyAyari(ay, { ...(s[boy] || {}), __boy: boy });
+      const { fiyat } = boyFiyati(cfg, byId);
+      const urunler = cfg.urunler.map((id) => byId.get(String(id))).filter(Boolean);
+      const sandvicAdi = `${ay.ad || s.ad} (${boy === 'buyuk' ? 'Büyük' : 'Küçük'})`;
+      for (let n = 0; n < adet; n++) {
+        if (urunler.length) {
+          const parca = urunler.map(kasaKalemi);
+          // Elle fiyatta toplam ürünlerden farklı olabilir: fark ürünlere oranla dağıtılır, toplam = sitedeki fiyat
+          const toplam = parca.reduce((t, i) => t + (Number(i.fiyat) || 0), 0);
+          if (fiyat > 0 && toplam > 0 && Math.abs(toplam - fiyat) >= 0.01) {
+            let kalan = fiyat;
+            parca.forEach((i, j) => {
+              if (j === parca.length - 1) i.fiyat = Math.round(kalan * 100) / 100;
+              else { i.fiyat = Math.round((i.fiyat * fiyat / toplam) * 100) / 100; kalan -= i.fiyat; }
+            });
+          }
+          items.push(...parca);
+        } else {
+          items.push({ id: Date.now() + Math.random(), ad: sandvicAdi, fiyat, kategori: 'SOĞUK SANDVİÇ', altKategori: 'Web Sandviç', selected: false, note: false });
+        }
+        (k.ekstralar || []).forEach((e) => {
+          const m = (menu?.byo?.malzemeler || []).find((x) => x.key === e.key);
+          const u = m && byId.get(String(m.id?.[boy]));
+          for (let i = 0; i < Math.max(1, Math.min(5, Number(e.adet) || 1)); i++) {
+            if (u) items.push(kasaKalemi(u));
+            else if (n === 0 && i === 0) eksikler.push(`Ekstra ${e.ad || e.key}`);
+          }
+        });
+        (k.secimler || []).forEach((x) => items.push(notKalemi(`${x.soru}: ${x.ad}`)));
+        if (k.not) items.push(notKalemi(`Not: ${k.not}`));
+      }
+      return;
+    }
     if (k.tip === 'tabak') {
       const kap = menu?.tabak?.kapId != null ? byId.get(String(menu.tabak.kapId)) : null;
       for (let n = 0; n < adet; n++) {

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { webAktif, webAyarlar, webBekleyenler, webKarar, webMenuYayinla, webPaketAc, webSustur } from './webApi';
 import { siparisiKalemlereCevir, siparisNotu, webMenuOlustur } from './webMenu';
+import { olYukle } from '../pages/OnlineSiparis/olVeri';
 
 const SORMA_ARALIGI = 8000;
 const ZIL_ARALIGI = 10000;
@@ -80,12 +81,14 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
   }, [bekleyenler]);
 
   // ---- Web ürün ayarları + menü yayını ----
+  const [ol, setOl] = useState(null);
   const ayarlariYenile = useCallback(async () => {
+    try { setOl(await olYukle()); } catch { /* online sipariş verisi yoksa sandviçsiz devam */ }
     try { setAyarlar((await webAyarlar()) || {}); } catch { setAyarlar((a) => a || {}); }
   }, []);
   useEffect(() => { if (calis) ayarlariYenile(); }, [calis, ayarlariYenile]);
 
-  const menu = useMemo(() => (ayarlar && products?.length ? webMenuOlustur(products, ayarlar) : null), [products, ayarlar]);
+  const menu = useMemo(() => (ayarlar && products?.length ? webMenuOlustur(products, ayarlar, ol) : null), [products, ayarlar, ol]);
   menuRef.current = menu;
   useEffect(() => {
     if (!calis || !menu) return undefined;
@@ -109,7 +112,7 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
   const paketVarMi = (ad) => !!ad && (packages || []).some((p) => p.name === ad);
 
   async function pakeDok(siparis) {
-    const { items, eksikler } = siparisiKalemlereCevir(siparis, products, menuRef.current);
+    const { items, eksikler } = siparisiKalemlereCevir(siparis, products, menuRef.current, { ol, ayarlar });
     const ad = openPackage();
     await setOrderItemsRemote(ad, items, { note: siparisNotu(siparis) });
     return { ad, eksikler };
@@ -190,6 +193,7 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
     menu,
     ayarlar: ayarlar || {},
     ayarlariYenile,
+    ol,
     paketSayisi: packages?.length || 0,
   };
 }

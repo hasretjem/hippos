@@ -31,3 +31,36 @@
 .wm-alt { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .wm-alt button { height: 44px; padding: 0 18px; border-radius: 10px; border: 1.5px solid #D8CFC4; background: #fff; font-weight: 800; cursor: pointer; color: #393E41 !important; }
 .wm-alt .wm-kaydet { background: #E94F37; border-color: #E94F37; color: #fff !important; }
+
+.wm-ust-satir { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 14px; }
+.wm-ust-satir .wm-ara { margin: 0; }
+.wm-kucuk-btn { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px; border-radius: 10px; border: 1.5px solid #D8CFC4; background: #fff; font-weight: 800; font-size: 14px; cursor: pointer; color: #393E41 !important; }
+.wm-kucuk-btn svg { color: #393E41 !important; stroke: #393E41 !important; }
+.wm-rozet-kirmizi { background: #E94F37; color: #fff !important; font-weight: 800; padding: 6px 12px; border-radius: 999px; font-size: 13px; }
+.wm-bolum-ust { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wm-bolum-ust h2, .wm-bolum-ust h3 { margin-right: auto; }
+.wm-anahtar { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; color: #393E41 !important; cursor: pointer; }
+.wm-anahtar input { width: 18px; height: 18px; }
+.wm-aciklama { margin: 2px 0 8px; font-size: 13px; color: #6B6B6B !important; }
+.wm-aciklama b { color: #2B2B2B !important; }
+.wm-zam { border: 2px solid #E94F37; }
+.wm-zam h2 { display: flex; align-items: center; gap: 8px; }
+.wm-zam h2 svg { color: #E94F37 !important; stroke: #E94F37 !important; }
+.wm-zam-satir { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid #F0E8DE; }
+.wm-eski { color: #E94F37 !important; font-weight: 800; }
+.wm-fiyat span { color: inherit; }
+.wm-sec-liste { max-height: 55vh; overflow-y: auto; }
+.wm-odemeler { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-weight: 500; }
+.wm-boy { border: 1.5px solid #E3D6C6; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: #FFFBF5; }
+.wm-boy-ust { display: flex; justify-content: space-between; align-items: center; }
+.wm-boy-ust b { font-size: 16px; color: #E94F37 !important; }
+.wm-boy-fiyat { font-weight: 800; font-size: 18px; color: #2B2B2B !important; }
+.wm-sekme { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.wm-sekme button { height: 36px; border-radius: 9px; border: 1.5px solid #D8CFC4; background: #fff; font-weight: 800; cursor: pointer; color: #393E41 !important; }
+.wm-sekme button.on { background: #393E41; border-color: #393E41; color: #fff !important; }
+.wm-cipler { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.wm-cip { display: inline-flex; align-items: center; gap: 4px; background: #fff; border: 1px solid #E3D6C6; border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 13px; font-weight: 600; color: #2B2B2B !important; }
+.wm-cip button { border: 0; background: #F4EADB; border-radius: 50%; width: 20px; height: 20px; display: grid; place-items: center; cursor: pointer; }
+.wm-cip button svg { color: #6B6B6B !important; stroke: #6B6B6B !important; }
+.wm-cipler select { width: auto !important; flex: 1; min-width: 160px; }
+.wm-uyari .wm-kucuk-btn { margin-top: 6px; }
