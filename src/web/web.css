@@ -14,11 +14,20 @@
 }
 .web-zil svg { color: #393E41 !important; stroke: #393E41 !important; }
 .web-zil-sayi { font-family: 'Geom-BlackItalic', sans-serif; font-size: 30px; line-height: 1; min-width: 22px; text-align: center; color: #393E41 !important; }
-/* Bekleyen varken iki açık renk arasında adım adım (geçişsiz) değişir — eski PC'yi yormaz */
-.web-zil-yanip { animation: webZilYanip 1s steps(1, end) infinite; border-color: #E94F37; }
-@keyframes webZilYanip {
-  0% { background: #FFE08A; }
-  50% { background: #FFB4A6; }
+/* Bekleyen varken ambulans ışığı gibi kırmızı → mavi → beyaz döner (geçişsiz adımlar: eski PC'yi yormaz) */
+.web-zil.web-zil-yanip {
+  border-color: #fff;
+  animation: webAmbulans .9s steps(1, end) infinite;
+}
+.web-zil.web-zil-yanip, .web-zil.web-zil-yanip .web-zil-sayi { color: #fff !important; text-shadow: 0 0 2px #000, 0 0 4px #000; }
+.web-zil.web-zil-yanip svg { color: #fff !important; stroke: #fff !important; filter: drop-shadow(0 0 1.5px #000) drop-shadow(0 0 2px #000); }
+@keyframes webAmbulans {
+  0%      { background: #FF1A1A; box-shadow: 0 0 18px 4px rgba(255, 26, 26, .85); }
+  16.66%  { background: #FFFFFF; box-shadow: 0 0 18px 4px rgba(255, 255, 255, .9); }
+  33.33%  { background: #0047FF; box-shadow: 0 0 18px 4px rgba(0, 71, 255, .85); }
+  50%     { background: #FF1A1A; box-shadow: 0 0 18px 4px rgba(255, 26, 26, .85); }
+  66.66%  { background: #0047FF; box-shadow: 0 0 18px 4px rgba(0, 71, 255, .85); }
+  83.33%  { background: #FFFFFF; box-shadow: 0 0 18px 4px rgba(255, 255, 255, .9); }
 }
 
 /* Paketler sütunundaki web siparişleri */
