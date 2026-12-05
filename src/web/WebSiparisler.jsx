@@ -33,7 +33,7 @@ function Icerik({ s }) {
             <span>{k.adet}× {k.ad}</span>
             <b>{TL((Number(k.birim) || 0) * (Number(k.adet) || 1))}</b>
           </div>
-          {k.tip === 'byo' && (
+          {(k.tip === 'byo' || k.tip === 'tabak') && (
             <div className="web-pop-alt">{[k.ekmek?.ad, ...(k.malzemeler || []).map((m) => (m.adet > 1 ? `${m.ad} ×${m.adet}` : m.ad))].filter(Boolean).join(', ')}</div>
           )}
           {k.not && <div className="web-pop-not">Not: {k.not}</div>}

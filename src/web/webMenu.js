@@ -3,12 +3,12 @@
 // "Web Menü" sayfasından girilir ve web_urun_ayar'da tutulur; anahtar 'p:<ürün id>'.
 
 export const WEB_KATEGORILER = [
-  { key: 'kahvalti', ad: 'Kahvaltı', altlar: [['yap', 'Kendi Sandviçini Yap'], ['tabak', 'Hazır Tabaklar'], ['omlet', 'Omletler'], ['sahanda', 'Sahanda Yumurtalar'], ['menemen', 'Menemenler']] },
+  { key: 'kahvalti', ad: 'Kahvaltı', altlar: [['yap', 'Kendi Tabağını Yap'], ['tabak', 'Hazır Tabaklar'], ['omlet', 'Omletler'], ['sahanda', 'Sahanda Yumurtalar'], ['menemen', 'Menemenler']] },
   { key: 'sandvic', ad: 'Sandviç', altlar: [['yap', 'Kendi Sandviçini Yap'], ['hazir', 'Hazır Sandviçler'], ['yanina', 'Yanına']] },
   { key: 'sicak', ad: 'Sıcak Yemekler', altlar: [['corba', 'Çorba'], ['sicak', 'Sıcak Yemekler'], ['yardimci', 'Yardımcı Yemekler'], ['zeytinyagli', 'Zeytinyağlılar'], ['tatli', 'Tatlılar']] },
   { key: 'salata', ad: 'Salatalar', altlar: [] },
   { key: 'tatli', ad: 'Tatlılar', altlar: [] },
-  { key: 'icecek', ad: 'İçecekler', altlar: [['sicak', 'Sıcak'], ['soguk', 'Soğuk']] },
+  { key: 'icecek', ad: 'İçecekler', altlar: [['soguk', 'Soğuk'], ['sicak', 'Sıcak']] },
 ];
 const YEMEK_KATLARI = new Set(['sicak']);
 
@@ -95,6 +95,32 @@ export function byoOlustur(products, ayarlar = {}) {
   };
 }
 
+// ---- Kendi kahvaltı tabağını yap: KAHVALTI › Kahvaltı Çeşitleri ürünleri tek tek ----
+export function tabakAdi(ad) {
+  const t = noktaTemizle(ad)
+    .replace(/\(.*?\)/g, ' ')
+    .replace(/\.?\s*\bkah(v)?\.?(?=\s|$)/giu, ' ')
+    .replace(/\b\d+\s*(dlm|adt|ad)\.?/giu, ' ')
+    .replace(/(\s+[a-zçğıöşü]\.?)+\s*$/iu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return guzelAd(t);
+}
+export function tabakOlustur(products, ayarlar = {}) {
+  const liste = products.filter((p) => aktif(p) && p.kategori === 'KAHVALTI' && p.altKategori === 'Kahvaltı Çeşitleri');
+  const kap = liste.find((p) => /köpük tabak/i.test(p.ad)) || null;
+  const malzemeler = liste
+    .filter((p) => Number(p.fiyat) > 0)
+    .sort((a, b) => (Number(a.menuSirasi) || 0) - (Number(b.menuSirasi) || 0))
+    .map((p) => {
+      const key = `t:${p.id}`;
+      const ay = ayarlar[key] || {};
+      return ay.gizli ? null : { key, ad: ay.ad || tabakAdi(p.ad), fiyat: Number(p.fiyat), id: p.id, foto: ay.foto || null };
+    })
+    .filter(Boolean);
+  return { malzemeler, kapId: kap ? kap.id : null };
+}
+
 export function webMenuOlustur(products, ayarlar = {}) {
   const urunler = [];
   products.forEach((p) => {
@@ -127,9 +153,10 @@ export function webMenuOlustur(products, ayarlar = {}) {
   urunler.forEach((u) => delete u.sira);
 
   const byo = byoOlustur(products, ayarlar);
+  const tabak = tabakOlustur(products, ayarlar);
   const kategoriler = WEB_KATEGORILER.map((k) => {
     const altlar = k.altlar
-      .filter(([a]) => (a === 'yap' ? byo.ekmekler.length > 0 : urunler.some((u) => u.kat === k.key && u.alt === a)))
+      .filter(([a]) => (a === 'yap' ? (k.key === 'kahvalti' ? tabak.malzemeler.length > 0 : byo.ekmekler.length > 0) : urunler.some((u) => u.kat === k.key && u.alt === a)))
       .map(([key, ad]) => ({ key, ad }));
     return { key: k.key, ad: k.ad, altlar, foto: ayarlar[`kat:${k.key}`]?.foto || null };
   }).filter((k) => k.altlar.some((a) => a.key === 'yap') || urunler.some((u) => u.kat === k.key));
@@ -139,7 +166,7 @@ export function webMenuOlustur(products, ayarlar = {}) {
     const k = kategoriler.find((x) => x.key === u.kat);
     if (k && k.altlar.length === 0) u.alt = null;
   });
-  return { surum: 1, kategoriler, urunler, byo };
+  return { surum: 1, kategoriler, urunler, byo, tabak };
 }
 
 // ---- Onaylanan web siparişini kasa kalemlerine çevirir (fiyatlar kasadaki güncel fiyattan) ----
@@ -165,6 +192,22 @@ export function siparisiKalemlereCevir(siparis, products, menu) {
   const eksikler = [];
   (siparis.kalemler || []).forEach((k) => {
     const adet = Math.max(1, Math.min(50, Number(k.adet) || 1));
+    if (k.tip === 'tabak') {
+      const kap = menu?.tabak?.kapId != null ? byId.get(String(menu.tabak.kapId)) : null;
+      for (let n = 0; n < adet; n++) {
+        if (kap) items.push(kasaKalemi(kap));
+        (k.malzemeler || []).forEach((m) => {
+          const id = String(m.key || '').replace(/^t:/, '');
+          const u = byId.get(id);
+          for (let i = 0; i < Math.max(1, Math.min(5, Number(m.adet) || 1)); i++) {
+            if (u) items.push(kasaKalemi(u));
+            else if (n === 0 && i === 0) eksikler.push(m.ad || m.key);
+          }
+        });
+        if (k.not) items.push(notKalemi(`Not: ${k.not}`));
+      }
+      return;
+    }
     if (k.tip === 'byo') {
       const boy = k.boy === 'normal' ? 'normal' : 'buyuk';
       const bul = (liste, key) => (liste || []).find((x) => x.key === key);

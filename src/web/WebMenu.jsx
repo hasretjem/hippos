@@ -3,7 +3,7 @@ import { ArrowLeft, Eye, EyeOff, Image as ImageIcon } from 'lucide-react';
 import '../pages/Muhasebe2/Muhasebe2.css';
 import './webMenu.css';
 import { webAktif, webAyarKaydet } from './webApi';
-import { WEB_KATEGORILER, byoOlustur, noktaTemizle, varsayilanYer } from './webMenu';
+import { WEB_KATEGORILER, byoOlustur, noktaTemizle, tabakOlustur, varsayilanYer } from './webMenu';
 
 const TL = (n) => `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(Number(n) || 0)} ₺`;
 
@@ -29,6 +29,7 @@ export default function WebMenu({ data, onNavigate }) {
 
   const byoHam = useMemo(() => byoOlustur(data.products || [], {}), [data.products]);
   const malzemeler = [...byoHam.ekmekler, ...byoHam.malzemeler];
+  const tabakHam = useMemo(() => tabakOlustur(data.products || [], {}), [data.products]);
 
   if (!webAktif) {
     return (
@@ -112,6 +113,21 @@ export default function WebMenu({ data, onNavigate }) {
         })}
       </section>
 
+      <section className="wm-bolum">
+        <h2>Kendi Tabağını Yap — kahvaltı çeşitleri</h2>
+        {tabakHam.malzemeler.filter((m) => uyar(m.ad)).map((m) => {
+          const ay = ayarlar[m.key] || {};
+          return (
+            <button key={m.key} className={`wm-satir ${ay.gizli ? 'gizli' : ''}`} onClick={() => setSecili({ key: m.key, ad: ay.ad || m.ad, tur: 'malzeme', varsayilanAd: m.ad })}>
+              <span className="wm-foto yuvarlak">{ay.foto ? <img src={fotoAdres(ay.foto)} alt="" /> : <ImageIcon size={18} />}</span>
+              <span className="wm-ad">{ay.ad || m.ad}</span>
+              <span className="wm-fiyat">{TL(m.fiyat)}</span>
+              {ay.gizli ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          );
+        })}
+      </section>
+
       {secili && (
         <Duzenle
           key={secili.key}
@@ -127,7 +143,7 @@ export default function WebMenu({ data, onNavigate }) {
 }
 
 // Fotoğraflar sipariş sitesinin /foto klasöründen gelir; tam adres de yazılabilir.
-const SITE = 'https://perpasandvic.pages.dev';
+const SITE = 'https://perpasandvic.hasretcem23.workers.dev';
 export const fotoAdres = (f) => (/^https?:\/\//.test(f) ? f : `${SITE}${f.startsWith('/') ? '' : '/foto/'}${f}`);
 
 function Duzenle({ secili, ayar, tumUrunler, kapat, kaydet }) {
