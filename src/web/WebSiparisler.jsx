@@ -59,40 +59,63 @@ function konumHesapla(el) {
   return { left, top, width: gen, maxHeight: H - top - 16 };
 }
 
+// Red sebebi penceresi (Paketler kartı ve satış ekranı şeridi ortak kullanır)
+function RedPenceresi({ s, mesgul, kapat, reddet }) {
+  const [sebep, setSebep] = useState('');
+  return createPortal(
+    <div className="web-red-ort" onClick={(e) => { e.stopPropagation(); kapat(); }}>
+      <div className="web-red-pencere" onClick={(e) => e.stopPropagation()}>
+        <h3>Web #{s.kod} reddedilsin mi?</h3>
+        <p>Müşteri sipariş sayfasında bu sebebi görecek.</p>
+        <div className="web-red-hazir">
+          {['Şu an yoğunuz', 'Ürün tükendi', 'Kapanış saati geçti', 'Adrese ulaşamıyoruz'].map((h) => (
+            <button type="button" key={h} className={sebep === h ? 'on' : ''} onClick={() => setSebep(h)}>{h}</button>
+          ))}
+        </div>
+        <textarea rows={2} value={sebep} onChange={(e) => setSebep(e.target.value)} placeholder="Sebep yazın…" autoFocus />
+        <div className="web-red-alt">
+          <button type="button" onClick={kapat}>Vazgeç</button>
+          <button type="button" className="web-red-onay" disabled={!sebep.trim() || mesgul} onClick={() => reddet(sebep)}>Reddet</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 function Kart({ s, web, bildir, ac }) {
   const [gozKonum, setGozKonum] = useState(null);
   const gozRef = useRef(null);
   const [redAcik, setRedAcik] = useState(false);
-  const [sebep, setSebep] = useState('');
   const mesgul = web.isleniyor === s.id;
   const m = s.musteri || {};
 
   async function onay() {
     const r = await web.onayla(s);
-    if (r.ok) bildir(`${r.paket} açıldı${r.eksikler?.length ? ` — bulunamayan: ${r.eksikler.join(', ')}` : ''}`);
+    if (r.ok) bildir(`Web #${s.kod} onaylandı · ${r.paket}${r.eksikler?.length ? ` — bulunamayan: ${r.eksikler.join(', ')}` : ''}`);
     else if (r.mesaj) bildir(r.mesaj);
-    return r;
   }
-  // Kartın boş yerine tıklayınca: onaylar ve diğer paketler gibi satış ekranında açar
+  // Kartın boş yerine tıklayınca: onaylamadan pakete döker ve satış ekranında açar.
+  // Onay/Red satış ekranının üstündeki şeritten de yapılabilir.
   async function karttanAc() {
     if (mesgul) return;
-    const r = await onay();
+    const r = await web.ac(s);
     if (r?.ok && ac) ac(r.paket);
+    else if (r?.mesaj) bildir(r.mesaj);
   }
-  // Telefonda açık göz penceresi, dışarı dokununca kapanır
   useEffect(() => {
     if (!gozKonum) return undefined;
     const kapat = (e) => { if (!gozRef.current?.contains(e.target)) setGozKonum(null); };
     document.addEventListener('pointerdown', kapat);
     return () => document.removeEventListener('pointerdown', kapat);
   }, [gozKonum]);
-  async function red() {
+  async function red(sebep) {
     const r = await web.reddet(s, sebep);
     if (r.ok) { setRedAcik(false); bildir(`Web #${s.kod} reddedildi`); } else if (r.mesaj) bildir(r.mesaj);
   }
 
   return (
-    <div className={`web-kart ${mesgul ? 'mesgul' : ''}`} onClick={karttanAc} role="button" title="Onayla ve satış ekranında aç">
+    <div className={`web-kart ${mesgul ? 'mesgul' : ''}`} onClick={karttanAc} role="button" title="Satış ekranında aç">
       <div className="web-kart-ust">
         <span className="web-etiket"><Globe size={13} /> WEB</span>
         <span className="web-kart-no">#{s.kod}</span>
@@ -100,7 +123,7 @@ function Kart({ s, web, bildir, ac }) {
         <b className="web-kart-tutar">{TL(s.toplam)}</b>
       </div>
       <div className="web-kart-musteri">{m.ad} · {m.blok} Blok {m.kat}. Kat No {m.daire}</div>
-      <div className="web-kart-alt">{m.telefon} · {odemeAdi(s.odeme)}</div>
+      <div className="web-kart-alt">{m.telefon} · {odemeAdi(s.odeme)}{s.acik_paket ? <b className="web-kart-acik"> · {s.acik_paket}'te açık</b> : null}</div>
       <div className="web-kart-dugmeler">
         <div
           className="web-goz-kap"
@@ -113,26 +136,39 @@ function Kart({ s, web, bildir, ac }) {
           {gozKonum && <Icerik s={s} konum={gozKonum} />}
         </div>
         <button type="button" className="web-btn web-btn-onay" disabled={mesgul} onClick={(e) => { e.stopPropagation(); onay(); }}><Check size={18} /> Onayla</button>
-        <button type="button" className="web-btn web-btn-red" disabled={mesgul} onClick={(e) => { e.stopPropagation(); setRedAcik(true); setSebep(''); }}><X size={18} /> Reddet</button>
+        <button type="button" className="web-btn web-btn-red" disabled={mesgul} onClick={(e) => { e.stopPropagation(); setRedAcik(true); }}><X size={18} /> Reddet</button>
       </div>
-      {redAcik && (
-        <div className="web-red-ort" onClick={(e) => { e.stopPropagation(); setRedAcik(false); }}>
-          <div className="web-red-pencere" onClick={(e) => e.stopPropagation()}>
-            <h3>Web #{s.kod} reddedilsin mi?</h3>
-            <p>Müşteri sipariş sayfasında bu sebebi görecek.</p>
-            <div className="web-red-hazir">
-              {['Şu an yoğunuz', 'Ürün tükendi', 'Kapanış saati geçti', 'Adrese ulaşamıyoruz'].map((h) => (
-                <button type="button" key={h} className={sebep === h ? 'on' : ''} onClick={() => setSebep(h)}>{h}</button>
-              ))}
-            </div>
-            <textarea rows={2} value={sebep} onChange={(e) => setSebep(e.target.value)} placeholder="Sebep yazın…" autoFocus />
-            <div className="web-red-alt">
-              <button type="button" onClick={() => setRedAcik(false)}>Vazgeç</button>
-              <button type="button" className="web-red-onay" disabled={!sebep.trim() || mesgul} onClick={red}>Reddet</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {redAcik && <RedPenceresi s={s} mesgul={mesgul} kapat={() => setRedAcik(false)} reddet={red} />}
+    </div>
+  );
+}
+
+// Satış ekranının üstünde: bu paket onay bekleyen bir web siparişiyse Onayla / Reddet
+export function WebSiparisSerit({ web, paket, cikis }) {
+  const [redAcik, setRedAcik] = useState(false);
+  const [mesaj, setMesaj] = useState('');
+  const s = web?.aktif ? web.paketinSiparisi(paket) : null;
+  if (!s) return mesaj ? <div className="web-serit tamam">{mesaj}</div> : null;
+  const m = s.musteri || {};
+  const mesgul = web.isleniyor === s.id;
+  async function onay() {
+    const r = await web.onayla(s);
+    setMesaj(r.ok ? `Web #${s.kod} onaylandı ✓` : r.mesaj || 'Onaylanamadı');
+    setTimeout(() => setMesaj(''), 4000);
+  }
+  function red(sebep) {
+    // Önce satış ekranından çık (açık taslak kaydedilsin), sonra reddet ve paketi boşalt
+    setRedAcik(false);
+    cikis?.();
+    web.reddet(s, sebep);
+  }
+  return (
+    <div className="web-serit">
+      <span className="web-etiket"><Globe size={13} /> WEB #{s.kod}</span>
+      <span className="web-serit-yazi"><b>Onay bekliyor</b> · {m.ad} · {m.blok} Blok {m.kat}. Kat No {m.daire} · {odemeAdi(s.odeme)}</span>
+      <button type="button" className="web-btn web-btn-onay" disabled={mesgul} onClick={onay}><Check size={18} /> Onayla</button>
+      <button type="button" className="web-btn web-btn-red" disabled={mesgul} onClick={() => setRedAcik(true)}><X size={18} /> Reddet</button>
+      {redAcik && <RedPenceresi s={s} mesgul={mesgul} kapat={() => setRedAcik(false)} reddet={red} />}
     </div>
   );
 }

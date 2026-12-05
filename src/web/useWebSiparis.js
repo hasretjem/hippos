@@ -1,7 +1,7 @@
 // Web sitesinden gelen siparişler: 8 sn'de bir bekleyenleri sorar, zil çalar, onay/red yapar.
 // Ayrıca kasadaki ürünler değişince web menüsünü (birkaç saniye bekleyip) yeniden yayınlar.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { webAktif, webAyarlar, webBekleyenler, webKarar, webMenuYayinla, webSustur } from './webApi';
+import { webAktif, webAyarlar, webBekleyenler, webKarar, webMenuYayinla, webPaketAc, webSustur } from './webApi';
 import { siparisiKalemlereCevir, siparisNotu, webMenuOlustur } from './webMenu';
 
 const SORMA_ARALIGI = 8000;
@@ -100,7 +100,34 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
     return () => clearTimeout(t);
   }, [calis, menu]);
 
-  // ---- Onay / red ----
+  // ---- Satış ekranında aç / onay / red ----
+  // Sipariş onaylanmadan da pakete dökülüp satış ekranında açılabilir; hangi pakette açık olduğu
+  // sunucuya yazılır, böylece diğer kasa ikinci bir paket açmaz, aynı pakete girer.
+  const paketVarMi = (ad) => !!ad && (packages || []).some((p) => p.name === ad);
+
+  async function pakeDok(siparis) {
+    const { items, eksikler } = siparisiKalemlereCevir(siparis, products, menuRef.current);
+    const ad = openPackage();
+    await setOrderItemsRemote(ad, items, { note: siparisNotu(siparis) });
+    return { ad, eksikler };
+  }
+
+  async function ac(siparis) {
+    if (paketVarMi(siparis.acik_paket)) return { ok: true, paket: siparis.acik_paket };
+    if (isleniyor) return { ok: false };
+    setIsleniyor(siparis.id);
+    try {
+      const { ad, eksikler } = await pakeDok(siparis);
+      webPaketAc(siparis.id, ad).catch(() => { /* sütun yoksa sadece bu kasada bilinir */ });
+      setBekleyenler((l) => l.map((x) => (x.id === siparis.id ? { ...x, acik_paket: ad } : x)));
+      return { ok: true, paket: ad, eksikler };
+    } catch (e) {
+      return { ok: false, mesaj: e.message || 'Açılamadı' };
+    } finally {
+      setIsleniyor(null);
+    }
+  }
+
   async function onayla(siparis) {
     if (isleniyor) return { ok: false };
     setIsleniyor(siparis.id);
@@ -110,9 +137,9 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
         await sor();
         return { ok: false, mesaj: 'Bu sipariş diğer kasada zaten işlenmiş.' };
       }
-      const { items, eksikler } = siparisiKalemlereCevir(siparis, products, menuRef.current);
-      const ad = openPackage();
-      await setOrderItemsRemote(ad, items, { note: siparisNotu(siparis) });
+      let ad = siparis.acik_paket;
+      let eksikler = [];
+      if (!paketVarMi(ad)) ({ ad, eksikler } = await pakeDok(siparis));
       setBekleyenler((l) => l.filter((x) => x.id !== siparis.id));
       return { ok: true, paket: ad, eksikler };
     } catch (e) {
@@ -127,14 +154,18 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
     setIsleniyor(siparis.id);
     try {
       await webKarar(siparis.id, 'reddedildi', (sebep || '').trim() || null);
+      // Satış ekranında açılmış paketi geri kapat
+      if (paketVarMi(siparis.acik_paket)) await setOrderItemsRemote(siparis.acik_paket, [], { note: '', openedAt: null });
       setBekleyenler((l) => l.filter((x) => x.id !== siparis.id));
-      return { ok: true };
+      return { ok: true, paket: siparis.acik_paket || null };
     } catch (e) {
       return { ok: false, mesaj: e.message || 'Reddedilemedi' };
     } finally {
       setIsleniyor(null);
     }
   }
+
+  const paketinSiparisi = (ad) => bekleyenler.find((s) => s.acik_paket === ad) || null;
 
   return {
     aktif: calis,
@@ -143,8 +174,10 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
     sustur,
     hata,
     isleniyor,
+    ac,
     onayla,
     reddet,
+    paketinSiparisi,
     menu,
     ayarlar: ayarlar || {},
     ayarlariYenile,

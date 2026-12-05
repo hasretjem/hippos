@@ -1,3 +1,4 @@
+import { WebSiparisSerit } from '../../web/WebSiparisler';
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import './DirectSale.css';
 import { TL, QUICK_SALE, bakiyeYazi } from '../../hooks/useHipposData';
@@ -1021,6 +1022,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
       <div className="ds-body">
         {/* ANA GÖVDE */}
         <main className="ds-main">
+          <WebSiparisSerit web={data.web} paket={selectedTable} cikis={() => onNavigate('tables')} />
           <header className="ds-header">
             <div className="ds-header-actions">
               {isPaketEkrani ? (

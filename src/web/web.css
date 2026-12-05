@@ -102,3 +102,11 @@
 .web-red-alt .web-red-onay:disabled { opacity: .5; }
 
 .web-bildirim { background: #393E41; color: #fff !important; border-radius: 10px; padding: 8px 12px; font-size: 14px; font-weight: 700; }
+
+/* Satış ekranı üst şeridi: onay bekleyen web siparişi */
+.web-serit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #FFF6EC; border: 2px solid #E94F37; border-radius: 12px; padding: 8px 10px; margin: 0 0 10px; color: #2B2B2B !important; }
+.web-serit.tamam { border-color: #2E9E5B; background: #ECF8F0; font-weight: 800; color: #1F7A44 !important; }
+.web-serit-yazi { flex: 1; min-width: 180px; font-size: 15px; color: #2B2B2B !important; }
+.web-serit-yazi b { color: #E94F37 !important; }
+.web-serit .web-btn-onay, .web-serit .web-btn-red { flex: 0 0 auto; padding: 0 16px; }
+.web-kart-acik { color: #E94F37 !important; }
