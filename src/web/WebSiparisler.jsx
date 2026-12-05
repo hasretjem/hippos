@@ -176,12 +176,41 @@ export function WebSiparisSerit({ web, paket, cikis }) {
 // Paketler sütununun en üstünde bekleyen web siparişleri
 export function WebSiparisKartlari({ web, ac }) {
   const [mesaj, setMesaj] = useState('');
-  if (!web?.aktif || (!web.bekleyenler.length && !mesaj)) return null;
+  const acikOlmayanlar = (web?.bekleyenler || []).filter((s) => !web.paketVarMi(s.acik_paket));
+  if (!web?.aktif || (!acikOlmayanlar.length && !mesaj)) return null;
   const bildir = (t) => { setMesaj(t); setTimeout(() => setMesaj(''), 5000); };
   return (
     <div className="web-kartlar">
-      {web.bekleyenler.map((s) => <Kart key={s.id} s={s} web={web} bildir={bildir} ac={ac} />)}
+      {acikOlmayanlar.map((s) => <Kart key={s.id} s={s} web={web} bildir={bildir} ac={ac} />)}
       {mesaj && <div className="web-bildirim">{mesaj}</div>}
+    </div>
+  );
+}
+
+// Satış ekranında açılmış (paket olmuş) ama henüz onaylanmamış web siparişi:
+// ayrı kart yerine kendi paket kartının hemen altında küçük Onayla / Reddet şeridi
+export function WebPaketEki({ web, paket }) {
+  const [redAcik, setRedAcik] = useState(false);
+  const [gozKonum, setGozKonum] = useState(null);
+  const s = web?.aktif ? web.paketinSiparisi(paket) : null;
+  if (!s) return null;
+  const mesgul = web.isleniyor === s.id;
+  const hover = () => window.matchMedia('(hover: hover)').matches;
+  return (
+    <div className="web-paket-eki">
+      <span className="web-etiket"><Globe size={13} /> WEB #{s.kod}</span>
+      <span className="web-paket-eki-yazi">Onay bekliyor</span>
+      <div
+        className="web-goz-kap"
+        onMouseEnter={(e) => { if (hover()) setGozKonum(konumHesapla(e.currentTarget)); }}
+        onMouseLeave={() => { if (hover()) setGozKonum(null); }}
+      >
+        <button type="button" className="web-btn web-btn-goz" onClick={(e) => { if (!hover()) { const el = e.currentTarget; setGozKonum((k) => (k ? null : konumHesapla(el))); } }} aria-label="Sipariş içeriği"><Eye size={16} /></button>
+        {gozKonum && <Icerik s={s} konum={gozKonum} />}
+      </div>
+      <button type="button" className="web-btn web-btn-onay" disabled={mesgul} onClick={() => web.onayla(s)}><Check size={16} /> Onayla</button>
+      <button type="button" className="web-btn web-btn-red" disabled={mesgul} onClick={() => setRedAcik(true)}><X size={16} /> Reddet</button>
+      {redAcik && <RedPenceresi s={s} mesgul={mesgul} kapat={() => setRedAcik(false)} reddet={(sebep) => { setRedAcik(false); web.reddet(s, sebep); }} />}
     </div>
   );
 }

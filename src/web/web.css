@@ -110,3 +110,10 @@
 .web-serit-yazi b { color: #E94F37 !important; }
 .web-serit .web-btn-onay, .web-serit .web-btn-red { flex: 0 0 auto; padding: 0 16px; }
 .web-kart-acik { color: #E94F37 !important; }
+
+/* Paket kartının altındaki onay şeridi */
+.web-paket-eki { display: flex; align-items: center; gap: 6px; margin: -4px 0 10px; padding: 6px 8px; background: #FFF6EC; border: 2px solid #E94F37; border-top: 0; border-radius: 0 0 12px 12px; color: #2B2B2B !important; }
+.web-paket-eki-yazi { flex: 1; font-weight: 800; font-size: 13px; color: #E94F37 !important; white-space: nowrap; }
+.web-paket-eki .web-btn { height: 34px; font-size: 13px; padding: 0 8px; }
+.web-paket-eki .web-btn-goz { width: 36px; }
+.web-paket-eki .web-btn-onay, .web-paket-eki .web-btn-red { flex: 0 0 auto; }
