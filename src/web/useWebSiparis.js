@@ -1,7 +1,7 @@
 // Web sitesinden gelen siparişler: 8 sn'de bir bekleyenleri sorar, zil çalar, onay/red yapar.
 // Ayrıca kasadaki ürünler değişince web menüsünü (birkaç saniye bekleyip) yeniden yayınlar.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { webAktif, webAyarlar, webBekleyenler, webKarar, webMenuYayinla } from './webApi';
+import { webAktif, webAyarlar, webBekleyenler, webKarar, webMenuYayinla, webSustur } from './webApi';
 import { siparisiKalemlereCevir, siparisNotu, webMenuOlustur } from './webMenu';
 
 const SORMA_ARALIGI = 8000;
@@ -63,14 +63,18 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
   }, [calis, sor]);
 
   // ---- Zil: susturulmamış bekleyen varsa 10 sn'de bir ----
-  const calacak = bekleyenler.some((s) => !susturulan.has(s.id));
+  // Bir kasada susturulunca sunucuya yazılır; diğer kasalar bir sonraki sorguda (≤8 sn) susar.
+  const calacak = bekleyenler.some((s) => !s.susturuldu && !susturulan.has(s.id));
   useEffect(() => {
     if (!calacak) return undefined;
     zilCal();
     const t = setInterval(zilCal, ZIL_ARALIGI);
     return () => clearInterval(t);
   }, [calacak]);
-  const sustur = useCallback(() => setSusturulan((s) => new Set([...s, ...bekleyenler.map((b) => b.id)])), [bekleyenler]);
+  const sustur = useCallback(() => {
+    setSusturulan((s) => new Set([...s, ...bekleyenler.map((b) => b.id)]));
+    webSustur().catch(() => { /* sunucu tarafı yoksa sadece bu kasada susar */ });
+  }, [bekleyenler]);
 
   // ---- Web ürün ayarları + menü yayını ----
   const ayarlariYenile = useCallback(async () => {

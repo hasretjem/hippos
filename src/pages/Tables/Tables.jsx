@@ -787,7 +787,7 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
             </div>
           )}
           <div className={`tb-package-list ${packages.length > 8 ? 'ultra-compact' : packages.length > 4 ? 'compact' : ''}`}>
-            <WebSiparisKartlari web={data.web} />
+            <WebSiparisKartlari web={data.web} ac={openTable} />
             {packages.map((p) => renderTableCard(p.name, p.name, true))}
             {bosvarKayitListesi.map((b) => (
               <div key={`bv-${b.id}`} className="tb-bosvar-package-card">

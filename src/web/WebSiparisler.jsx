@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BellOff, Eye, Check, X, Globe } from 'lucide-react';
 import { odemeAdi } from './webMenu';
 import './web.css';
@@ -23,9 +24,9 @@ export function WebZilKutusu({ web }) {
   );
 }
 
-function Icerik({ s }) {
-  return (
-    <div className="web-pop">
+function Icerik({ s, konum }) {
+  return createPortal(
+    <div className="web-pop" style={konum}>
       <div className="web-pop-baslik">Web #{s.kod} · {s.musteri?.ad}</div>
       {(s.kalemler || []).map((k, i) => (
         <div key={i} className="web-pop-satir">
@@ -41,12 +42,26 @@ function Icerik({ s }) {
       ))}
       {s.not_metni && <div className="web-pop-not">Sipariş notu: {s.not_metni}</div>}
       <div className="web-pop-toplam"><span>Toplam</span><b>{TL(s.toplam)}</b></div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
-function Kart({ s, web, bildir }) {
-  const [gozAcik, setGozAcik] = useState(false);
+// Açılır pencere sayfanın en üstünde, düğmenin solunda; ekrandan taşmaz.
+function konumHesapla(el) {
+  const r = el.getBoundingClientRect();
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  if (W < 760) return { left: 10, right: 10, top: 80, width: 'auto' };
+  const gen = 460;
+  const left = r.left - gen - 12 >= 10 ? r.left - gen - 12 : Math.min(r.right + 12, W - gen - 10);
+  const top = Math.max(10, Math.min(r.top - 60, H - 200));
+  return { left, top, width: gen, maxHeight: H - top - 16 };
+}
+
+function Kart({ s, web, bildir, ac }) {
+  const [gozKonum, setGozKonum] = useState(null);
+  const gozRef = useRef(null);
   const [redAcik, setRedAcik] = useState(false);
   const [sebep, setSebep] = useState('');
   const mesgul = web.isleniyor === s.id;
@@ -56,14 +71,28 @@ function Kart({ s, web, bildir }) {
     const r = await web.onayla(s);
     if (r.ok) bildir(`${r.paket} açıldı${r.eksikler?.length ? ` — bulunamayan: ${r.eksikler.join(', ')}` : ''}`);
     else if (r.mesaj) bildir(r.mesaj);
+    return r;
   }
+  // Kartın boş yerine tıklayınca: onaylar ve diğer paketler gibi satış ekranında açar
+  async function karttanAc() {
+    if (mesgul) return;
+    const r = await onay();
+    if (r?.ok && ac) ac(r.paket);
+  }
+  // Telefonda açık göz penceresi, dışarı dokununca kapanır
+  useEffect(() => {
+    if (!gozKonum) return undefined;
+    const kapat = (e) => { if (!gozRef.current?.contains(e.target)) setGozKonum(null); };
+    document.addEventListener('pointerdown', kapat);
+    return () => document.removeEventListener('pointerdown', kapat);
+  }, [gozKonum]);
   async function red() {
     const r = await web.reddet(s, sebep);
     if (r.ok) { setRedAcik(false); bildir(`Web #${s.kod} reddedildi`); } else if (r.mesaj) bildir(r.mesaj);
   }
 
   return (
-    <div className="web-kart">
+    <div className={`web-kart ${mesgul ? 'mesgul' : ''}`} onClick={karttanAc} role="button" title="Onayla ve satış ekranında aç">
       <div className="web-kart-ust">
         <span className="web-etiket"><Globe size={13} /> WEB</span>
         <span className="web-kart-no">#{s.kod}</span>
@@ -74,17 +103,20 @@ function Kart({ s, web, bildir }) {
       <div className="web-kart-alt">{m.telefon} · {odemeAdi(s.odeme)}</div>
       <div className="web-kart-dugmeler">
         <div
-          className={`web-goz-kap ${gozAcik ? 'acik' : ''}`}
-          onMouseLeave={() => setGozAcik(false)}
+          className="web-goz-kap"
+          ref={gozRef}
+          onClick={(e) => e.stopPropagation()}
+          onMouseEnter={(e) => { if (window.matchMedia('(hover: hover)').matches) setGozKonum(konumHesapla(e.currentTarget)); }}
+          onMouseLeave={() => { if (window.matchMedia('(hover: hover)').matches) setGozKonum(null); }}
         >
-          <button type="button" className="web-btn web-btn-goz" onClick={() => setGozAcik((a) => !a)} aria-label="Sipariş içeriği"><Eye size={18} /></button>
-          <Icerik s={s} />
+          <button type="button" className="web-btn web-btn-goz" onClick={(e) => { if (!window.matchMedia('(hover: hover)').matches) { const el = e.currentTarget; setGozKonum((k) => (k ? null : konumHesapla(el))); } }} aria-label="Sipariş içeriği"><Eye size={18} /></button>
+          {gozKonum && <Icerik s={s} konum={gozKonum} />}
         </div>
-        <button type="button" className="web-btn web-btn-onay" disabled={mesgul} onClick={onay}><Check size={18} /> Onayla</button>
-        <button type="button" className="web-btn web-btn-red" disabled={mesgul} onClick={() => { setRedAcik(true); setSebep(''); }}><X size={18} /> Reddet</button>
+        <button type="button" className="web-btn web-btn-onay" disabled={mesgul} onClick={(e) => { e.stopPropagation(); onay(); }}><Check size={18} /> Onayla</button>
+        <button type="button" className="web-btn web-btn-red" disabled={mesgul} onClick={(e) => { e.stopPropagation(); setRedAcik(true); setSebep(''); }}><X size={18} /> Reddet</button>
       </div>
       {redAcik && (
-        <div className="web-red-ort" onClick={() => setRedAcik(false)}>
+        <div className="web-red-ort" onClick={(e) => { e.stopPropagation(); setRedAcik(false); }}>
           <div className="web-red-pencere" onClick={(e) => e.stopPropagation()}>
             <h3>Web #{s.kod} reddedilsin mi?</h3>
             <p>Müşteri sipariş sayfasında bu sebebi görecek.</p>
@@ -106,13 +138,13 @@ function Kart({ s, web, bildir }) {
 }
 
 // Paketler sütununun en üstünde bekleyen web siparişleri
-export function WebSiparisKartlari({ web }) {
+export function WebSiparisKartlari({ web, ac }) {
   const [mesaj, setMesaj] = useState('');
   if (!web?.aktif || (!web.bekleyenler.length && !mesaj)) return null;
   const bildir = (t) => { setMesaj(t); setTimeout(() => setMesaj(''), 5000); };
   return (
     <div className="web-kartlar">
-      {web.bekleyenler.map((s) => <Kart key={s.id} s={s} web={web} bildir={bildir} />)}
+      {web.bekleyenler.map((s) => <Kart key={s.id} s={s} web={web} bildir={bildir} ac={ac} />)}
       {mesaj && <div className="web-bildirim">{mesaj}</div>}
     </div>
   );
