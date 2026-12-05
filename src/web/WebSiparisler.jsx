@@ -123,7 +123,7 @@ function Kart({ s, web, bildir, ac }) {
         <b className="web-kart-tutar">{TL(s.toplam)}</b>
       </div>
       <div className="web-kart-musteri">{m.ad} · {m.blok} Blok {m.kat}. Kat No {m.daire}</div>
-      <div className="web-kart-alt">{m.telefon} · {odemeAdi(s.odeme)}{s.acik_paket ? <b className="web-kart-acik"> · {s.acik_paket}'te açık</b> : null}</div>
+      <div className="web-kart-alt">{m.telefon} · {odemeAdi(s.odeme)}{s.acik_paket ? <b className="web-kart-acik"> · içine girildi, onay bekliyor</b> : null}</div>
       <div className="web-kart-dugmeler">
         <div
           className="web-goz-kap"
@@ -176,7 +176,7 @@ export function WebSiparisSerit({ web, paket, cikis }) {
 // Paketler sütununun en üstünde bekleyen web siparişleri
 export function WebSiparisKartlari({ web, ac }) {
   const [mesaj, setMesaj] = useState('');
-  const acikOlmayanlar = (web?.bekleyenler || []).filter((s) => !web.paketVarMi(s.acik_paket));
+  const acikOlmayanlar = web?.bekleyenler || [];
   if (!web?.aktif || (!acikOlmayanlar.length && !mesaj)) return null;
   const bildir = (t) => { setMesaj(t); setTimeout(() => setMesaj(''), 5000); };
   return (

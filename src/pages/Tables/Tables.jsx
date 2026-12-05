@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import './Tables.css';
-import { WebZilKutusu, WebSiparisKartlari, WebPaketEki } from '../../web/WebSiparisler';
+import { WebZilKutusu, WebSiparisKartlari } from '../../web/WebSiparisler';
 import { SALON_TABLES, ALT_TABLES, TABLE_PAIRS, QUICK_SALE, TL, getElapsedMinutes, getColorTier, EKMEK_TURLERI_STOK } from '../../hooks/useHipposData';
 
 // Masa/paket kartlarında tutar küsuratsız gösterilir (menüde 0,50 ₺ gibi kuruşlu ürün yok) —
@@ -704,7 +704,7 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
         const sekmeler = [
           ['salon', 'Salon', doluSay(SALON_MOBIL)],
           ['alt', 'Alt Kat', doluSay(ALT_TABLES)],
-          ['paket', 'Paketler', packages.length + bosvarKayitListesi.length + (data.web?.bekleyenler?.length || 0)],
+          ['paket', 'Paketler', packages.filter((p) => !data.web?.paketinSiparisi?.(p.name)).length + bosvarKayitListesi.length + (data.web?.bekleyenler?.length || 0)],
         ];
         return (
           <div className="tb-msekmeler">
@@ -788,12 +788,8 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
           )}
           <div className={`tb-package-list ${packages.length > 8 ? 'ultra-compact' : packages.length > 4 ? 'compact' : ''}`}>
             <WebSiparisKartlari web={data.web} ac={openTable} />
-            {packages.map((p) => (
-              <React.Fragment key={p.name}>
-                {renderTableCard(p.name, p.name, true)}
-                <WebPaketEki web={data.web} paket={p.name} />
-              </React.Fragment>
-            ))}
+            {/* Onay bekleyen web siparişinin açıldığı paket ayrı kart olarak gösterilmez; WEB kartı onu temsil eder */}
+            {packages.filter((p) => !data.web?.paketinSiparisi?.(p.name)).map((p) => renderTableCard(p.name, p.name, true))}
             {bosvarKayitListesi.map((b) => (
               <div key={`bv-${b.id}`} className="tb-bosvar-package-card">
                 <div className="tb-bosvar-package-top">
