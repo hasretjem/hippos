@@ -148,6 +148,13 @@ const ICECEK_KURAL = [
 export function icecekEslestir(ad, products) {
   const n = kucukHarf(ad);
   const icecekler = products.filter((p) => aktif(p) && p.kategori === 'İÇECEKLER');
+  // Önce Hippos'ta adı platform adının içinde birebir geçen ürün (en uzun eşleşme): "Dimes Karışık", "Ice Tea Mango"…
+  const sarili = ` ${n} `;
+  const birebir = icecekler
+    .map((p) => ({ p, a: kucukHarf(p.ad) }))
+    .filter(({ a }) => a.length >= 4 && sarili.includes(` ${a} `))
+    .sort((x, y) => y.a.length - x.a.length)[0];
+  if (birebir) return birebir.p.id;
   const kural = ICECEK_KURAL.find(([r]) => r.test(n));
   if (!kural) return null;
   const hedef = kural[1];
