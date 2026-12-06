@@ -497,9 +497,10 @@ function Duzenle({ secili, ayar, tumUrunler, products, byId, kapat, kaydet }) {
             degis={(v) => setA((x) => ({ ...x, fiyat: { ...(x.fiyat || {}), [b]: v } }))}
           />
         ))}
-        {(secili.tur === 'urun' || secili.tur === 'sandvic') && (
+        {(secili.tur === 'urun' || secili.tur === 'sandvic' || secili.tur === 'icecek') && (
           <>
-            <label>İçerik yazısı<textarea rows={3} value={a.icerik || ''} onChange={(e) => set('icerik', e.target.value)} placeholder="Yemeksepeti'ndeki açıklama" /></label>
+            <label>İçerik yazısı{secili.tur === 'sandvic' ? ' (küçük ekmek)' : ''}<textarea rows={3} value={a.icerik || ''} onChange={(e) => set('icerik', e.target.value)} placeholder={secili.tur === 'sandvic' || secili.tur === 'icecek' ? 'Boş bırakırsan Yemeksepeti açıklaması kullanılır' : "Yemeksepeti'ndeki açıklama"} /></label>
+            {secili.tur === 'sandvic' && <label>İçerik yazısı (büyük ekmek)<textarea rows={3} value={a.icerikBuyuk || ''} onChange={(e) => set('icerikBuyuk', e.target.value)} placeholder="Boş bırakırsan Yemeksepeti açıklaması kullanılır" /></label>}
             <label>Kart altındaki kısa yazı<input value={a.kisa || ''} onChange={(e) => set('kisa', e.target.value)} placeholder="ör. Sucuk, kaşar, domates" /></label>
             <label>Malzeme hapları (virgülle{secili.tur === 'sandvic' ? '; boşsa Online Sipariş malzemeleri' : ''})<input value={(a.malzemeler || []).join(', ')} onChange={(e) => set('malzemeler', e.target.value.split(',').map((x) => x.trim()).filter(Boolean))} placeholder="Kaşar, Domates, Marul" /></label>
           </>

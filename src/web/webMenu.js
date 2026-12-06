@@ -136,6 +136,23 @@ export function siraliKategoriler(ayarlar = {}) {
 }
 
 
+
+// ---- Yemeksepeti'deki ürün açıklamaları (varsayılan içerik yazısı; Web Menü'de yazılan öncelikli) ----
+const YS_SANDVIC = {
+  1: { normal: 'Seçtiğiniz baget ekmeğine; beyaz peynir (50 g), domates, salatalık, kıvırcık', buyuk: 'Seçtiğiniz baget ekmeğine; beyaz peynir (75 g), domates, salatalık, tatlı biber' },
+  2: { normal: 'Seçeceğiniz baget ekmeğine çift sıra hindi salam (75 gram), çift sıra taze kaşar peyniri (55 gram), domates, turşu ile hazırlanan lezzetli sandviç.', buyuk: 'Seçeceğiniz baget ekmeğine; çift sıra salam (96 g), çift sıra taze kaşar peyniri (75 g), domates, turşu' },
+  3: { normal: 'Seçeceğiniz baget ekmeğine; dana jambon, sebzeli tavuk jambon, hindi salam, sosis, patates kızartması, biber kızartması, taze kaşar peyniri, domates, salatalık', buyuk: 'Seçeceğiniz baget ekmeğine; dana jambon, sebzeli tavuk jambon, hindi salam, sosis, patates kızartması, biber kızartması, kaşar peyniri, domates, salatalık' },
+  4: { normal: 'Seçeceğiniz baget ekmeğine; 45 g beyaz peynir, 30 g kaşar peyniri, krem peynir, maydanoz, domates, salatalık', buyuk: 'Seçeceğiniz baget ekmeğine; 70 g beyaz peynir, 40 g kaşar peyniri, krem peynir, maydanoz, domates, salatalık' },
+  5: { normal: 'Seçeceğiniz baget ekmeğine; 60 g dana kavurma, 35 g eski kaşar, domates, turşu', buyuk: 'Seçeceğiniz baget ekmeği arasına; 120 g dana kavurma, 65 g eski kaşar peyniri, domates, turşu' },
+  6: { normal: 'Seçeceğiniz baget ekmeğine; haşlanmış yumurta, beyaz peynir, tavuk jambon, patates kızartması, kahvaltılık ezme, karışık kesim zeytin, domates, salatalık', buyuk: 'Seçeceğiniz baget ekmeğine; haşlanmış yumurta, beyaz peynir, tavuk jambon, patates kızartması, kahvaltılık ezme, karışık kesim zeytin, domates, salatalık' },
+  7: { normal: 'Seçeceğiniz baget ekmeğine; sosis, patates & biber kızartması, kaşar peyniri, krem peynir, salatalık', buyuk: 'Seçeceğiniz baget ekmeğine; sosis, patates & biber kızartması, kaşar peyniri, krem peynir, salatalık' },
+};
+const YS_ICECEK = {
+  1: 'Kutu içecek', 2: 'Kutu içecek', 3: 'Kutu içecek', 4: 'Kutu içecek', 5: 'Kutu içecek',
+  6: 'Kutu içecek', 7: 'Kutu içecek', 8: 'Kutu içecek', 9: 'Kutu içecek', 10: 'Kutu içecek', 11: 'Kutu içecek', 12: 'Kutu içecek',
+  13: 'Cam şişe', 14: 'Cam şişe', 15: 'Karton kutu', 16: 'Büyük boy', 17: 'Cam şişe', 18: 'Cam şişe', 19: 'Pet şişe',
+};
+
 // ---- Online Sipariş içecekleri: platformdaki adlarıyla, fiyat ve kasa kalemi Hippos'taki eşleşen üründen ----
 const kucukHarf = (x) => noktaTemizle(x).toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').replace(/\(.*?\)/g, ' ').replace(/[^a-zçğıöşü0-9 ]/giu, ' ').replace(/\s+/g, ' ').trim();
 const ICECEK_KURAL = [
@@ -258,7 +275,9 @@ export function olSandvicleri(ol, products, ayarlar = {}) {
       boylar,
       sorular,
       foto: ay.foto || null,
-      icerik: ay.icerik || '',
+      // Ekmek boyuna göre içerik yazısı (Yemeksepeti'deki gibi küçük/büyük ayrı)
+      icerik: ay.icerik || YS_SANDVIC[s.id]?.normal || '',
+      icerikBuyuk: ay.icerikBuyuk || ay.icerik || YS_SANDVIC[s.id]?.buyuk || '',
       kisa: ay.kisa || '',
       malzemeler: Array.isArray(ay.malzemeler) && ay.malzemeler.length ? ay.malzemeler : varsayilanHaplar,
       iyiGider: Array.isArray(ay.iyiGider) ? ay.iyiGider : [],
@@ -320,7 +339,7 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
       if (d.ay.gizli || !d.p || !(Number(d.p.fiyat) > 0)) return;
       urunler.push({
         key: d.key, ad: d.ad, fiyat: Number(d.p.fiyat), azFiyat: null, kat: 'icecek', alt: 'soguk', tip: 'urun',
-        foto: d.ay.foto || null, icerik: d.ay.icerik || '', kisa: d.ay.kisa || '', malzemeler: [], iyiGider: d.ay.iyiGider || [], sira: d.sira,
+        foto: d.ay.foto || null, icerik: d.ay.icerik || YS_ICECEK[d.x.id] || '', kisa: d.ay.kisa || d.ay.icerik || YS_ICECEK[d.x.id] || '', malzemeler: [], iyiGider: d.ay.iyiGider || [], sira: d.sira,
       });
     });
   }
