@@ -96,3 +96,12 @@
 .wm-grup-ust { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 14px 0 6px; }
 .wm-grup-ust h3, .wm-grup-ust h2 { margin: 0 !important; }
 .wm-grup-ust .wm-kucuk-btn { color: #374151 !important; }
+
+/* Seçenek şablonu satırları */
+.wm-secenek { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #eee; }
+.wm-secenek-foto { width: 52px; height: 52px; flex: 0 0 52px; border-radius: 10px; background: #f3f4f6; display: grid; place-items: center; overflow: hidden; cursor: pointer; border: 1px dashed #cbd5e1; color: #6b7280 !important; }
+.wm-secenek-foto img { width: 100%; height: 100%; object-fit: cover; }
+.wm-secenek-orta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.wm-secenek-orta small { color: #6b7280 !important; font-size: 12px; }
+.wm-secenek-orta b { color: #111827 !important; }
+.wm-secenek-fiyat { width: 70px !important; padding: 2px 6px !important; display: inline-block !important; }

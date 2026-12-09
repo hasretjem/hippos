@@ -10,7 +10,7 @@ export const WEB_KATEGORILER = [
   { key: 'tatli', ad: 'Tatlılar', altlar: [] },
   { key: 'icecek', ad: 'İçecekler', altlar: [['soguk', 'Soğuk'], ['sicak', 'Sıcak']] },
 ];
-const YEMEK_KATLARI = new Set(['sicak']);
+const YEMEK_KATLARI = new Set(['sicak', 'salata']);
 
 const aktif = (p) => p && !p.isAzVariant && String(p.durum || '').toUpperCase() === 'AKTIF';
 const buyukMu = (alt) => /büyük/i.test(alt || '');
@@ -305,10 +305,66 @@ export function guncelOlmayanlar(ol, products, ayarlar = {}) {
   return liste;
 }
 
+// ---- Boy çiftleri: Salatalar'da "Küçük X" + "Büyük X" sitede tek satır (Küçük boy / Büyük boy) ----
+// Ad, satış adından (yoksa asıl addan) okunur. Dönen harita: her iki ürünün id'si → { ad, kucuk, buyuk, ana }
+export function boyCiftleri(products) {
+  const gruplar = new Map();
+  products.forEach((p) => {
+    if (!aktif(p) || p.kategori !== 'SALATALAR') return;
+    const m = noktaTemizle(p.satisAdi || p.ad).match(/^(küçük|büyük)\s+(.+)$/iu);
+    if (!m) return;
+    const boy = m[1].toLocaleLowerCase('tr-TR').startsWith('k') ? 'kucuk' : 'buyuk';
+    const taban = m[2].toLocaleLowerCase('tr-TR');
+    const g = gruplar.get(taban) || { ad: m[2] };
+    g[boy] = p;
+    gruplar.set(taban, g);
+  });
+  const esler = new Map();
+  gruplar.forEach((g) => {
+    if (!g.kucuk || !g.buyuk) return;
+    const c = { ...g, ana: g.buyuk };
+    esler.set(String(g.kucuk.id), c);
+    esler.set(String(g.buyuk.id), c);
+  });
+  return esler;
+}
+
+// ---- Seçenek şablonları (Web Menü › Seçenek Şablonları; anahtar 'secenekler') ----
+// { sablonlar: [{ id, ad, zorunlu, min, max (0 = sınırsız), tekrar, secenekler: [{ id, urunId?, ad, fiyat, foto }] }] }
+export function secenekGruplari(ids, ayarlar, byId) {
+  if (!Array.isArray(ids) || !ids.length) return [];
+  const sablonlar = ayarlar.secenekler?.sablonlar || [];
+  return ids
+    .map((id) => sablonlar.find((x) => x.id === id))
+    .filter(Boolean)
+    .map((s) => {
+      const secenekler = (s.secenekler || []).map((o) => {
+        const p = o.urunId != null ? byId.get(String(o.urunId)) : null;
+        if (o.urunId != null && (!p || !aktif(p))) return null;
+        return {
+          id: o.id,
+          ad: o.ad || noktaTemizle(p?.satisAdi || p?.ad || ''),
+          fiyat: p ? Number(p.fiyat) || 0 : Number(o.fiyat) || 0,
+          foto: o.foto || null,
+          urunId: p ? p.id : null,
+        };
+      }).filter(Boolean);
+      const max = Math.max(0, Number(s.max) || 0);
+      let min = Math.max(0, Number(s.min) || 0);
+      if (s.zorunlu) min = Math.max(1, min);
+      return { id: s.id, ad: s.ad || 'Seçenekler', min, max: max && max < min ? min : max, tekrar: !!s.tekrar, secenekler };
+    })
+    .filter((g) => g.secenekler.length);
+}
+
 export function webMenuOlustur(products, ayarlar = {}, ol = null) {
   const urunler = [];
+  const esler = boyCiftleri(products);
+  const byIdTum = new Map(products.map((p) => [String(p.id), p]));
   products.forEach((p) => {
     if (!aktif(p)) return;
+    const es = esler.get(String(p.id));
+    if (es && es.ana.id !== p.id) return; // küçük boy, büyüğün satırında gösterilir
     const key = `p:${p.id}`;
     const ay = ayarlar[key] || {};
     if (ay.gizli) return;
@@ -319,12 +375,17 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
     if (!ay.kat && ayarlar[`kat:${kat}`]?.otomatik === false) return;
     // Platform içecekleri açıkken Hippos'un soğuk içecekleri ayrıca listelenmez (elle eklenenler hariç)
     if (!ay.kat && ol?.icecekler?.length && kat === 'icecek' && alt === 'soguk' && ayarlar['kat:icecek']?.olIcecek !== false) return;
-    const fiyat = Number(p.fiyat) || 0;
+    const fiyat = Number(es ? es.kucuk.fiyat : p.fiyat) || 0;
     if (fiyat <= 0) return;
     urunler.push({
       key,
-      ad: ay.ad || noktaTemizle(p.satisAdi || p.ad),
+      ad: ay.ad || (es ? es.ad : noktaTemizle(p.satisAdi || p.ad)),
       fiyat,
+      ...(es ? { porsiyonlar: [
+        { key: 'kucuk', ad: 'Küçük boy', fiyat: Number(es.kucuk.fiyat) || 0 },
+        { key: 'buyuk', ad: 'Büyük boy', fiyat: Number(es.buyuk.fiyat) || 0 },
+      ].filter((x) => x.fiyat > 0) } : {}),
+      secenekler: secenekGruplari(ay.secenekler, ayarlar, byIdTum),
       azFiyat: p.azPorsiyon && p.azFiyat ? Number(p.azFiyat) : null,
       kat,
       alt,
@@ -334,7 +395,7 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
       kisa: ay.kisa || '',
       malzemeler: Array.isArray(ay.malzemeler) ? ay.malzemeler : [],
       iyiGider: Array.isArray(ay.iyiGider) ? ay.iyiGider : [],
-      sira: Number(p.menuSirasi) || 0,
+      sira: Number((es ? es.kucuk : p).menuSirasi) || 0,
     });
   });
   if (ol && ayarlar['kat:icecek']?.olIcecek !== false) {
@@ -488,12 +549,26 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
     const ana = byId.get(id);
     let urun = ana;
     if (ana && k.porsiyon === 'az') urun = products.find((p) => String(p.parentId) === id && p.isAzVariant) || null;
+    if (ana && (k.porsiyon === 'kucuk' || k.porsiyon === 'buyuk')) {
+      const es = boyCiftleri(products).get(id);
+      urun = es ? es[k.porsiyon] : (k.porsiyon === 'buyuk' ? ana : null);
+    }
     if (!urun) {
       eksikler.push(k.ad || k.key);
       items.push(notKalemi(`⚠ Bulunamadı: ${adet}× ${k.ad || k.key}`));
       return;
     }
-    for (let n = 0; n < adet; n++) items.push(kasaKalemi(urun));
+    for (let n = 0; n < adet; n++) {
+      items.push(kasaKalemi(urun));
+      // Seçenek şablonlarından seçilenler: Hippos ürünü olanlar ayrı satır, ücretsizler not olarak
+      (k.ekler || []).forEach((e) => {
+        const ea = Math.max(1, Math.min(10, Number(e.adet) || 1));
+        const u = e.urunId != null ? byId.get(String(e.urunId)) : null;
+        if (u) for (let i = 0; i < ea; i++) items.push(kasaKalemi(u));
+        else if (e.urunId != null) { if (n === 0) eksikler.push(e.ad || 'seçenek'); }
+        else items.push(notKalemi(`${e.grup ? `${e.grup}: ` : ''}${e.ad}${ea > 1 ? ` ×${ea}` : ''}`));
+      });
+    }
     if (k.not) items.push(notKalemi(`Not: ${k.not}`));
   });
   return { items, eksikler };

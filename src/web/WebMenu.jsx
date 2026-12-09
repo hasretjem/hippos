@@ -5,12 +5,12 @@ import './webMenu.css';
 import { fotoYukle, webAktif, webAyarKaydet } from './webApi';
 import Surukle from './Surukle';
 import {
-  SITE_VARSAYILAN, WEB_KATEGORILER, boyAdi, boyAyari, boyFiyati, byoOlustur, guncelOlmayanlar,
+  SITE_VARSAYILAN, WEB_KATEGORILER, boyAdi, boyAyari, boyCiftleri, boyFiyati, byoOlustur, guncelOlmayanlar,
   noktaTemizle, olIcecekleri, siraliKategoriler, siteAyari, tabakOlustur, urunToplami, varsayilanYer, yuvarla5,
 } from './webMenu';
 
 // Sıralama için satırın fiyatı (Hippos ürünü / platform içeceği / online sandviçin küçük ekmek fiyatı)
-const satirFiyati = (x) => Number(x.ol ? (x.fiyatlar?.[0]?.fiyat || x.fiyatlar?.[1]?.fiyat) : x.p?.fiyat) || 0;
+const satirFiyati = (x) => Number(x.es ? x.es.kucuk.fiyat : x.ol ? (x.fiyatlar?.[0]?.fiyat || x.fiyatlar?.[1]?.fiyat) : x.p?.fiyat) || 0;
 const TL = (n) => `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(Number(n) || 0)} ₺`;
 const ODEME_ADLARI = { nakit: 'Nakit', kart: 'Kredi kartı', pluxee: 'Pluxee (Sodexo)', multinet: 'Multinet', edenred: 'Edenred (Ticket)', setcard: 'Setcard', metropol: 'Metropol', tokenflex: 'Tokenflex' };
 
@@ -34,16 +34,21 @@ export default function WebMenu({ data, onNavigate }) {
   const aktifUrunler = useMemo(() => products.filter((p) => !p.isAzVariant && String(p.durum).toUpperCase() === 'AKTIF' && Number(p.fiyat) > 0), [products]);
   const satirlar = useMemo(() => {
     const liste = [];
+    const esler = boyCiftleri(products);
     aktifUrunler.forEach((p) => {
+      const es = esler.get(String(p.id));
+      if (es && es.ana.id !== p.id) return; // küçük boy, büyüğün satırında
       const key = `p:${p.id}`;
       const ay = ayarlar[key] || {};
       const yer = ay.kat ? [ay.kat, ay.alt || null] : varsayilanYer(p);
       if (!yer) return;
       const otomatikKapali = !ay.kat && ayarlar[`kat:${yer[0]}`]?.otomatik === false;
-      liste.push({ key, p, ay, kat: yer[0], alt: yer[1], ad: ay.ad || noktaTemizle(p.satisAdi || p.ad), elle: !!ay.kat, otomatikKapali, sira: Number(p.menuSirasi) || 0 });
+      liste.push({ key, p, es, ay, kat: yer[0], alt: yer[1], ad: ay.ad || (es ? es.ad : noktaTemizle(p.satisAdi || p.ad)), elle: !!ay.kat, otomatikKapali, sira: Number((es ? es.kucuk : p).menuSirasi) || 0 });
     });
     return liste;
-  }, [aktifUrunler, ayarlar]);
+  }, [aktifUrunler, ayarlar, products]);
+  const sablonlar = ayarlar.secenekler?.sablonlar || [];
+  const [sablonSecili, setSablonSecili] = useState(null);
 
   const byoHam = useMemo(() => byoOlustur(products, {}), [products]);
   const malzemeler = [...byoHam.ekmekler, ...byoHam.malzemeler];
@@ -243,8 +248,8 @@ export default function WebMenu({ data, onNavigate }) {
                         {tutamak}
                         <button className="wm-satir-ic" onClick={() => setSecili({ key: x.key, ad: x.ad, tur: 'urun', p: x.p, kat: x.kat, alt: x.alt })}>
                           <span className="wm-foto">{x.ay.foto ? <img src={fotoAdres(x.ay.foto)} alt="" /> : <ImageIcon size={18} />}</span>
-                          <span className="wm-ad">{x.ad}{x.elle ? <em> · elle eklendi</em> : ''}{x.otomatikKapali ? <em> · otomatik kapalı</em> : ''}{!x.ay.icerik ? <em> · içerik yok</em> : ''}</span>
-                          <span className="wm-fiyat">{TL(x.p.fiyat)}{x.p.azPorsiyon && x.p.azFiyat ? ` / az ${TL(x.p.azFiyat)}` : ''}</span>
+                          <span className="wm-ad">{x.ad}{x.elle ? <em> · elle eklendi</em> : ''}{x.otomatikKapali ? <em> · otomatik kapalı</em> : ''}{!x.ay.icerik ? <em> · içerik yok</em> : ''}{x.ay.secenekler?.length ? <em> · {x.ay.secenekler.map((id) => sablonlar.find((t) => t.id === id)?.ad).filter(Boolean).join(', ')}</em> : ''}</span>
+                          <span className="wm-fiyat">{x.es ? `Küçük ${TL(x.es.kucuk.fiyat)} · Büyük ${TL(x.es.buyuk.fiyat)}` : <>{TL(x.p.fiyat)}{x.p.azPorsiyon && x.p.azFiyat ? ` / az ${TL(x.p.azFiyat)}` : ''}</>}</span>
                           {x.ay.gizli ? <EyeOff size={18} /> : <Eye size={18} />}
                         </button>
                       </div>
@@ -257,6 +262,23 @@ export default function WebMenu({ data, onNavigate }) {
           </section>
         );
       })}
+
+      <section className="wm-bolum">
+        <div className="wm-grup-ust">
+          <h2>Seçenek Şablonları</h2>
+          <button className="wm-kucuk-btn" onClick={() => setSablonSecili({ id: `s${Date.now().toString(36)}`, ad: '', zorunlu: false, min: 0, max: 0, tekrar: false, secenekler: [], yeni: true })}><Plus size={16} /> Yeni şablon</button>
+        </div>
+        <p className="wm-aciklama">Ekstralar, sos seçimi gibi seçenek grupları. Bir şablonu ürüne bağlamak için ürüne tıklayıp "Seçenekler" kısmından işaretle. Hippos ürünü olan seçenekler kasaya ayrı satır girer, fiyatı Hippos'tan gelir.</p>
+        {!sablonlar.length && <p className="wm-aciklama">Henüz şablon yok.</p>}
+        {sablonlar.map((t) => {
+          const kullanan = satirlar.filter((x) => x.ay.secenekler?.includes(t.id)).length;
+          return (
+            <button key={t.id} className="wm-satir" onClick={() => setSablonSecili(t)}>
+              <span className="wm-ad">{t.ad || 'Adsız şablon'}<em> · {(t.secenekler || []).length} seçenek · {t.zorunlu ? `zorunlu, en az ${Math.max(1, Number(t.min) || 1)}` : 'isteğe bağlı'}{Number(t.max) > 0 ? `, en çok ${t.max}` : ''} · {kullanan} üründe</em></span>
+            </button>
+          );
+        })}
+      </section>
 
       <section className="wm-bolum">
         <h2>Kendi Sandviçini Yap — ekmek ve malzemeler</h2>
@@ -309,8 +331,27 @@ export default function WebMenu({ data, onNavigate }) {
           tumUrunler={[...satirlar, ...(ol?.sandvicler || []).map((s) => ({ key: `ol:${s.id}`, ad: ayarlar[`ol:${s.id}`]?.ad || s.ad }))]}
           products={aktifUrunler}
           byId={byId}
+          sablonlar={sablonlar}
           kapat={() => setSecili(null)}
           kaydet={kaydet}
+        />
+      )}
+      {sablonSecili && (
+        <SablonDuzenle
+          key={sablonSecili.id}
+          sablon={sablonSecili}
+          products={aktifUrunler}
+          byId={byId}
+          kapat={() => setSablonSecili(null)}
+          kaydet={async (t) => {
+            const yeni = { ...t };
+            delete yeni.yeni;
+            const liste = sablonlar.some((x) => x.id === t.id) ? sablonlar.map((x) => (x.id === t.id ? yeni : x)) : [...sablonlar, yeni];
+            await kaydet('secenekler', { ...(ayarlar.secenekler || {}), sablonlar: liste });
+          }}
+          sil={async () => {
+            await kaydet('secenekler', { ...(ayarlar.secenekler || {}), sablonlar: sablonlar.filter((x) => x.id !== sablonSecili.id) });
+          }}
         />
       )}
       {ekleKat && (
@@ -327,14 +368,14 @@ export default function WebMenu({ data, onNavigate }) {
 }
 
 // Hippos'taki herhangi bir ürünü bir kategoriye eklemek için arama
-function UrunSec({ urunler, kat, kapat, sec }) {
+function UrunSec({ urunler, kat, baslik, kapat, sec }) {
   const [ara, setAra] = useState('');
   const q = ara.trim().toLocaleLowerCase('tr-TR');
   const liste = urunler.filter((p) => !q || `${p.ad} ${p.kategori} ${p.altKategori}`.toLocaleLowerCase('tr-TR').includes(q)).slice(0, 80);
   return (
     <div className="wm-ort" onClick={kapat}>
       <div className="wm-pencere" onClick={(e) => e.stopPropagation()}>
-        <h3>{WEB_KATEGORILER.find((k) => k.key === kat)?.ad} · Hippos'tan ürün ekle</h3>
+        <h3>{baslik || `${WEB_KATEGORILER.find((k) => k.key === kat)?.ad} · Hippos'tan ürün ekle`}</h3>
         <input autoFocus placeholder="Ürün ara…" value={ara} onChange={(e) => setAra(e.target.value)} />
         <div className="wm-sec-liste">
           {liste.map((p) => (
@@ -439,7 +480,7 @@ function BoyFiyat({ boy, deger, olBoy, products, byId, degis }) {
   );
 }
 
-function Duzenle({ secili, ayar, tumUrunler, products, byId, kapat, kaydet }) {
+function Duzenle({ secili, ayar, tumUrunler, products, byId, sablonlar = [], kapat, kaydet }) {
   const [yukleniyor, setYukleniyor] = useState(false);
   const [a, setA] = useState(() => ({ ...ayar, ...(secili.yeniKat && !ayar.kat ? { kat: secili.yeniKat } : {}) }));
   const [kayitta, setKayitta] = useState(false);
@@ -524,6 +565,19 @@ function Duzenle({ secili, ayar, tumUrunler, products, byId, kapat, kaydet }) {
           </>
         )}
         {secili.tur === 'urun' && (
+          <label>Seçenekler (ürüne tıklayınca müşteriye sorulur)
+            {sablonlar.length ? (
+              <div className="wm-odemeler">
+                {sablonlar.map((t) => (
+                  <label key={t.id} className="wm-onay">
+                    <input type="checkbox" checked={(a.secenekler || []).includes(t.id)} onChange={(e) => set('secenekler', e.target.checked ? [...(a.secenekler || []), t.id] : (a.secenekler || []).filter((x) => x !== t.id))} /> {t.ad || 'Adsız şablon'}
+                  </label>
+                ))}
+              </div>
+            ) : <small className="wm-aciklama">Önce aşağıdaki "Seçenek Şablonları" bölümünden bir şablon oluştur.</small>}
+          </label>
+        )}
+        {secili.tur === 'urun' && (
           <div className="wm-iki">
             <label>Kategori
               <select value={a.kat || ''} onChange={(e) => setA((x) => ({ ...x, kat: e.target.value || undefined, alt: undefined }))}>
@@ -563,6 +617,97 @@ function Duzenle({ secili, ayar, tumUrunler, products, byId, kapat, kaydet }) {
           <button className="wm-kaydet" disabled={kayitta || yukleniyor} onClick={tamam}>{kayitta ? 'Kaydediliyor…' : 'Kaydet'}</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+
+// Seçenek şablonu düzenleyici: ad, kurallar, seçenekler (Hippos ürünü ya da ücretsiz/elle fiyatlı), fotoğraflar
+function SablonDuzenle({ sablon, products, byId, kapat, kaydet, sil }) {
+  const [t, setT] = useState(() => ({ ...sablon, secenekler: [...(sablon.secenekler || [])] }));
+  const [urunSec, setUrunSec] = useState(false);
+  const [yukleniyor, setYukleniyor] = useState(null);
+  const [kayitta, setKayitta] = useState(false);
+  const [hata, setHata] = useState('');
+  const set = (k, v) => setT((x) => ({ ...x, [k]: v }));
+  const secDegis = (id, k, v) => setT((x) => ({ ...x, secenekler: x.secenekler.map((o) => (o.id === id ? { ...o, [k]: v } : o)) }));
+  const yeniId = () => `o${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  const sayi = (v) => Math.max(0, Math.min(20, parseInt(String(v).replace(/\D/g, ''), 10) || 0));
+
+  async function tamam() {
+    if (!t.ad.trim()) { setHata('Şablona bir ad ver'); return; }
+    if (!t.secenekler.length) { setHata('En az bir seçenek ekle'); return; }
+    setKayitta(true);
+    setHata('');
+    try {
+      await kaydet({ ...t, ad: t.ad.trim(), min: sayi(t.min), max: sayi(t.max), secenekler: t.secenekler.map((o) => ({ ...o, ad: (o.ad || '').trim() })) });
+      kapat();
+    } catch (e) { setHata(e.message || 'Kaydedilemedi'); } finally { setKayitta(false); }
+  }
+
+  return (
+    <div className="wm-ort" onClick={kapat}>
+      <div className="wm-pencere" onClick={(e) => e.stopPropagation()}>
+        <h3>{sablon.yeni ? 'Yeni seçenek şablonu' : t.ad || 'Seçenek şablonu'}</h3>
+        <label>Şablon adı (müşteri bunu başlık olarak görür)<input value={t.ad} onChange={(e) => set('ad', e.target.value)} placeholder="ör. Ekstra eklemek ister misiniz?" /></label>
+        <label className="wm-onay"><input type="checkbox" checked={!!t.zorunlu} onChange={(e) => set('zorunlu', e.target.checked)} /> Zorunlu seçim (seçmeden sepete eklenemez)</label>
+        <div className="wm-iki">
+          <label>En az kaç tane{t.zorunlu ? ' (en az 1)' : ''}<input inputMode="numeric" value={t.min ?? 0} onChange={(e) => set('min', e.target.value.replace(/\D/g, ''))} /></label>
+          <label>En çok kaç tane (0 = sınırsız)<input inputMode="numeric" value={t.max ?? 0} onChange={(e) => set('max', e.target.value.replace(/\D/g, ''))} /></label>
+        </div>
+        <label className="wm-onay"><input type="checkbox" checked={!!t.tekrar} onChange={(e) => set('tekrar', e.target.checked)} /> Aynı seçenekten birden fazla alınabilsin (ör. 2× Ekstra Tavuk)</label>
+
+        <span className="wm-etiket">Seçenekler</span>
+        {t.secenekler.map((o) => {
+          const p = o.urunId != null ? byId.get(String(o.urunId)) : null;
+          return (
+            <div key={o.id} className="wm-secenek">
+              <label className="wm-secenek-foto" title="Fotoğraf yükle">
+                {o.foto ? <img src={fotoAdres(o.foto)} alt="" /> : yukleniyor === o.id ? '…' : <ImageIcon size={18} />}
+                <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!f) return;
+                  setYukleniyor(o.id);
+                  try { secDegis(o.id, 'foto', await fotoYukle(f, 600)); } catch (er) { setHata(er.message); } finally { setYukleniyor(null); }
+                }} />
+              </label>
+              <div className="wm-secenek-orta">
+                <input value={o.ad || ''} placeholder={p ? noktaTemizle(p.satisAdi || p.ad) : 'Seçenek adı'} onChange={(e) => secDegis(o.id, 'ad', e.target.value)} />
+                <small>
+                  {o.urunId != null
+                    ? (p ? <>Hippos: {noktaTemizle(p.ad)} · <b>{TL(p.fiyat)}</b></> : <span className="wm-eski">Hippos ürünü bulunamadı — sitede görünmez</span>)
+                    : <>Hippos'ta karşılığı yok · fiyat <input className="wm-secenek-fiyat" inputMode="decimal" value={o.fiyat ?? 0} onChange={(e) => secDegis(o.id, 'fiyat', Number(e.target.value.replace(',', '.')) || 0)} /> ₺ (kasaya not olarak düşer)</>}
+                </small>
+              </div>
+              {o.foto && <button className="wm-kucuk-btn" title="Fotoğrafı kaldır" onClick={() => secDegis(o.id, 'foto', '')}><ImageIcon size={14} /><X size={12} /></button>}
+              <button className="wm-kucuk-btn" title="Seçeneği sil" onClick={() => setT((x) => ({ ...x, secenekler: x.secenekler.filter((y) => y.id !== o.id) }))}><X size={16} /></button>
+            </div>
+          );
+        })}
+        <div className="wm-iyi">
+          <button className="wm-kucuk-btn" onClick={() => setUrunSec(true)}><Plus size={16} /> Hippos'tan ürün ekle</button>
+          <button className="wm-kucuk-btn" onClick={() => setT((x) => ({ ...x, secenekler: [...x.secenekler, { id: yeniId(), ad: '', fiyat: 0 }] }))}><Plus size={16} /> Ücretsiz seçenek ekle</button>
+        </div>
+        <small className="wm-aciklama">Fotoğraf için seçeneğin solundaki kutuya tıkla (isteğe bağlı, ideal kare).</small>
+
+        {hata && <p className="wm-uyari">{hata}</p>}
+        <div className="wm-alt">
+          {!sablon.yeni && <button onClick={async () => { if (window.confirm('Bu şablon silinsin mi? Bağlı ürünlerden de kalkar.')) { await sil(); kapat(); } }}>Sil</button>}
+          <button onClick={kapat}>Vazgeç</button>
+          <button className="wm-kaydet" disabled={kayitta} onClick={tamam}>{kayitta ? 'Kaydediliyor…' : 'Kaydet'}</button>
+        </div>
+      </div>
+      {urunSec && (
+        <div onClick={(e) => e.stopPropagation()}>
+        <UrunSec
+          urunler={products}
+          baslik="Seçenek olarak Hippos ürünü ekle"
+          kapat={() => setUrunSec(false)}
+          sec={(p) => { setUrunSec(false); setT((x) => ({ ...x, secenekler: [...x.secenekler, { id: yeniId(), urunId: p.id, ad: noktaTemizle(p.satisAdi || p.ad).replace(/^ekstra\s+/i, '') }] })); }}
+        />
+        </div>
+      )}
     </div>
   );
 }
