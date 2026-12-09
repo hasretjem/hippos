@@ -32,11 +32,17 @@ export default function WebMenu({ data, onNavigate }) {
   const [siteAcik, setSiteAcik] = useState(false);
 
   const aktifUrunler = useMemo(() => products.filter((p) => !p.isAzVariant && String(p.durum).toUpperCase() === 'AKTIF' && Number(p.fiyat) > 0), [products]);
+  const [tumYemekler, setTumYemekler] = useState(false);
+  // Bugün mutfakta olmayan (PASIF) sıcak yemekler — "Bugün mutfakta olmayanları da göster" açıkken listelenir
+  const pasifYemekler = useMemo(() => (tumYemekler
+    ? products.filter((p) => p.kategori === 'YEMEKLER' && !p.isAzVariant && String(p.durum).toUpperCase() !== 'AKTIF' && Number(p.fiyat) > 0)
+    : []), [products, tumYemekler]);
   const kategoriListesi = useMemo(() => siraliKategoriler(ayarlar), [ayarlar]);
   const satirlar = useMemo(() => {
     const liste = [];
     const esler = boyCiftleri(products);
-    aktifUrunler.forEach((p) => {
+    [...aktifUrunler, ...pasifYemekler].forEach((p) => {
+      const bugunYok = String(p.durum).toUpperCase() !== 'AKTIF';
       const es = esler.get(String(p.id));
       if (es && es.ana.id !== p.id) return; // küçük boy, büyüğün satırında
       const key = `p:${p.id}`;
@@ -44,10 +50,10 @@ export default function WebMenu({ data, onNavigate }) {
       const yer = gecerliYer(ay.kat ? [ay.kat, ay.alt || null] : varsayilanYer(p), kategoriListesi);
       if (!yer) return;
       const otomatikKapali = !ay.kat && ayarlar[`kat:${yer[0]}`]?.otomatik === false;
-      liste.push({ key, p, es, ay, kat: yer[0], alt: yer[1], ad: ay.ad || (es ? es.ad : noktaTemizle(p.satisAdi || p.ad)), elle: !!ay.kat, otomatikKapali, sira: Number((es ? es.kucuk : p).menuSirasi) || 0, gm: p.kategori === 'YEMEKLER' && p.gununMenusuSira != null ? Number(p.gununMenusuSira) : null });
+      liste.push({ key, p, es, ay, kat: yer[0], alt: yer[1], ad: ay.ad || (es ? es.ad : noktaTemizle(p.satisAdi || p.ad)), elle: !!ay.kat, otomatikKapali, bugunYok, sira: Number((es ? es.kucuk : p).menuSirasi) || 0, gm: p.kategori === 'YEMEKLER' && p.gununMenusuSira != null ? Number(p.gununMenusuSira) : null });
     });
     return liste;
-  }, [aktifUrunler, ayarlar, products, kategoriListesi]);
+  }, [aktifUrunler, pasifYemekler, ayarlar, products, kategoriListesi]);
   const sablonlar = ayarlar.secenekler?.sablonlar || [];
   const [sablonSecili, setSablonSecili] = useState(null);
   const [altDuzen, setAltDuzen] = useState(null);
@@ -212,6 +218,11 @@ export default function WebMenu({ data, onNavigate }) {
               <button className="wm-kucuk-btn" onClick={() => setAltDuzen(k)}><ListTree size={16} /> Alt kategoriler</button>
             </div>
 
+            {k.key === 'sicak' && (
+              <label className="wm-anahtar wm-tum-yemek">
+                <input type="checkbox" checked={tumYemekler} onChange={(e) => setTumYemekler(e.target.checked)} /> Bugün mutfakta olmayanları da göster ({products.filter((p) => p.kategori === 'YEMEKLER' && !p.isAzVariant && String(p.durum).toUpperCase() !== 'AKTIF').length} yemek)
+              </label>
+            )}
             {k.key === 'sicak' && <p className="wm-aciklama">Sıcak yemekler Günün Menüsü sırasıyla dizilir (Ürünler sayfasındaki "günün menüsü sırası"). Bir yemeği farklı sıradaki yemeklerin arasına sürüklersen onun günün menüsü sırası da değişir, görsel de öyle çıkar. Aynı sıradakiler arasındaki dizilişin de hatırlanır; yarın mutfak hangi yemekleri gönderirse göndersin bu düzenle gelir.</p>}
             {k.altlar.length > 1 && (
               <div className="wm-alt-sira">
@@ -282,11 +293,11 @@ export default function WebMenu({ data, onNavigate }) {
                         </button>
                       </div>
                     ) : (
-                      <div className={`wm-satir ${x.ay.gizli || x.otomatikKapali ? 'gizli' : ''}`}>
+                      <div className={`wm-satir ${x.ay.gizli || x.otomatikKapali ? 'gizli' : ''} ${x.bugunYok ? 'bugun-yok' : ''}`}>
                         {tutamak}
                         <button className="wm-satir-ic" onClick={() => setSecili({ key: x.key, ad: x.ad, tur: 'urun', p: x.p, kat: x.kat, alt: x.alt })}>
                           <span className="wm-foto">{x.ay.foto ? <img src={fotoAdres(x.ay.foto)} alt="" /> : <ImageIcon size={18} />}</span>
-                          <span className="wm-ad">{x.ad}{x.elle ? <em> · elle eklendi</em> : ''}{x.otomatikKapali ? <em> · otomatik kapalı</em> : ''}{!x.ay.icerik ? <em> · içerik yok</em> : ''}{x.ay.secenekler?.length ? <em> · {x.ay.secenekler.map((id) => sablonlar.find((t) => t.id === id)?.ad).filter(Boolean).join(', ')}</em> : ''}</span>
+                          <span className="wm-ad">{x.ad}{x.bugunYok ? <em className="wm-bugun-yok"> · bugün yok</em> : ''}{x.elle ? <em> · elle eklendi</em> : ''}{x.otomatikKapali ? <em> · otomatik kapalı</em> : ''}{!x.ay.icerik ? <em> · içerik yok</em> : ''}{x.ay.secenekler?.length ? <em> · {x.ay.secenekler.map((id) => sablonlar.find((t) => t.id === id)?.ad).filter(Boolean).join(', ')}</em> : ''}</span>
                           <span className="wm-fiyat">{x.es ? `Küçük ${TL(x.es.kucuk.fiyat)} · Büyük ${TL(x.es.buyuk.fiyat)}` : <>{TL(x.p.fiyat)}{x.p.azPorsiyon && x.p.azFiyat ? ` / az ${TL(x.p.azFiyat)}` : ''}</>}</span>
                           {x.ay.gizli ? <EyeOff size={18} /> : <Eye size={18} />}
                         </button>

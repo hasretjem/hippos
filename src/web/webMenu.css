@@ -110,3 +110,9 @@
 .wm-alt-sec { flex: 0 0 auto; max-width: 150px; margin-left: 6px; padding: 6px 8px; border-radius: 8px; border: 1px solid #d1d5db; background: #fff; color: #111827 !important; font-size: 13px; }
 .wm-alt-satir { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 .wm-alt-satir input { flex: 1; }
+
+/* Bugün mutfakta olmayan sıcak yemekler */
+.wm-satir.bugun-yok { opacity: .62; }
+.wm-satir.bugun-yok .wm-foto { filter: grayscale(1); }
+.wm-bugun-yok { color: #b45309 !important; font-style: normal; font-weight: 600; }
+.wm-tum-yemek { display: inline-flex; margin: 4px 0 6px; color: #374151 !important; }
