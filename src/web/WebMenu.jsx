@@ -44,7 +44,7 @@ export default function WebMenu({ data, onNavigate }) {
       const yer = gecerliYer(ay.kat ? [ay.kat, ay.alt || null] : varsayilanYer(p), kategoriListesi);
       if (!yer) return;
       const otomatikKapali = !ay.kat && ayarlar[`kat:${yer[0]}`]?.otomatik === false;
-      liste.push({ key, p, es, ay, kat: yer[0], alt: yer[1], ad: ay.ad || (es ? es.ad : noktaTemizle(p.satisAdi || p.ad)), elle: !!ay.kat, otomatikKapali, sira: Number((es ? es.kucuk : p).menuSirasi) || 0 });
+      liste.push({ key, p, es, ay, kat: yer[0], alt: yer[1], ad: ay.ad || (es ? es.ad : noktaTemizle(p.satisAdi || p.ad)), elle: !!ay.kat, otomatikKapali, sira: Number((es ? es.kucuk : p).menuSirasi) || 0, gm: p.kategori === 'YEMEKLER' && p.gununMenusuSira != null ? Number(p.gununMenusuSira) : null });
     });
     return liste;
   }, [aktifUrunler, ayarlar, products, kategoriListesi]);
@@ -86,6 +86,38 @@ export default function WebMenu({ data, onNavigate }) {
   }
   async function siraKaydet(degisiklik) {
     await kaydet('siralama', { ...siralama, ...degisiklik });
+  }
+  // Sıcak yemeklerin sırası = Günün Menüsü sırası (Hippos ürünündeki tür numarası: 1 etli, 3 köfte, 4 tavuk… gibi)
+  // + aynı numaralılar kendi aralarında Web Menü'de sürüklenen sırayla.
+  // Sürükleyince: sitedeki ince sıra kaydedilir; bir yemek başka numaralı yemeklerin arasına taşındıysa
+  // numarası komşusununkine çevrilir (Ürünler sayfası ve Günün Menüsü görseli de buna göre değişir).
+  // Yerinde kalan yemeklerin numaralarına dokunulmaz.
+  function gmSiraKaydet(grupKey, yeniKeys) {
+    siraKaydet({ urunler: { ...(siralama.urunler || {}), [grupKey]: yeniKeys } });
+    const hedef = yeniKeys.map((key) => satirlar.find((x) => x.key === key)?.p).filter((p) => p && p.kategori === 'YEMEKLER');
+    if (hedef.length < 2) return;
+    const SON = 1e9;
+    const vals = hedef.map((p) => (p.gununMenusuSira == null ? SON : Number(p.gununMenusuSira)));
+    // En uzun azalmayan alt dizi: bu yemekler numaralarını korur
+    const n = vals.length;
+    const uz = Array(n).fill(1);
+    const once = Array(n).fill(-1);
+    for (let a = 0; a < n; a++) for (let b = 0; b < a; b++) if (vals[b] <= vals[a] && uz[b] + 1 > uz[a]) { uz[a] = uz[b] + 1; once[a] = b; }
+    let son = 0;
+    for (let a = 1; a < n; a++) if (uz[a] >= uz[son]) son = a;
+    const koru = new Set();
+    for (let a = son; a >= 0; a = once[a]) koru.add(a);
+    const yeni = [];
+    for (let a = 0; a < n; a++) {
+      if (koru.has(a)) { yeni[a] = vals[a]; continue; }
+      if (a > 0) { yeni[a] = yeni[a - 1]; continue; }
+      let b = a + 1;
+      while (b < n && !koru.has(b)) b++;
+      yeni[a] = b < n ? vals[b] : vals[a];
+    }
+    hedef.forEach((p, a) => {
+      if (yeni[a] !== vals[a]) data.updateProduct(p.id, { gununMenusuSira: yeni[a] === SON ? null : yeni[a] });
+    });
   }
   async function katAyar(katKey, alan, deger) {
     const mevcut = ayarlar[`kat:${katKey}`] || {};
@@ -180,6 +212,7 @@ export default function WebMenu({ data, onNavigate }) {
               <button className="wm-kucuk-btn" onClick={() => setAltDuzen(k)}><ListTree size={16} /> Alt kategoriler</button>
             </div>
 
+            {k.key === 'sicak' && <p className="wm-aciklama">Sıcak yemekler Günün Menüsü sırasıyla dizilir (Ürünler sayfasındaki "günün menüsü sırası"). Bir yemeği farklı sıradaki yemeklerin arasına sürüklersen onun günün menüsü sırası da değişir, görsel de öyle çıkar. Aynı sıradakiler arasındaki dizilişin de hatırlanır; yarın mutfak hangi yemekleri gönderirse göndersin bu düzenle gelir.</p>}
             {k.altlar.length > 1 && (
               <div className="wm-alt-sira">
                 <span className="wm-aciklama">Alt kategori sırası:</span>
@@ -201,13 +234,16 @@ export default function WebMenu({ data, onNavigate }) {
                 ...satirlar.filter((s) => s.kat === k.key && (k.altlar.length ? s.alt === a : true)),
               ].filter((s) => uyar(s.ad));
               const kayitli = siralama.urunler?.[grupKey] || [];
+              const gmGrup = k.key === 'sicak';
               const sirali = [...satirlarGrup].sort((x, y) => {
                 const ix = kayitli.indexOf(x.key);
                 const iy = kayitli.indexOf(y.key);
-                return (ix >= 0 ? ix : 10000 + x.sira) - (iy >= 0 ? iy : 10000 + y.sira);
+                const ince = (ix >= 0 ? ix : 10000 + x.sira) - (iy >= 0 ? iy : 10000 + y.sira);
+                return gmGrup ? ((x.gm ?? 999) - (y.gm ?? 999)) || ince : ince;
               });
               if (!sirali.length) return null;
-              const fiyatSirala = () => siraKaydet({ urunler: { ...(siralama.urunler || {}), [grupKey]: [...sirali].sort((x, y) => satirFiyati(x) - satirFiyati(y)).map((x) => x.key) } });
+              const siraDegis = (yeni) => (gmGrup ? gmSiraKaydet(grupKey, yeni) : siraKaydet({ urunler: { ...(siralama.urunler || {}), [grupKey]: yeni } }));
+              const fiyatSirala = () => siraDegis([...sirali].sort((x, y) => satirFiyati(x) - satirFiyati(y)).map((x) => x.key));
               return (
                 <div key={a || '_'}>
                   <div className="wm-grup-ust">
@@ -217,7 +253,7 @@ export default function WebMenu({ data, onNavigate }) {
                   <Surukle
                     ogeler={sirali}
                     anahtar={(x) => x.key}
-                    onDegis={(yeni) => siraKaydet({ urunler: { ...(siralama.urunler || {}), [grupKey]: yeni } })}
+                    onDegis={siraDegis}
                     ciz={(x, tutamak) => (x.icecek ? (
                       <div className={`wm-satir ${x.ay.gizli || !x.p ? 'gizli' : ''}`}>
                         {tutamak}

@@ -418,6 +418,7 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
       malzemeler: Array.isArray(ay.malzemeler) ? ay.malzemeler : [],
       iyiGider: Array.isArray(ay.iyiGider) ? ay.iyiGider : [],
       sira: Number((es ? es.kucuk : p).menuSirasi) || 0,
+      gm: p.kategori === 'YEMEKLER' && p.gununMenusuSira != null ? Number(p.gununMenusuSira) : null,
     });
   });
   if (ol && ayarlar['kat:icecek']?.olIcecek !== false) {
@@ -437,11 +438,14 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
   const rank = (u) => {
     const l = sr.urunler?.[`${u.kat}/${u.alt || '_'}`] || [];
     const i = l.indexOf(u.key);
-    return i >= 0 ? i : 10000 + u.sira;
+    const ince = i >= 0 ? i : 10000 + u.sira;
+    // Sıcak yemekler: önce Günün Menüsü sırası (görselle aynı), aynı numaralılar Web Menü'de sürüklenen sırayla
+    if (u.kat === 'sicak') return (u.gm ?? 999) * 1e6 + ince;
+    return ince;
   };
   urunler.forEach((u) => { u.sira = rank(u); });
   urunler.sort((a, b) => a.sira - b.sira);
-  urunler.forEach((u) => delete u.sira);
+  urunler.forEach((u) => { delete u.sira; delete u.gm; });
 
   const byo = byoOlustur(products, ayarlar);
   const tabak = tabakOlustur(products, ayarlar);
