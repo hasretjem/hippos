@@ -91,3 +91,8 @@
 .wm-onizleme-kap svg { color: #9A8F84 !important; stroke: #9A8F84 !important; }
 .wm-foto-dugmeler { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .wm-yukle { cursor: pointer; }
+
+/* Grup başlığı + "Fiyata göre sırala" */
+.wm-grup-ust { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 14px 0 6px; }
+.wm-grup-ust h3, .wm-grup-ust h2 { margin: 0 !important; }
+.wm-grup-ust .wm-kucuk-btn { color: #374151 !important; }

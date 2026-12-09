@@ -1,8 +1,8 @@
 // Web sitesinden gelen siparişler: 8 sn'de bir bekleyenleri sorar, zil çalar, onay/red yapar.
 // Ayrıca kasadaki ürünler değişince web menüsünü (birkaç saniye bekleyip) yeniden yayınlar.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { webAktif, webAyarlar, webBekleyenler, webKarar, webMenuYayinla, webPaketAc, webSustur } from './webApi';
-import { siparisiKalemlereCevir, siparisNotu, webMenuOlustur } from './webMenu';
+import { webAktif, webAyarKaydet, webAyarlar, webBekleyenler, webKarar, webMenuYayinla, webPaketAc, webSustur } from './webApi';
+import { kahvaltiFiyatSirasi, siparisiKalemlereCevir, siparisNotu, webMenuOlustur } from './webMenu';
 import { olYukle } from '../pages/OnlineSiparis/olVeri';
 
 const SORMA_ARALIGI = 8000;
@@ -90,6 +90,15 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
 
   const menu = useMemo(() => (ayarlar && products?.length ? webMenuOlustur(products, ayarlar, ol) : null), [products, ayarlar, ol]);
   menuRef.current = menu;
+  // Tek seferlik: kahvaltı ürünlerini fiyata göre artan sırala (9 Aralık isteği)
+  const kahvaltiSiraYapildi = useRef(false);
+  useEffect(() => {
+    if (!calis || !menu || !ayarlar || ayarlar.siralama?.kahvaltiFiyat1 || kahvaltiSiraYapildi.current) return;
+    kahvaltiSiraYapildi.current = true;
+    webAyarKaydet('siralama', kahvaltiFiyatSirasi(menu, ayarlar.siralama || {}))
+      .then(() => ayarlariYenile())
+      .catch((e) => console.error('kahvaltı sıralaması kaydedilemedi:', e.message));
+  }, [calis, menu, ayarlar, ayarlariYenile]);
   useEffect(() => {
     if (!calis || !menu) return undefined;
     const t = setTimeout(async () => {

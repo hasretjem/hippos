@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, ArrowLeft, Eye, EyeOff, Image as ImageIcon, Plus, Settings2, Upload, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowUpNarrowWide, Eye, EyeOff, Image as ImageIcon, Plus, Settings2, Upload, X } from 'lucide-react';
 import '../pages/Muhasebe2/Muhasebe2.css';
 import './webMenu.css';
 import { fotoYukle, webAktif, webAyarKaydet } from './webApi';
@@ -9,6 +9,8 @@ import {
   noktaTemizle, olIcecekleri, siraliKategoriler, siteAyari, tabakOlustur, urunToplami, varsayilanYer, yuvarla5,
 } from './webMenu';
 
+// Sıralama için satırın fiyatı (Hippos ürünü / platform içeceği / online sandviçin küçük ekmek fiyatı)
+const satirFiyati = (x) => Number(x.ol ? (x.fiyatlar?.[0]?.fiyat || x.fiyatlar?.[1]?.fiyat) : x.p?.fiyat) || 0;
 const TL = (n) => `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(Number(n) || 0)} ₺`;
 const ODEME_ADLARI = { nakit: 'Nakit', kart: 'Kredi kartı', pluxee: 'Pluxee (Sodexo)', multinet: 'Multinet', edenred: 'Edenred (Ticket)', setcard: 'Setcard', metropol: 'Metropol', tokenflex: 'Tokenflex' };
 
@@ -45,7 +47,7 @@ export default function WebMenu({ data, onNavigate }) {
 
   const byoHam = useMemo(() => byoOlustur(products, {}), [products]);
   const malzemeler = [...byoHam.ekmekler, ...byoHam.malzemeler];
-  const tabakHam = useMemo(() => tabakOlustur(products, {}), [products]);
+  const tabakHam = useMemo(() => tabakOlustur(products, { siralama: ayarlar.siralama }), [products, ayarlar.siralama]);
   const siralama = ayarlar.siralama || {};
   const kategoriListesi = useMemo(() => siraliKategoriler(ayarlar), [ayarlar]);
   const olSatirlari = useMemo(() => (ol?.sandvicler || []).map((s, i) => {
@@ -198,9 +200,13 @@ export default function WebMenu({ data, onNavigate }) {
                 return (ix >= 0 ? ix : 10000 + x.sira) - (iy >= 0 ? iy : 10000 + y.sira);
               });
               if (!sirali.length) return null;
+              const fiyatSirala = () => siraKaydet({ urunler: { ...(siralama.urunler || {}), [grupKey]: [...sirali].sort((x, y) => satirFiyati(x) - satirFiyati(y)).map((x) => x.key) } });
               return (
                 <div key={a || '_'}>
-                  {ad && <h3>{ad}</h3>}
+                  <div className="wm-grup-ust">
+                    {ad ? <h3>{ad}</h3> : <span />}
+                    <button className="wm-kucuk-btn" onClick={fiyatSirala}><ArrowUpNarrowWide size={15} /> Fiyata göre sırala</button>
+                  </div>
                   <Surukle
                     ogeler={sirali}
                     anahtar={(x) => x.key}
@@ -269,18 +275,30 @@ export default function WebMenu({ data, onNavigate }) {
       </section>
 
       <section className="wm-bolum">
-        <h2>Kendi Tabağını Yap — kahvaltı çeşitleri</h2>
-        {tabakHam.malzemeler.filter((m) => uyar(m.ad)).map((m) => {
-          const ay = ayarlar[m.key] || {};
-          return (
-            <button key={m.key} className={`wm-satir ${ay.gizli ? 'gizli' : ''}`} onClick={() => setSecili({ key: m.key, ad: ay.ad || m.ad, tur: 'malzeme', varsayilanAd: m.ad })}>
-              <span className="wm-foto yuvarlak">{ay.foto ? <img src={fotoAdres(ay.foto)} alt="" /> : <ImageIcon size={18} />}</span>
-              <span className="wm-ad">{ay.ad || m.ad}</span>
-              <span className="wm-fiyat">{TL(m.fiyat)}</span>
-              {ay.gizli ? <EyeOff size={18} /> : <Eye size={18} />}
-            </button>
-          );
-        })}
+        <div className="wm-grup-ust">
+          <h2>Kendi Tabağını Yap — kahvaltı çeşitleri</h2>
+          <button className="wm-kucuk-btn" onClick={() => siraKaydet({ urunler: { ...(siralama.urunler || {}), 'kahvalti/yap': [...tabakHam.malzemeler].sort((x, y) => x.fiyat - y.fiyat).map((m) => m.key) } })}><ArrowUpNarrowWide size={15} /> Fiyata göre sırala</button>
+        </div>
+        <p className="wm-aciklama">⋮⋮ tutamaktan sürükleyerek sitedeki sırayı değiştirebilirsin; kasadaki sıra değişmez.</p>
+        <Surukle
+          ogeler={tabakHam.malzemeler.filter((m) => uyar(m.ad))}
+          anahtar={(m) => m.key}
+          onDegis={(yeni) => siraKaydet({ urunler: { ...(siralama.urunler || {}), 'kahvalti/yap': yeni } })}
+          ciz={(m, tutamak) => {
+            const ay = ayarlar[m.key] || {};
+            return (
+              <div className={`wm-satir ${ay.gizli ? 'gizli' : ''}`}>
+                {tutamak}
+                <button className="wm-satir-ic" onClick={() => setSecili({ key: m.key, ad: ay.ad || m.ad, tur: 'malzeme', varsayilanAd: m.ad })}>
+                  <span className="wm-foto yuvarlak">{ay.foto ? <img src={fotoAdres(ay.foto)} alt="" /> : <ImageIcon size={18} />}</span>
+                  <span className="wm-ad">{ay.ad || m.ad}</span>
+                  <span className="wm-fiyat">{TL(m.fiyat)}</span>
+                  {ay.gizli ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            );
+          }}
+        />
       </section>
 
       {secili && (

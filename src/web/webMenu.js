@@ -107,11 +107,14 @@ export function tabakAdi(ad) {
   return guzelAd(t);
 }
 export function tabakOlustur(products, ayarlar = {}) {
+  // Web Menü'de sürükleyerek / fiyata göre verilen sıra ('kahvalti/yap'); yoksa Hippos menü sırası
+  const kayitli = ayarlar.siralama?.urunler?.['kahvalti/yap'] || [];
+  const tabakSira = (p) => { const i = kayitli.indexOf(`t:${p.id}`); return i >= 0 ? i : 10000 + (Number(p.menuSirasi) || 0); };
   const liste = products.filter((p) => aktif(p) && p.kategori === 'KAHVALTI' && p.altKategori === 'Kahvaltı Çeşitleri');
   const kap = liste.find((p) => /köpük tabak/i.test(p.ad)) || null;
   const malzemeler = liste
     .filter((p) => Number(p.fiyat) > 0)
-    .sort((a, b) => (Number(a.menuSirasi) || 0) - (Number(b.menuSirasi) || 0))
+    .sort((a, b) => tabakSira(a) - tabakSira(b))
     .map((p) => {
       const key = `t:${p.id}`;
       const ay = ayarlar[key] || {};
@@ -503,3 +506,19 @@ export function siparisNotu(s) {
 
 const ODEME_AD = { nakit: 'Nakit', kart: 'Kredi kartı', pluxee: 'Pluxee', multinet: 'Multinet', edenred: 'Edenred', setcard: 'Setcard', metropol: 'Metropol', tokenflex: 'Tokenflex' };
 export const odemeAdi = (id) => ODEME_AD[id] || id || '';
+
+
+// Kahvaltı gruplarını bir kez fiyata göre artan dizer (Web Menü'deki düğmeyle aynı iş).
+// Yayınlanan menüden hesaplanır; sonuç siralama.urunler'e yazılır, 'kahvaltiFiyat1' bayrağıyla bir kez çalışır.
+export function kahvaltiFiyatSirasi(menu, siralama = {}) {
+  const urunler = { ...(siralama.urunler || {}) };
+  const gruplar = new Map();
+  menu.urunler.filter((u) => u.kat === 'kahvalti').forEach((u) => {
+    const g = `kahvalti/${u.alt || '_'}`;
+    if (!gruplar.has(g)) gruplar.set(g, []);
+    gruplar.get(g).push(u);
+  });
+  gruplar.forEach((l, g) => { urunler[g] = [...l].sort((a, b) => a.fiyat - b.fiyat).map((u) => u.key); });
+  urunler['kahvalti/yap'] = [...(menu.tabak?.malzemeler || [])].sort((a, b) => a.fiyat - b.fiyat).map((m) => m.key);
+  return { ...siralama, urunler, kahvaltiFiyat1: true };
+}
