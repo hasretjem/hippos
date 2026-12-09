@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, ArrowLeft, ArrowUpNarrowWide, Eye, EyeOff, Image as ImageIcon, Plus, Settings2, Upload, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowUpNarrowWide, ListTree, Eye, EyeOff, Image as ImageIcon, Plus, Settings2, Upload, X } from 'lucide-react';
 import '../pages/Muhasebe2/Muhasebe2.css';
 import './webMenu.css';
 import { fotoYukle, webAktif, webAyarKaydet } from './webApi';
 import Surukle from './Surukle';
 import {
-  SITE_VARSAYILAN, WEB_KATEGORILER, boyAdi, boyAyari, boyCiftleri, boyFiyati, byoOlustur, guncelOlmayanlar,
+  SITE_VARSAYILAN, WEB_KATEGORILER, boyAdi, gecerliYer, katAltlari, boyAyari, boyCiftleri, boyFiyati, byoOlustur, guncelOlmayanlar,
   noktaTemizle, olIcecekleri, siraliKategoriler, siteAyari, tabakOlustur, urunToplami, varsayilanYer, yuvarla5,
 } from './webMenu';
 
@@ -32,6 +32,7 @@ export default function WebMenu({ data, onNavigate }) {
   const [siteAcik, setSiteAcik] = useState(false);
 
   const aktifUrunler = useMemo(() => products.filter((p) => !p.isAzVariant && String(p.durum).toUpperCase() === 'AKTIF' && Number(p.fiyat) > 0), [products]);
+  const kategoriListesi = useMemo(() => siraliKategoriler(ayarlar), [ayarlar]);
   const satirlar = useMemo(() => {
     const liste = [];
     const esler = boyCiftleri(products);
@@ -40,21 +41,21 @@ export default function WebMenu({ data, onNavigate }) {
       if (es && es.ana.id !== p.id) return; // küçük boy, büyüğün satırında
       const key = `p:${p.id}`;
       const ay = ayarlar[key] || {};
-      const yer = ay.kat ? [ay.kat, ay.alt || null] : varsayilanYer(p);
+      const yer = gecerliYer(ay.kat ? [ay.kat, ay.alt || null] : varsayilanYer(p), kategoriListesi);
       if (!yer) return;
       const otomatikKapali = !ay.kat && ayarlar[`kat:${yer[0]}`]?.otomatik === false;
       liste.push({ key, p, es, ay, kat: yer[0], alt: yer[1], ad: ay.ad || (es ? es.ad : noktaTemizle(p.satisAdi || p.ad)), elle: !!ay.kat, otomatikKapali, sira: Number((es ? es.kucuk : p).menuSirasi) || 0 });
     });
     return liste;
-  }, [aktifUrunler, ayarlar, products]);
+  }, [aktifUrunler, ayarlar, products, kategoriListesi]);
   const sablonlar = ayarlar.secenekler?.sablonlar || [];
   const [sablonSecili, setSablonSecili] = useState(null);
+  const [altDuzen, setAltDuzen] = useState(null);
 
   const byoHam = useMemo(() => byoOlustur(products, {}), [products]);
   const malzemeler = [...byoHam.ekmekler, ...byoHam.malzemeler];
   const tabakHam = useMemo(() => tabakOlustur(products, { siralama: ayarlar.siralama }), [products, ayarlar.siralama]);
   const siralama = ayarlar.siralama || {};
-  const kategoriListesi = useMemo(() => siraliKategoriler(ayarlar), [ayarlar]);
   const olSatirlari = useMemo(() => (ol?.sandvicler || []).map((s, i) => {
     const ay = ayarlar[`ol:${s.id}`] || {};
     const fiyatlar = ['normal', 'buyuk'].map((b) => {
@@ -176,6 +177,7 @@ export default function WebMenu({ data, onNavigate }) {
                 </label>
               )}
               <button className="wm-kucuk-btn" onClick={() => setEkleKat(k.key)}><Plus size={16} /> Hippos'tan ürün ekle</button>
+              <button className="wm-kucuk-btn" onClick={() => setAltDuzen(k)}><ListTree size={16} /> Alt kategoriler</button>
             </div>
 
             {k.altlar.length > 1 && (
@@ -252,6 +254,11 @@ export default function WebMenu({ data, onNavigate }) {
                           <span className="wm-fiyat">{x.es ? `Küçük ${TL(x.es.kucuk.fiyat)} · Büyük ${TL(x.es.buyuk.fiyat)}` : <>{TL(x.p.fiyat)}{x.p.azPorsiyon && x.p.azFiyat ? ` / az ${TL(x.p.azFiyat)}` : ''}</>}</span>
                           {x.ay.gizli ? <EyeOff size={18} /> : <Eye size={18} />}
                         </button>
+                        {altlar.length > 1 && (
+                          <select className="wm-alt-sec" value={x.alt || ''} title="Alt kategori" onChange={(e) => kaydet(x.key, { ...x.ay, kat: k.key, alt: e.target.value })}>
+                            {altlar.map(([ak, aad]) => <option key={ak} value={ak}>{aad}</option>)}
+                          </select>
+                        )}
                       </div>
                     ))}
                   />
@@ -332,8 +339,18 @@ export default function WebMenu({ data, onNavigate }) {
           products={aktifUrunler}
           byId={byId}
           sablonlar={sablonlar}
+          kategoriler={kategoriListesi}
           kapat={() => setSecili(null)}
           kaydet={kaydet}
+        />
+      )}
+      {altDuzen && (
+        <AltDuzenle
+          kat={altDuzen}
+          altlar={katAltlari(WEB_KATEGORILER.find((x) => x.key === altDuzen.key), ayarlar).filter((a) => a[0] !== 'yap')}
+          kapat={() => setAltDuzen(null)}
+          kaydet={(liste) => kaydet('altlar', { ...(ayarlar.altlar || {}), [altDuzen.key]: liste })}
+          varsayilana={() => { const y = { ...(ayarlar.altlar || {}) }; delete y[altDuzen.key]; return kaydet('altlar', y); }}
         />
       )}
       {sablonSecili && (
@@ -480,13 +497,13 @@ function BoyFiyat({ boy, deger, olBoy, products, byId, degis }) {
   );
 }
 
-function Duzenle({ secili, ayar, tumUrunler, products, byId, sablonlar = [], kapat, kaydet }) {
+function Duzenle({ secili, ayar, tumUrunler, products, byId, sablonlar = [], kategoriler = WEB_KATEGORILER, kapat, kaydet }) {
   const [yukleniyor, setYukleniyor] = useState(false);
   const [a, setA] = useState(() => ({ ...ayar, ...(secili.yeniKat && !ayar.kat ? { kat: secili.yeniKat } : {}) }));
   const [kayitta, setKayitta] = useState(false);
   const [hata, setHata] = useState('');
   const set = (k, v) => setA((x) => ({ ...x, [k]: v }));
-  const kat = WEB_KATEGORILER.find((k) => k.key === (a.kat || secili.kat));
+  const kat = kategoriler.find((k) => k.key === (a.kat || secili.kat));
 
   async function tamam() {
     setKayitta(true);
@@ -708,6 +725,43 @@ function SablonDuzenle({ sablon, products, byId, kapat, kaydet, sil }) {
         />
         </div>
       )}
+    </div>
+  );
+}
+
+
+// Bir kategorinin alt kategorilerini ekle / yeniden adlandır / sil. Sırası Web Menü'deki haplardan sürüklenir.
+// Silinen alt kategorideki ürünler kategorinin ilk alt kategorisine düşer (kaybolmaz).
+function AltDuzenle({ kat, altlar, kapat, kaydet, varsayilana }) {
+  const [liste, setListe] = useState(() => altlar.map(([key, ad]) => ({ key, ad })));
+  const [kayitta, setKayitta] = useState(false);
+  const [hata, setHata] = useState('');
+  const sabitYap = kat.altlar.some((a) => a[0] === 'yap');
+  async function tamam() {
+    const temiz = liste.map((a) => ({ ...a, ad: a.ad.trim() })).filter((a) => a.ad);
+    setKayitta(true);
+    try { await kaydet(temiz.map((a) => [a.key, a.ad])); kapat(); } catch (e) { setHata(e.message || 'Kaydedilemedi'); setKayitta(false); }
+  }
+  return (
+    <div className="wm-ort" onClick={kapat}>
+      <div className="wm-pencere" onClick={(e) => e.stopPropagation()}>
+        <h3>{kat.ad} · alt kategoriler</h3>
+        <p className="wm-aciklama">Adını değiştir, yenisini ekle ya da sil. Silinen alt kategorideki ürünler listedeki ilk alt kategoriye geçer. Sırayı Web Menü'deki haplardan sürükleyerek değiştirirsin. Ürünü başka alt kategoriye almak için satırındaki açılır listeyi kullan.</p>
+        {sabitYap && <p className="wm-aciklama">“{kat.altlar.find((a) => a[0] === 'yap')?.[1]}” bölümü sabittir, burada görünmez.</p>}
+        {liste.map((a) => (
+          <div key={a.key} className="wm-alt-satir">
+            <input value={a.ad} onChange={(e) => setListe((l) => l.map((x) => (x.key === a.key ? { ...x, ad: e.target.value } : x)))} placeholder="Alt kategori adı" />
+            <button className="wm-kucuk-btn" title="Sil" onClick={() => setListe((l) => l.filter((x) => x.key !== a.key))}><X size={16} /></button>
+          </div>
+        ))}
+        <button className="wm-kucuk-btn" onClick={() => setListe((l) => [...l, { key: `a${Date.now().toString(36)}`, ad: '' }])}><Plus size={16} /> Alt kategori ekle</button>
+        {hata && <p className="wm-uyari">{hata}</p>}
+        <div className="wm-alt">
+          <button onClick={async () => { if (window.confirm('Bu kategorinin alt kategorileri ilk hâline dönsün mü?')) { await varsayilana(); kapat(); } }}>Varsayılana dön</button>
+          <button onClick={kapat}>Vazgeç</button>
+          <button className="wm-kaydet" disabled={kayitta} onClick={tamam}>{kayitta ? 'Kaydediliyor…' : 'Kaydet'}</button>
+        </div>
+      </div>
     </div>
   );
 }

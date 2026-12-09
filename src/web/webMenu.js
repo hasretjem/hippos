@@ -33,6 +33,9 @@ export function varsayilanYer(p) {
   if (k === 'SOĞUK SANDVİÇ' || k === 'SICAK SANDVİÇ' || k === 'TATLI SANDVİÇ') return null;
   if (k === 'YEMEKLER') {
     const g = p.gununMenusuKategori;
+    const adk = noktaTemizle(p.satisAdi || p.ad).toLocaleLowerCase('tr-TR');
+    if (!g && (adk === 'mevsim salata' || adk === 'yoğurt')) return ['sicak', 'zeytinyagli'];
+    if (!g && /helva/.test(adk)) return ['sicak', 'tatli'];
     if (g === 'corba') return ['sicak', 'corba'];
     if (g === 'ana_yemek') return ['sicak', 'sicak'];
     if (g === 'yardimci_yemek') return ['sicak', 'yardimci'];
@@ -132,10 +135,28 @@ const siraUygula = (liste, sira, anahtar) => {
   const r = (x) => { const i = sira.indexOf(anahtar(x)); return i >= 0 ? i : 1000 + liste.indexOf(x); };
   return [...liste].sort((a, b) => r(a) - r(b));
 };
+// Alt kategoriler Web Menü'den eklenip silinip yeniden adlandırılabilir (anahtar 'altlar': { kat: [[key, ad], ...] }).
+// 'yap' (Kendi … Yap) özel bölümdür, silinemez.
+export function katAltlari(k, ayarlar = {}) {
+  const ozel = ayarlar.altlar?.[k.key];
+  if (!Array.isArray(ozel)) return k.altlar;
+  const liste = ozel.filter((a) => Array.isArray(a) && a[0] && a[0] !== 'yap').map(([key, ad]) => [key, ad || key]);
+  const yap = k.altlar.find((a) => a[0] === 'yap');
+  return yap ? [yap, ...liste] : liste;
+}
 export function siraliKategoriler(ayarlar = {}) {
   const sr = ayarlar.siralama || {};
   return siraUygula(WEB_KATEGORILER, sr.kategoriler, (k) => k.key)
-    .map((k) => ({ ...k, altlar: siraUygula(k.altlar, sr.altlar?.[k.key], (a) => a[0]) }));
+    .map((k) => ({ ...k, altlar: siraUygula(katAltlari(k, ayarlar), sr.altlar?.[k.key], (a) => a[0]) }));
+}
+// Ürünün alt kategorisi silinmişse (ya da hiç yoksa) kategorinin ilk alt kategorisine düşer
+export function gecerliYer(yer, kategoriler) {
+  if (!yer) return yer;
+  const k = kategoriler.find((x) => x.key === yer[0]);
+  if (!k) return null;
+  const altlar = k.altlar.filter((a) => a[0] !== 'yap');
+  if (!altlar.length) return [yer[0], null];
+  return altlar.some((a) => a[0] === yer[1]) ? yer : [yer[0], altlar[0][0]];
 }
 
 
@@ -361,6 +382,7 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
   const urunler = [];
   const esler = boyCiftleri(products);
   const byIdTum = new Map(products.map((p) => [String(p.id), p]));
+  const katListesi = siraliKategoriler(ayarlar);
   products.forEach((p) => {
     if (!aktif(p)) return;
     const es = esler.get(String(p.id));
@@ -368,7 +390,7 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
     const key = `p:${p.id}`;
     const ay = ayarlar[key] || {};
     if (ay.gizli) return;
-    const yer = ay.kat ? [ay.kat, ay.alt || null] : varsayilanYer(p);
+    const yer = gecerliYer(ay.kat ? [ay.kat, ay.alt || null] : varsayilanYer(p), katListesi);
     if (!yer) return;
     const [kat, alt] = yer;
     // Kategori "Hippos'tan otomatik al" kapalıysa sadece elle eklenen (kategorisi seçilmiş) ürünler girer
@@ -423,7 +445,8 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
 
   const byo = byoOlustur(products, ayarlar);
   const tabak = tabakOlustur(products, ayarlar);
-  const kategoriler = siraliKategoriler(ayarlar).map((k) => {
+  urunler.forEach((u) => { const y = gecerliYer([u.kat, u.alt], katListesi); if (y) u.alt = y[1]; });
+  const kategoriler = katListesi.map((k) => {
     const altlar = k.altlar
       .filter(([a]) => (a === 'yap' ? (k.key === 'kahvalti' ? tabak.malzemeler.length > 0 : byo.ekmekler.length > 0) : urunler.some((u) => u.kat === k.key && u.alt === a)))
       .map(([key, ad]) => ({ key, ad }));
