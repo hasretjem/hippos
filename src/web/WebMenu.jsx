@@ -38,7 +38,7 @@ export default function WebMenu({ data, onNavigate }) {
       const yer = ay.kat ? [ay.kat, ay.alt || null] : varsayilanYer(p);
       if (!yer) return;
       const otomatikKapali = !ay.kat && ayarlar[`kat:${yer[0]}`]?.otomatik === false;
-      liste.push({ key, p, ay, kat: yer[0], alt: yer[1], ad: ay.ad || noktaTemizle(p.ad), elle: !!ay.kat, otomatikKapali, sira: Number(p.menuSirasi) || 0 });
+      liste.push({ key, p, ay, kat: yer[0], alt: yer[1], ad: ay.ad || noktaTemizle(p.satisAdi || p.ad), elle: !!ay.kat, otomatikKapali, sira: Number(p.menuSirasi) || 0 });
     });
     return liste;
   }, [aktifUrunler, ayarlar]);
@@ -300,7 +300,7 @@ export default function WebMenu({ data, onNavigate }) {
           urunler={aktifUrunler}
           kat={ekleKat}
           kapat={() => setEkleKat(null)}
-          sec={(p) => { setEkleKat(null); setSecili({ key: `p:${p.id}`, ad: noktaTemizle(p.ad), tur: 'urun', p, kat: ekleKat, yeniKat: ekleKat }); }}
+          sec={(p) => { setEkleKat(null); setSecili({ key: `p:${p.id}`, ad: noktaTemizle(p.satisAdi || p.ad), tur: 'urun', p, kat: ekleKat, yeniKat: ekleKat }); }}
         />
       )}
       {siteAcik && <SiteAyarlari site={site} kapat={() => setSiteAcik(false)} kaydet={(v) => kaydet('site', v)} />}

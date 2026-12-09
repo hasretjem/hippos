@@ -26,7 +26,7 @@ export function varsayilanYer(p) {
   if (k === 'SICAK YUMURTA') {
     if (a === 'Omlet') return ['kahvalti', 'omlet'];
     if (a === 'Sahanda Yumurta') return ['kahvalti', 'sahanda'];
-    if (a === 'Melemen') return ['kahvalti', 'menemen'];
+    if (a === 'Menemen' || a === 'Melemen') return ['kahvalti', 'menemen'];
   }
   // Sandviçler artık Online Sipariş'teki sandviçlerden gelir; Hippos'un sandviç ürünleri
   // (menü / sıcak / tatlı sandviç, yanına) varsayılan olarak sitede yok — Web Menü'den tek tek eklenebilir.
@@ -115,7 +115,7 @@ export function tabakOlustur(products, ayarlar = {}) {
     .map((p) => {
       const key = `t:${p.id}`;
       const ay = ayarlar[key] || {};
-      return ay.gizli ? null : { key, ad: ay.ad || tabakAdi(p.ad), fiyat: Number(p.fiyat), id: p.id, foto: ay.foto || null };
+      return ay.gizli ? null : { key, ad: ay.ad || (p.satisAdi ? noktaTemizle(p.satisAdi) : tabakAdi(p.ad)), fiyat: Number(p.fiyat), id: p.id, foto: ay.foto || null };
     })
     .filter(Boolean);
   return { malzemeler, kapId: kap ? kap.id : null };
@@ -320,7 +320,7 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
     if (fiyat <= 0) return;
     urunler.push({
       key,
-      ad: ay.ad || noktaTemizle(p.ad),
+      ad: ay.ad || noktaTemizle(p.satisAdi || p.ad),
       fiyat,
       azFiyat: p.azPorsiyon && p.azFiyat ? Number(p.azFiyat) : null,
       kat,
