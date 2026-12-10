@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../services/supabase';
+import { webAktif, webAyarKaydet } from '../../web/webApi';
+import { bugunTarih } from '../../web/webMenu';
 
 // Türkçe karakter + büyük/küçük harf duyarsız normalize
 function trNormalize(s) {
@@ -341,6 +343,9 @@ export default function FisMenü({ data }) {
   function handleEvet() {
     if (!onay) return;
     applyMutfakMenusu(onay.ids, onay.relevant);
+    // Perpa Sandviç sitesi: bugünün sıcak yemekleri artık gösterilebilir (Hippos'un işleyişine etkisi yok)
+    if (data.web?.mutfakGonderildi) data.web.mutfakGonderildi();
+    else if (webAktif) webAyarKaydet('mutfak', { tarih: bugunTarih() }).catch(() => {});
     setOnay(null);
     showToast('Menü gönderildi ✓');
   }

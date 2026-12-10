@@ -93,7 +93,9 @@ function Kart({ s, web, bildir, ac }) {
   const mesgul = web.isleniyor === s.id;
   const m = s.musteri || {};
 
+  const tukenen = web.tukenenler ? web.tukenenler(s) : [];
   async function onay() {
+    if (tukenen.length && !window.confirm(`Bu siparişte tükendi işaretli ürün var: ${tukenen.join(', ')}.\n\nMüşteriyle konuşup paketi düzelttiysen yine de onaylayabilirsin. Onaylansın mı?`)) return;
     const r = await web.onayla(s);
     if (r.ok) bildir(`Web #${s.kod} onaylandı · ${r.paket}${r.eksikler?.length ? ` — bulunamayan: ${r.eksikler.join(', ')}` : ''}`);
     else if (r.mesaj) bildir(r.mesaj);
@@ -127,6 +129,7 @@ function Kart({ s, web, bildir, ac }) {
       </div>
       <div className="web-kart-musteri">{m.ad} · {m.blok} Blok {m.kat}. Kat No {m.daire}</div>
       <div className="web-kart-alt">{m.telefon} · {odemeAdi(s.odeme)}{s.acik_paket ? <b className="web-kart-acik"> · içine girildi, onay bekliyor</b> : null}</div>
+      {tukenen.length > 0 && <div className="web-tukendi-uyari">⚠ Tükendi: {tukenen.join(', ')} — müşteriyi arayın</div>}
       <div className="web-kart-dugmeler">
         <div
           className="web-goz-kap"
@@ -154,7 +157,9 @@ export function WebSiparisSerit({ web, paket, cikis }) {
   if (!s) return mesaj ? <div className="web-serit tamam">{mesaj}</div> : null;
   const m = s.musteri || {};
   const mesgul = web.isleniyor === s.id;
+  const tukenen = web.tukenenler ? web.tukenenler(s) : [];
   async function onay() {
+    if (tukenen.length && !window.confirm(`Bu siparişte tükendi işaretli ürün var: ${tukenen.join(', ')}.\n\nPaketi düzelttiysen yine de onaylayabilirsin. Onaylansın mı?`)) return;
     const r = await web.onayla(s);
     setMesaj(r.ok ? `Web #${s.kod} onaylandı ✓` : r.mesaj || 'Onaylanamadı');
     setTimeout(() => setMesaj(''), 4000);
@@ -168,7 +173,7 @@ export function WebSiparisSerit({ web, paket, cikis }) {
   return (
     <div className="web-serit">
       <span className="web-etiket"><Globe size={13} /> WEB #{s.kod}</span>
-      <span className="web-serit-yazi"><b>Onay bekliyor</b> · {m.ad} · {m.blok} Blok {m.kat}. Kat No {m.daire} · {odemeAdi(s.odeme)}</span>
+      <span className="web-serit-yazi"><b>Onay bekliyor</b> · {m.ad} · {m.blok} Blok {m.kat}. Kat No {m.daire} · {odemeAdi(s.odeme)}{tukenen.length > 0 && <b className="web-tukendi-uyari-ic"> · ⚠ Tükendi: {tukenen.join(', ')}</b>}</span>
       <button type="button" className="web-btn web-btn-onay" disabled={mesgul} onClick={onay}><Check size={18} /> Onayla</button>
       <button type="button" className="web-btn web-btn-red" disabled={mesgul} onClick={() => setRedAcik(true)}><X size={18} /> Reddet</button>
       {redAcik && <RedPenceresi s={s} mesgul={mesgul} kapat={() => setRedAcik(false)} reddet={red} />}

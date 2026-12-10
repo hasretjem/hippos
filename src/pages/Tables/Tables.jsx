@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import './Tables.css';
 import { WebZilKutusu, WebSiparisKartlari } from '../../web/WebSiparisler';
+import { HizliMenuDugmesi } from '../../web/HizliMenu';
 import { SALON_TABLES, ALT_TABLES, TABLE_PAIRS, QUICK_SALE, TL, getElapsedMinutes, getColorTier, EKMEK_TURLERI_STOK } from '../../hooks/useHipposData';
 
 // Masa/paket kartlarında tutar küsuratsız gösterilir (menüde 0,50 ₺ gibi kuruşlu ürün yok) —
@@ -696,6 +697,7 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
           <StickyNote size={20} />
           <span>Mutfağa Not</span>
         </button>
+        <HizliMenuDugmesi data={data} className="tb-hm" />
         <WebZilKutusu web={data.web} />
       </div>
 

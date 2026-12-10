@@ -222,7 +222,19 @@ export const SITE_VARSAYILAN = {
   whatsapp: '905510086248',
   odemeler: ['nakit', 'kart', 'pluxee', 'multinet', 'edenred', 'setcard', 'metropol', 'tokenflex'],
   bannerGunun: true, bannerYap: true, bannerTabak: true, bannerMetin: '',
+  yemekSaati: '10:00',
 };
+// ---- Tükendi (sadece site) ve mutfak menüsü günü ----
+// ayarlar.tukendi = { [hippos ürün id]: 'YYYY-MM-DD' } — site yalnızca bugünün tarihlilerini tükendi sayar (sabah kendiliğinden açılır)
+// ayarlar.mutfak = { tarih: 'YYYY-MM-DD' } — mutfak o gün menüyü gönderdi mi
+export const bugunTarih = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
+export const tukendiId = (p) => String(p?.isAzVariant && p.parentId != null ? p.parentId : p?.id);
+export function tukendiMi(ayarlar, p) {
+  if (!p) return false;
+  const t = ayarlar?.tukendi || {};
+  return t[tukendiId(p)] === bugunTarih();
+}
+
 export const siteAyari = (ayarlar = {}) => ({ ...SITE_VARSAYILAN, ...(ayarlar.site || {}) });
 
 // ---- Online Sipariş sandviçleri ----
@@ -383,6 +395,8 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
   const esler = boyCiftleri(products);
   const byIdTum = new Map(products.map((p) => [String(p.id), p]));
   const katListesi = siraliKategoriler(ayarlar);
+  const tkHarita = ayarlar.tukendi || {};
+  const tkTarih = (...ids) => ids.filter((i) => i != null).map((i) => tkHarita[String(i)]).filter(Boolean).sort().pop() || null;
   products.forEach((p) => {
     if (!aktif(p)) return;
     const es = esler.get(String(p.id));
@@ -419,6 +433,7 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
       iyiGider: Array.isArray(ay.iyiGider) ? ay.iyiGider : [],
       sira: Number((es ? es.kucuk : p).menuSirasi) || 0,
       gm: p.kategori === 'YEMEKLER' && p.gununMenusuSira != null ? Number(p.gununMenusuSira) : null,
+      tukendi: tkTarih(p.id, es?.kucuk?.id),
     });
   });
   if (ol && ayarlar['kat:icecek']?.olIcecek !== false) {
@@ -426,7 +441,7 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
       if (d.ay.gizli || !d.p || !(Number(d.p.fiyat) > 0)) return;
       urunler.push({
         key: d.key, ad: d.ad, fiyat: Number(d.p.fiyat), azFiyat: null, kat: 'icecek', alt: 'soguk', tip: 'urun',
-        foto: d.ay.foto || null, icerik: d.ay.icerik || YS_ICECEK[d.x.id] || '', kisa: d.ay.kisa || d.ay.icerik || YS_ICECEK[d.x.id] || '', malzemeler: [], iyiGider: d.ay.iyiGider || [], sira: d.sira,
+        foto: d.ay.foto || null, icerik: d.ay.icerik || YS_ICECEK[d.x.id] || '', kisa: d.ay.kisa || d.ay.icerik || YS_ICECEK[d.x.id] || '', malzemeler: [], iyiGider: d.ay.iyiGider || [], sira: d.sira, tukendi: tkTarih(d.p.id),
       });
     });
   }
@@ -462,7 +477,8 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
     const k = kategoriler.find((x) => x.key === u.kat);
     if (k && k.altlar.length === 0) u.alt = null;
   });
-  return { surum: 2, kategoriler, urunler, byo, tabak, site: siteAyari(ayarlar) };
+  (tabak?.malzemeler || []).forEach((m) => { const t = tkTarih(String(m.key).replace(/^t:/, '')); if (t) m.tukendi = t; });
+  return { surum: 2, kategoriler, urunler, byo, tabak, site: siteAyari(ayarlar), mutfakTarihi: ayarlar.mutfak?.tarih || null };
 }
 
 // ---- Onaylanan web siparişini kasa kalemlerine çevirir (fiyatlar kasadaki güncel fiyattan) ----
@@ -623,4 +639,23 @@ export function kahvaltiFiyatSirasi(menu, siralama = {}) {
   gruplar.forEach((l, g) => { urunler[g] = [...l].sort((a, b) => a.fiyat - b.fiyat).map((u) => u.key); });
   urunler['kahvalti/yap'] = [...(menu.tabak?.malzemeler || [])].sort((a, b) => a.fiyat - b.fiyat).map((m) => m.key);
   return { ...siralama, urunler, kahvaltiFiyat1: true };
+}
+
+// Bekleyen bir web siparişinde bugün tükendi işaretlenmiş ürünlerin adları (kasada uyarı için)
+export function siparisTukenenler(siparis, menu) {
+  if (!menu || !siparis) return [];
+  const bugun = bugunTarih();
+  const tk = new Map();
+  (menu.urunler || []).forEach((u) => { if (u.tukendi === bugun) tk.set(u.key, u.ad); });
+  (menu.tabak?.malzemeler || []).forEach((m) => { if (m.tukendi === bugun) tk.set(m.key, m.ad); });
+  if (!tk.size) return [];
+  const adlar = new Set();
+  const gez = (x, d = 0) => {
+    if (!x || typeof x !== 'object' || d > 5) return;
+    if (Array.isArray(x)) { x.forEach((y) => gez(y, d + 1)); return; }
+    if (typeof x.key === 'string' && tk.has(x.key)) adlar.add(tk.get(x.key));
+    Object.values(x).forEach((v) => { if (v && typeof v === 'object') gez(v, d + 1); });
+  };
+  gez(siparis.kalemler);
+  return [...adlar];
 }

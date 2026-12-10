@@ -470,6 +470,7 @@ function SiteAyarlari({ site, kapat, kaydet }) {
           <label>Açılış saati<input type="time" value={a.acilis} onChange={(e) => set('acilis', e.target.value)} /></label>
           <label>Kapanış saati<input type="time" value={a.kapanis} onChange={(e) => set('kapanis', e.target.value)} /></label>
         </div>
+        <label>Sıcak yemekler kaçta hazır olur? (mutfak menüyü gönderene kadar sitede “saat … gibi tekrar bakın” yazar)<input type="time" value={a.yemekSaati || '10:00'} onChange={(e) => set('yemekSaati', e.target.value)} /></label>
         <label>WhatsApp numarası (90 ile)<input inputMode="numeric" value={a.whatsapp} onChange={(e) => set('whatsapp', e.target.value.replace(/\D/g, ''))} /></label>
         <label>Ödeme yöntemleri
           <div className="wm-odemeler">

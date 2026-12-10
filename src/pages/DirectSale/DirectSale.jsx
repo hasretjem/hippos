@@ -1,4 +1,5 @@
 import { WebSiparisSerit } from '../../web/WebSiparisler';
+import { HizliMenuDugmesi } from '../../web/HizliMenu';
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import './DirectSale.css';
 import { TL, QUICK_SALE, bakiyeYazi } from '../../hooks/useHipposData';
@@ -20,6 +21,9 @@ import OnlineFis from '../OnlineSiparis/OnlineFis';
 import { ONLINE_KATEGORI, ONLINE_ETIKET, kurus, netDagit, notaSiparisNoEkle, onlineFiyatla, onlineOzet, siparisNoBul } from '../OnlineSiparis/olSatis';
 
 export default function DirectSale({ data, selectedTable, setSelectedTable, onNavigate }) {
+  // Perpa Sandviç sitesi: ürün düğmesine basılı tut / sağ tık → tükendi (kasada satış serbest)
+  const webTk = (p) => (data.web?.aktif ? data.web.tukendi(p) : false);
+  const webTkDegis = data.web?.aktif ? data.web.tukendiDegis : null;
   const {
     products,
     favorites,
@@ -1129,6 +1133,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
               )}
               <button className="ds-mini-btn" onClick={handleTableTransfer} title="Masayı taşı"><ArrowLeftRight size={15} /></button>
               <button className="ds-mini-btn purple" onClick={handleTableMerge} title="Masaları birleştir"><Link2 size={15} /></button>
+              <HizliMenuDugmesi data={data} className="ds-hm" />
             </div>
             <div className="ds-header-note">
               <button className="ds-paste-btn" onClick={pasteToTableNote} title="Panodan yapıştır"><ClipboardPaste size={14} /></button>
@@ -1241,6 +1246,8 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                                 <ProductButton
                                   key={product.id}
                                   product={product}
+                                  tukendi={webTk(product)}
+                                  onTukendi={webTkDegis}
                                   category={getCategoryFor(product)}
                                   isFav={favorites.includes(product.id)}
                                   onAdd={addProductToOrder}
@@ -1288,6 +1295,8 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                           <div key={product.id} className="pb-pair-wrapper">
                             <ProductButton
                               product={product}
+                              tukendi={webTk(product)}
+                              onTukendi={webTkDegis}
                               category={getCategoryFor(product)}
                               isFav={favorites.includes(product.id)}
                               onAdd={addProductToOrder}
@@ -1295,6 +1304,8 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                             />
                             <ProductButton
                               product={azProduct}
+                              tukendi={webTk(azProduct)}
+                              onTukendi={webTkDegis}
                               category={getCategoryFor(azProduct)}
                               isFav={favorites.includes(azProduct.id)}
                               onAdd={addProductToOrder}
@@ -1309,6 +1320,8 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                         <ProductButton
                           key={product.id}
                           product={product}
+                                  tukendi={webTk(product)}
+                                  onTukendi={webTkDegis}
                           category={getCategoryFor(product)}
                           isFav={favorites.includes(product.id)}
                           onAdd={addProductToOrder}

@@ -2,7 +2,7 @@
 // Ayrıca kasadaki ürünler değişince web menüsünü (birkaç saniye bekleyip) yeniden yayınlar.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { webAktif, webAyarKaydet, webAyarlar, webBekleyenler, webKarar, webMenuYayinla, webPaketAc, webSustur } from './webApi';
-import { kahvaltiFiyatSirasi, siparisiKalemlereCevir, siparisNotu, webMenuOlustur } from './webMenu';
+import { bugunTarih, kahvaltiFiyatSirasi, siparisiKalemlereCevir, siparisNotu, siparisTukenenler, tukendiId, tukendiMi, webMenuOlustur } from './webMenu';
 import { olYukle } from '../pages/OnlineSiparis/olVeri';
 
 const SORMA_ARALIGI = 8000;
@@ -87,6 +87,39 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
     try { setAyarlar((await webAyarlar()) || {}); } catch { setAyarlar((a) => a || {}); }
   }, []);
   useEffect(() => { if (calis) ayarlariYenile(); }, [calis, ayarlariYenile]);
+  // Diğer kasada işaretlenen tükendiler / mutfak günü 30 sn'de bir gelir
+  useEffect(() => {
+    if (!calis) return undefined;
+    const t = setInterval(async () => {
+      try {
+        const y = (await webAyarlar()) || {};
+        setAyarlar((a) => (a && JSON.stringify(a.tukendi || {}) === JSON.stringify(y.tukendi || {}) && JSON.stringify(a.mutfak || {}) === JSON.stringify(y.mutfak || {}) ? a : { ...(a || {}), tukendi: y.tukendi, mutfak: y.mutfak }));
+      } catch { /* ağ yoksa sonra */ }
+    }, 30000);
+    return () => clearInterval(t);
+  }, [calis]);
+
+  // ---- Tükendi (sadece Perpa Sandviç sitesi; kasada satış serbest). Sabah kendiliğinden açılır. ----
+  const tukendiDegis = useCallback((p) => {
+    if (!p) return;
+    const id = tukendiId(p);
+    const bugun = bugunTarih();
+    setAyarlar((a) => {
+      const eski = a?.tukendi || {};
+      const yeni = {};
+      Object.entries(eski).forEach(([k, v]) => { if (v === bugun) yeni[k] = v; });
+      if (yeni[id]) delete yeni[id]; else yeni[id] = bugun;
+      webAyarKaydet('tukendi', yeni).catch((e) => console.error('tükendi kaydedilemedi:', e.message));
+      return { ...(a || {}), tukendi: yeni };
+    });
+  }, []);
+  const tukendi = useCallback((p) => tukendiMi(ayarlar, p), [ayarlar]);
+  // Mutfak menüyü gönderdi: site o günün sıcak yemeklerini gösterir
+  const mutfakGonderildi = useCallback(() => {
+    const m = { tarih: bugunTarih() };
+    setAyarlar((a) => ({ ...(a || {}), mutfak: m }));
+    webAyarKaydet('mutfak', m).catch((e) => console.error('mutfak günü kaydedilemedi:', e.message));
+  }, []);
 
   const menu = useMemo(() => (ayarlar && products?.length ? webMenuOlustur(products, ayarlar, ol) : null), [products, ayarlar, ol]);
   menuRef.current = menu;
@@ -202,6 +235,10 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
     menu,
     ayarlar: ayarlar || {},
     ayarlariYenile,
+    tukendi,
+    tukendiDegis,
+    tukenenler: (siparis) => siparisTukenenler(siparis, menu),
+    mutfakGonderildi,
     ol,
     paketSayisi: packages?.length || 0,
   };

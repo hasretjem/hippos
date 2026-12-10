@@ -126,3 +126,8 @@
 .web-paket-eki .web-btn { height: 34px; font-size: 13px; padding: 0 8px; }
 .web-paket-eki .web-btn-goz { width: 36px; }
 .web-paket-eki .web-btn-onay, .web-paket-eki .web-btn-red { flex: 0 0 auto; }
+
+/* Bekleyen siparişte tükendi ürün */
+.web-tukendi-uyari { margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: #FEE2E2; color: #B91C1C !important; font-weight: 800; font-size: 13px; animation: webTkYanip 1.4s ease-in-out infinite; }
+.web-tukendi-uyari-ic { color: #B91C1C !important; }
+@keyframes webTkYanip { 50% { background: #FECACA; } }

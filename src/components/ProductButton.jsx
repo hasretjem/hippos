@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Star } from 'lucide-react';
 import { resolveButtonStyle } from '../constants/themeDefaults';
 import './ProductButton.css';
@@ -44,7 +44,44 @@ export function useSvgIcon(fileName) {
   return svg;
 }
 
-function ProductButton({ product, category, isFav, onAdd, pairPosition, pairColor }) {
+// Basılı tutma (0,6 sn) / sağ tık → onUzun. Basılı tutulduysa ardından gelen tık satış yapmaz.
+// Telefonda uzun basış hem zamanlayıcıyı hem contextmenu'yü tetikleyebilir: 800 ms içinde ikinci tetik yok sayılır.
+function useBasiliTut(onUzun) {
+  const zaman = useRef(null);
+  const oldu = useRef(false);
+  const son = useRef(0);
+  const [basili, setBasili] = useState(false);
+  const tetikle = () => {
+    const simdi = Date.now();
+    oldu.current = true;
+    if (simdi - son.current < 800) return;
+    son.current = simdi;
+    onUzun();
+  };
+  const birak = () => { clearTimeout(zaman.current); zaman.current = null; setBasili(false); };
+  if (!onUzun) return { basili: false, ozellikler: {}, tiklamayiYut: () => false };
+  return {
+    basili,
+    ozellikler: {
+      onPointerDown: (e) => {
+        if (e.button !== 0) return;
+        oldu.current = false;
+        setBasili(true);
+        zaman.current = setTimeout(() => { zaman.current = null; setBasili(false); tetikle(); }, 600);
+      },
+      onPointerUp: birak,
+      onPointerLeave: birak,
+      onPointerCancel: birak,
+      onContextMenu: (e) => { e.preventDefault(); birak(); tetikle(); },
+    },
+    tiklamayiYut: () => { if (oldu.current) { oldu.current = false; return true; } return false; },
+  };
+}
+
+function ProductButton({ product, category, isFav, onAdd, pairPosition, pairColor, tukendi = false, onTukendi = null }) {
+  const bt = useBasiliTut(onTukendi ? () => onTukendi(product) : null);
+  const tikla = () => { if (bt.tiklamayiYut()) return; onAdd(product); };
+  const ekSinif = `${bt.basili ? 'pb-basili' : ''} ${tukendi ? 'pb-tukendi' : ''}`;
   const style = resolveButtonStyle(product, category);
   const isSvgIcon = typeof style.icon === 'string' && style.icon.endsWith('.svg');
   const svgMarkup = useSvgIcon(isSvgIcon ? style.icon : null);
@@ -70,9 +107,10 @@ function ProductButton({ product, category, isFav, onAdd, pairPosition, pairColo
     const azBg = pairColor || style.backgroundColor;
     return (
       <button
-        className={`pb-card pb-pair-az`}
+        className={`pb-card pb-pair-az ${ekSinif}`}
         style={{ background: azBg }}
-        onClick={() => onAdd(product)}
+        onClick={tikla}
+        {...bt.ozellikler}
       >
         <div className="pb-az-content">
           <span className="pb-az-label">AZ</span>
@@ -87,10 +125,12 @@ function ProductButton({ product, category, isFav, onAdd, pairPosition, pairColo
   // ==========================================
   return (
     <button
-      className={`pb-card ${isFav ? 'fav' : ''} ${pairClass} ${isYemekler ? 'pb-yemekler' : ''}`}
+      className={`pb-card ${isFav ? 'fav' : ''} ${pairClass} ${isYemekler ? 'pb-yemekler' : ''} ${ekSinif}`}
       style={{ background: style.backgroundColor }}
-      onClick={() => onAdd(product)}
+      onClick={tikla}
+      {...bt.ozellikler}
     >
+      {tukendi && <span className="pb-tk-rozet">Tükendi</span>}
       {/* SVG İKONLAR (Yemekler kategorisinde gizlenir) */}
       {isSvgIcon && svgMarkup && !hideSvg && (
         <span
