@@ -49,6 +49,69 @@ export async function fotoKucult(dosya, enUzun = 1200) {
     URL.revokeObjectURL(url);
   }
 }
+// Malzeme fotoğrafı: arka planı tarayıcıda silinir (ilk kullanımda model indirilir, sonra önbellekte),
+// ürün kenarlarına göre kırpılıp kare, şeffaf PNG/WebP yapılır. Site bunu grup renginde daireye koyar.
+export async function dekupeEt(dosya, enUzun = 600, durum) {
+  durum?.('Arka plan siliniyor… (ilk seferde biraz sürer)');
+  const { removeBackground } = await import('@imgly/background-removal');
+  const blob = await removeBackground(dosya, { model: 'isnet_fp16', output: { format: 'image/png' } });
+  durum?.('Kırpılıyor…');
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise((ok, hata) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => hata(new Error('Fotoğraf okunamadı')); i.src = url; });
+    const W = img.naturalWidth, H = img.naturalHeight;
+    const c0 = document.createElement('canvas');
+    c0.width = W; c0.height = H;
+    const x0 = c0.getContext('2d', { willReadFrequently: true });
+    x0.drawImage(img, 0, 0);
+    const kutu = alfaKutusu(x0.getImageData(0, 0, W, H).data, W, H);
+    if (!kutu) throw new Error('Fotoğrafta ürün bulunamadı');
+    const kenar = Math.max(kutu.w, kutu.h);
+    const tuval = Math.round(kenar / 0.9); // ürün karenin %90'ı, kenarlarda az boşluk
+    const hedef = Math.min(enUzun, tuval);
+    const o = hedef / tuval;
+    const c = document.createElement('canvas');
+    c.width = hedef; c.height = hedef;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    const dw = kutu.w * o, dh = kutu.h * o;
+    ctx.drawImage(c0, kutu.x, kutu.y, kutu.w, kutu.h, (hedef - dw) / 2, (hedef - dh) / 2, dw, dh);
+    const bl = (t, q) => new Promise((ok) => c.toBlob(ok, t, q));
+    let b = await bl('image/webp', 0.86);
+    if (!b || b.type !== 'image/webp') b = await bl('image/png');
+    return b;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+// Şeffaf olmayan piksellerin sınır kutusu (yarı saydam hale kırıntıları sayılmaz)
+export function alfaKutusu(veri, W, H, esik = 24) {
+  let x1 = W, y1 = H, x2 = -1, y2 = -1;
+  for (let y = 0; y < H; y++) {
+    const s = y * W * 4;
+    for (let x = 0; x < W; x++) {
+      if (veri[s + x * 4 + 3] > esik) {
+        if (x < x1) x1 = x;
+        if (x > x2) x2 = x;
+        if (y < y1) y1 = y;
+        y2 = y;
+      }
+    }
+  }
+  return x2 < 0 ? null : { x: x1, y: y1, w: x2 - x1 + 1, h: y2 - y1 + 1 };
+}
+async function blobGonder(b) {
+  const r = await fetch(`${FOTO_SITE}/api/foto`, { method: 'POST', headers: { 'Content-Type': b.type, 'x-kasa-anahtari': KASA_ANAHTARI }, body: b });
+  let v = null;
+  try { v = await r.json(); } catch { /* */ }
+  if (!r.ok || !v?.yol) throw new Error(v?.hata || (r.status === 404 ? 'Fotoğraf deposu henüz kurulmadı' : `Yüklenemedi (${r.status})`));
+  return v.yol;
+}
+export async function dekupeYukle(dosya, durum) {
+  const b = await dekupeEt(dosya, 600, durum);
+  durum?.('Yükleniyor…');
+  return blobGonder(b);
+}
 export async function fotoYukle(dosya, enUzun) {
   const b = await fotoKucult(dosya, enUzun);
   const r = await fetch(`${FOTO_SITE}/api/foto`, { method: 'POST', headers: { 'Content-Type': b.type, 'x-kasa-anahtari': KASA_ANAHTARI }, body: b });

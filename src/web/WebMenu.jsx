@@ -2,12 +2,26 @@ import { useMemo, useState } from 'react';
 import { AlertTriangle, ArrowLeft, ArrowUpNarrowWide, ListTree, Eye, EyeOff, Image as ImageIcon, Plus, Settings2, Upload, X } from 'lucide-react';
 import '../pages/Muhasebe2/Muhasebe2.css';
 import './webMenu.css';
-import { fotoYukle, webAktif, webAyarKaydet } from './webApi';
+import { dekupeYukle, fotoYukle, webAktif, webAyarKaydet } from './webApi';
 import Surukle from './Surukle';
 import {
-  SITE_VARSAYILAN, WEB_KATEGORILER, boyAdi, gecerliYer, katAltlari, boyAyari, boyCiftleri, boyFiyati, byoOlustur, guncelOlmayanlar,
-  noktaTemizle, olIcecekleri, siraliKategoriler, siteAyari, tabakOlustur, urunToplami, varsayilanYer, yuvarla5,
+  MALZEME_GRUPLARI, SITE_VARSAYILAN, WEB_KATEGORILER, boyAdi, gecerliYer, katAltlari, boyAyari, boyCiftleri, boyFiyati, byoOlustur, guncelOlmayanlar,
+  grupRengi, grupTahmin, noktaTemizle, olIcecekleri, siraliKategoriler, siteAyari, tabakOlustur, urunToplami, varsayilanYer, yuvarla5,
 } from './webMenu';
+
+// Malzeme fotoğrafı önizlemesi: arka planı silinmişse grup renginde daire (sitedeki gibi)
+function MalzemeFoto({ ay, ad, adas, buyuk }) {
+  const kaynak = ay.foto ? ay : adas;
+  const dekupe = !!(kaynak?.foto && kaynak.dekupe);
+  const stil = dekupe ? { background: grupRengi(kaynak.grup || ay.grup || grupTahmin(ad)) } : undefined;
+  const sinif = buyuk ? 'wm-onizleme-kap yuvarlak' : 'wm-foto yuvarlak';
+  return (
+    <span className={`${sinif} ${dekupe ? 'dekupe' : ''} ${!ay.foto && adas ? 'adas' : ''}`} style={stil} title={!ay.foto && adas ? 'Aynı adlı malzemenin fotoğrafı kullanılıyor' : undefined}>
+      {kaynak?.foto ? <img src={fotoAdres(kaynak.foto)} alt="" /> : <ImageIcon size={buyuk ? 28 : 18} />}
+    </span>
+  );
+}
+const malzAd = (x) => String(x || '').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
 
 // Sıralama için satırın fiyatı (Hippos ürünü / platform içeceği / online sandviçin küçük ekmek fiyatı)
 const satirFiyati = (x) => Number(x.es ? x.es.kucuk.fiyat : x.ol ? (x.fiyatlar?.[0]?.fiyat || x.fiyatlar?.[1]?.fiyat) : x.p?.fiyat) || 0;
@@ -61,6 +75,16 @@ export default function WebMenu({ data, onNavigate }) {
   const byoHam = useMemo(() => byoOlustur(products, {}), [products]);
   const malzemeler = [...byoHam.ekmekler, ...byoHam.malzemeler];
   const tabakHam = useMemo(() => tabakOlustur(products, { siralama: ayarlar.siralama }), [products, ayarlar.siralama]);
+  // Aynı adlı malzemeler (sandviç ↔ tabak) fotoğrafı paylaşır: ad → fotoğraflı ayar
+  const malzemeAdas = useMemo(() => {
+    const m = new Map();
+    [...malzemeler, ...tabakHam.malzemeler].forEach((x) => {
+      const ay = ayarlar[x.key] || {};
+      const ad = malzAd(ay.ad || x.ad);
+      if (ay.foto && !m.has(ad)) m.set(ad, ay);
+    });
+    return m;
+  }, [malzemeler, tabakHam, ayarlar]);
   const siralama = ayarlar.siralama || {};
   const olSatirlari = useMemo(() => (ol?.sandvicler || []).map((s, i) => {
     const ay = ayarlar[`ol:${s.id}`] || {};
@@ -336,12 +360,12 @@ export default function WebMenu({ data, onNavigate }) {
 
       <section className="wm-bolum">
         <h2>Kendi Sandviçini Yap — ekmek ve malzemeler</h2>
-        <p className="wm-aciklama">Online sandviçlerde "ekstra malzeme" olarak da bu liste çıkar.</p>
+        <p className="wm-aciklama">Online sandviçlerde "ekstra malzeme" olarak da bu liste çıkar. Aynı adlı malzemeye (ör. Domates) bir kez fotoğraf yüklemek yeter; Kendi Tabağını Yap'ta da görünür.</p>
         {malzemeler.filter((m) => uyar(m.ad)).map((m) => {
           const ay = ayarlar[m.key] || {};
           return (
             <button key={m.key} className={`wm-satir ${ay.gizli ? 'gizli' : ''}`} onClick={() => setSecili({ key: m.key, ad: ay.ad || m.ad, tur: 'malzeme', varsayilanAd: m.ad })}>
-              <span className="wm-foto yuvarlak">{ay.foto ? <img src={fotoAdres(ay.foto)} alt="" /> : <ImageIcon size={18} />}</span>
+              <MalzemeFoto ay={ay} ad={ay.ad || m.ad} adas={malzemeAdas.get(malzAd(ay.ad || m.ad))} />
               <span className="wm-ad">{ay.ad || m.ad}</span>
               <span className="wm-fiyat">K {m.fiyat.normal != null ? TL(m.fiyat.normal) : '—'} · B {m.fiyat.buyuk != null ? TL(m.fiyat.buyuk) : '—'}</span>
               {ay.gizli ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -366,7 +390,7 @@ export default function WebMenu({ data, onNavigate }) {
               <div className={`wm-satir ${ay.gizli ? 'gizli' : ''}`}>
                 {tutamak}
                 <button className="wm-satir-ic" onClick={() => setSecili({ key: m.key, ad: ay.ad || m.ad, tur: 'malzeme', varsayilanAd: m.ad })}>
-                  <span className="wm-foto yuvarlak">{ay.foto ? <img src={fotoAdres(ay.foto)} alt="" /> : <ImageIcon size={18} />}</span>
+                  <MalzemeFoto ay={ay} ad={ay.ad || m.ad} adas={malzemeAdas.get(malzAd(ay.ad || m.ad))} />
                   <span className="wm-ad">{ay.ad || m.ad}</span>
                   <span className="wm-fiyat">{TL(m.fiyat)}</span>
                   {ay.gizli ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -547,6 +571,9 @@ function BoyFiyat({ boy, deger, olBoy, products, byId, degis }) {
 
 function Duzenle({ secili, ayar, tumUrunler, products, byId, sablonlar = [], kategoriler = WEB_KATEGORILER, kapat, kaydet }) {
   const [yukleniyor, setYukleniyor] = useState(false);
+  const [durum, setDurum] = useState('');
+  const malzeme = secili.tur === 'malzeme';
+  const [dekupeIste, setDekupeIste] = useState(() => !malzeme || ayar.dekupe !== false);
   const [a, setA] = useState(() => ({ ...ayar, ...(secili.yeniKat && !ayar.kat ? { kat: secili.yeniKat } : {}) }));
   const [kayitta, setKayitta] = useState(false);
   const [hata, setHata] = useState('');
@@ -582,26 +609,49 @@ function Duzenle({ secili, ayar, tumUrunler, products, byId, sablonlar = [], kat
         <div className="wm-foto-alan">
           <span className="wm-etiket">Fotoğraf</span>
           <div className="wm-foto-satir">
-            <span className={`wm-onizleme-kap ${secili.tur === 'malzeme' ? 'yuvarlak' : secili.tur === 'kat' ? 'dikey' : ''}`}>
-              {a.foto ? <img src={fotoAdres(a.foto)} alt="" /> : <ImageIcon size={28} />}
-            </span>
+            {malzeme ? <MalzemeFoto ay={a} ad={a.ad || secili.varsayilanAd || secili.ad} buyuk /> : (
+              <span className={`wm-onizleme-kap ${secili.tur === 'kat' ? 'dikey' : ''}`}>
+                {a.foto ? <img src={fotoAdres(a.foto)} alt="" /> : <ImageIcon size={28} />}
+              </span>
+            )}
             <div className="wm-foto-dugmeler">
               <label className="wm-kucuk-btn wm-yukle">
-                <Upload size={16} /> {yukleniyor ? 'Yükleniyor…' : a.foto ? 'Fotoğrafı değiştir' : 'Fotoğraf yükle'}
+                <Upload size={16} /> {yukleniyor ? (durum || 'Yükleniyor…') : a.foto ? 'Fotoğrafı değiştir' : 'Fotoğraf yükle'}
                 <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={yukleniyor} onChange={async (e) => {
                   const f = e.target.files?.[0];
                   e.target.value = '';
                   if (!f) return;
                   setYukleniyor(true);
                   setHata('');
-                  try { set('foto', await fotoYukle(f, secili.tur === 'malzeme' ? 600 : 1200)); } catch (er) { setHata(er.message); } finally { setYukleniyor(false); }
+                  try {
+                    if (malzeme && dekupeIste) {
+                      const yol = await dekupeYukle(f, setDurum);
+                      setA((x) => ({ ...x, foto: yol, dekupe: true }));
+                    } else {
+                      const yol = await fotoYukle(f, malzeme ? 600 : 1200);
+                      setA((x) => ({ ...x, foto: yol, dekupe: malzeme ? false : undefined }));
+                    }
+                  } catch (er) { setHata(er.message || 'Yüklenemedi'); } finally { setYukleniyor(false); setDurum(''); }
                 }} />
               </label>
-              {a.foto && <button className="wm-kucuk-btn" onClick={() => set('foto', '')}><X size={16} /> Kaldır</button>}
-              <small className="wm-aciklama">JPEG/PNG seç; otomatik küçültülür. {secili.tur === 'kat' ? 'İdeal: dikey 3:4.' : 'İdeal: kare, ürün ortada.'}</small>
+              {a.foto && <button className="wm-kucuk-btn" onClick={() => setA((x) => ({ ...x, foto: '', dekupe: undefined }))}><X size={16} /> Kaldır</button>}
+              {malzeme && (
+                <label className="wm-onay">
+                  <input type="checkbox" checked={dekupeIste} disabled={yukleniyor} onChange={(e) => setDekupeIste(e.target.checked)} /> Arka planı sil (renkli daire)
+                </label>
+              )}
+              <small className="wm-aciklama">{malzeme && dekupeIste ? 'Beyaz zeminli fotoğraf seç; arka plan otomatik silinir, ürün ortalanır. İlk seferde ~1 dk sürebilir.' : `JPEG/PNG seç; otomatik küçültülür. ${secili.tur === 'kat' ? 'İdeal: dikey 3:4.' : 'İdeal: kare, ürün ortada.'}`}</small>
             </div>
           </div>
         </div>
+        {malzeme && (
+          <label>Daire rengi (malzeme grubu)
+            <select value={a.grup || ''} onChange={(e) => set('grup', e.target.value || undefined)}>
+              <option value="">Otomatik ({MALZEME_GRUPLARI.find((g) => g.key === grupTahmin(a.ad || secili.varsayilanAd || secili.ad))?.ad})</option>
+              {MALZEME_GRUPLARI.map((g) => <option key={g.key} value={g.key}>{g.ad}</option>)}
+            </select>
+          </label>
+        )}
         {secili.tur === 'icecek' && (
           <label>Hippos'taki karşılığı (fiyat bundan gelir, kasaya bu ürün girer)
             <select value={a.urun ?? secili.urunId ?? ''} onChange={(e) => set('urun', e.target.value ? Number(e.target.value) : undefined)}>

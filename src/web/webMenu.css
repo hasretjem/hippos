@@ -116,3 +116,6 @@
 .wm-satir.bugun-yok .wm-foto { filter: grayscale(1); }
 .wm-bugun-yok { color: #b45309 !important; font-style: normal; font-weight: 600; }
 .wm-tum-yemek { display: inline-flex; margin: 4px 0 6px; color: #374151 !important; }
+.wm-foto.dekupe, .wm-onizleme-kap.dekupe { border-color: transparent; }
+.wm-foto.dekupe img, .wm-onizleme-kap.dekupe img { object-fit: contain; padding: 5%; box-sizing: border-box; }
+.wm-foto.adas img { opacity: .55; }

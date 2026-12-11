@@ -48,6 +48,52 @@ export function varsayilanYer(p) {
   return null;
 }
 
+// ---- Malzeme grupları: arka planı silinmiş (dekupe) malzeme fotoğrafı sitede bu renkte dairede durur ----
+export const MALZEME_GRUPLARI = [
+  { key: 'sebze', ad: 'Sebze / yeşillik', renk: '#2E3236' },
+  { key: 'zeytin', ad: 'Zeytin', renk: '#4A5320' },
+  { key: 'peynir', ad: 'Peynir', renk: '#1E3A5F' },
+  { key: 'sarkuteri', ad: 'Şarküteri', renk: '#6E1F35' },
+  { key: 'surulebilir', ad: 'Sürülebilir / ezme', renk: '#9A4A2A' },
+  { key: 'tatli', ad: 'Bal ve tatlı', renk: '#4A2A5E' },
+  { key: 'kizartma', ad: 'Kızartma', renk: '#4E3020' },
+  { key: 'yumurta', ad: 'Yumurta', renk: '#9C7A14' },
+];
+const GRUP_SIRA = [
+  ['surulebilir', /ezme|krem peynir|amerikan|labne|tahin|humus|(^|\s)sos(\s|$)/],
+  ['tatli', /\bbal\b|kaymak|çikolata|helva|reçel|pekmez|nutella/],
+  ['zeytin', /zeytin/],
+  ['peynir', /peynir|kaşar|çedar|cheddar|lor|tulum|ezine/],
+  ['kizartma', /kızartma|patates|nugget|şinitsel/],
+  ['sarkuteri', /jambon|salam|sosis|sucuk|kavurma|pastırma|füme|hindi|tavuk|ton balığı/],
+  ['yumurta', /yumurta/],
+];
+export function grupTahmin(ad) {
+  const t = String(ad || '').toLocaleLowerCase('tr-TR');
+  const g = GRUP_SIRA.find(([, r]) => r.test(t));
+  return g ? g[0] : 'sebze';
+}
+export const grupRengi = (g) => (MALZEME_GRUPLARI.find((x) => x.key === g) || MALZEME_GRUPLARI[0]).renk;
+// Malzeme ayarından sitenin göreceği alanlar: foto, dekupe ise grup rengi (zemin)
+function malzemeGorsel(ay, ad) {
+  const grup = ay.grup || grupTahmin(ad);
+  return { foto: ay.foto || null, ...(ay.foto && ay.dekupe ? { dekupe: true, grup, zemin: grupRengi(grup) } : {}) };
+}
+// Aynı adlı malzeme (Kendi Sandviçini Yap ↔ Kendi Tabağını Yap) tek fotoğrafla yetinsin:
+// fotoğrafı olmayan, fotoğrafı olan adaşından alır.
+export function malzemeFotoPaylas(...listeler) {
+  const ad = (m) => String(m.ad || '').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
+  const kaynak = new Map();
+  listeler.flat().forEach((m) => { if (m.foto && !kaynak.has(ad(m))) kaynak.set(ad(m), m); });
+  listeler.flat().forEach((m) => {
+    if (m.foto) return;
+    const k = kaynak.get(ad(m));
+    if (!k) return;
+    m.foto = k.foto;
+    if (k.dekupe) { m.dekupe = true; m.grup = k.grup; m.zemin = k.zemin; }
+  });
+}
+
 // ---- Kendi sandviçini yap: soğuk sandviç malzemeleri büyük/küçük eşleştirilir ----
 const KELIME_DUZELT = { 'peyn.': 'peynir', 'pat.': 'patates', kasar: 'kaşar', jamb: 'jambon', kepek: 'kepekli', 'kızartması': 'kızartma', 'peyn': 'peynir' };
 export function malzemeAdi(ad) {
@@ -90,7 +136,7 @@ export function byoOlustur(products, ayarlar = {}) {
   const cevir = (g) => {
     const key = `m:${g.anahtar}`;
     const ay = ayarlar[key] || {};
-    return ay.gizli ? null : { key, ad: ay.ad || g.ad, fiyat: g.fiyat, id: g.id, foto: ay.foto || null };
+    return ay.gizli ? null : { key, ad: ay.ad || g.ad, fiyat: g.fiyat, id: g.id, ...malzemeGorsel(ay, ay.ad || g.ad) };
   };
   return {
     ekmekler: liste.filter((g) => g.ekmek).map(cevir).filter(Boolean),
@@ -121,7 +167,8 @@ export function tabakOlustur(products, ayarlar = {}) {
     .map((p) => {
       const key = `t:${p.id}`;
       const ay = ayarlar[key] || {};
-      return ay.gizli ? null : { key, ad: ay.ad || (p.satisAdi ? noktaTemizle(p.satisAdi) : tabakAdi(p.ad)), fiyat: Number(p.fiyat), id: p.id, foto: ay.foto || null };
+      const ad = ay.ad || (p.satisAdi ? noktaTemizle(p.satisAdi) : tabakAdi(p.ad));
+      return ay.gizli ? null : { key, ad, fiyat: Number(p.fiyat), id: p.id, ...malzemeGorsel(ay, ad) };
     })
     .filter(Boolean);
   return { malzemeler, kapId: kap ? kap.id : null };
@@ -464,6 +511,7 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
 
   const byo = byoOlustur(products, ayarlar);
   const tabak = tabakOlustur(products, ayarlar);
+  malzemeFotoPaylas(byo.malzemeler, tabak.malzemeler);
   urunler.forEach((u) => { const y = gecerliYer([u.kat, u.alt], katListesi); if (y) u.alt = y[1]; });
   const kategoriler = katListesi.map((k) => {
     const altlar = k.altlar
