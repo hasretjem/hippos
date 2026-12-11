@@ -48,6 +48,9 @@ export function varsayilanYer(p) {
   return null;
 }
 
+// Menü yapısı değişince artır: eski kodla açık kalmış kasa sekmeleri yeni menünün üstüne yazmaz, kendini yeniler.
+export const MENU_SURUMU = 3;
+
 // ---- Malzeme grupları: arka planı silinmiş (dekupe) malzeme fotoğrafı sitede bu renkte dairede durur ----
 export const MALZEME_GRUPLARI = [
   { key: 'sebze', ad: 'Sebze / yeşillik', renk: '#2E3236' },
@@ -529,7 +532,7 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
     if (k && k.altlar.length === 0) u.alt = null;
   });
   (tabak?.malzemeler || []).forEach((m) => { const t = tkTarih(String(m.key).replace(/^t:/, '')); if (t) m.tukendi = t; });
-  return { surum: 2, kategoriler, urunler, byo, tabak, site: siteAyari(ayarlar), mutfakTarihi: ayarlar.mutfak?.tarih || null };
+  return { surum: MENU_SURUMU, kategoriler, urunler, byo, tabak, site: siteAyari(ayarlar), mutfakTarihi: ayarlar.mutfak?.tarih || null };
 }
 
 // ---- Onaylanan web siparişini kasa kalemlerine çevirir (fiyatlar kasadaki güncel fiyattan) ----

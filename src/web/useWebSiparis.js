@@ -1,7 +1,7 @@
 // Web sitesinden gelen siparişler: 8 sn'de bir bekleyenleri sorar, zil çalar, onay/red yapar.
 // Ayrıca kasadaki ürünler değişince web menüsünü (birkaç saniye bekleyip) yeniden yayınlar.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { webAktif, webAyarKaydet, webAyarlar, webBekleyenler, webKarar, webMenuYayinla, webPaketAc, webSustur } from './webApi';
+import { webAktif, webAyarKaydet, webAyarlar, webBekleyenler, webKarar, webMenuOku, webMenuYayinla, webPaketAc, webSustur } from './webApi';
 import { bugunTarih, kahvaltiFiyatSirasi, siparisiKalemlereCevir, siparisNotu, siparisTukenenler, tukendiId, tukendiMi, webMenuOlustur } from './webMenu';
 import { olYukle } from '../pages/OnlineSiparis/olVeri';
 
@@ -141,6 +141,17 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
       try { son = localStorage.getItem(SON_YAYIN); } catch { /* */ }
       if (son === iz) return;
       try {
+        // Sitedeki menü daha yeni bir Hippos sürümünden geldiyse bu sekme eski koddadır: yazma, sayfayı yenile
+        const uzak = await webMenuOku().catch(() => null);
+        if (Number(uzak?.surum) > Number(menu.surum)) {
+          let yenilendi = 0;
+          try { yenilendi = Number(sessionStorage.getItem('hippos_menu_yenile')) || 0; } catch { /* */ }
+          if (Date.now() - yenilendi > 10 * 60 * 1000) {
+            try { sessionStorage.setItem('hippos_menu_yenile', String(Date.now())); } catch { /* */ }
+            window.location.reload();
+          }
+          return;
+        }
         await webMenuYayinla(menu);
         try { localStorage.setItem(SON_YAYIN, iz); } catch { /* */ }
       } catch (e) { console.error('web menü yayınlanamadı:', e.message); }

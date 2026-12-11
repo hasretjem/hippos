@@ -22,6 +22,7 @@ async function rpc(ad, govde) {
 export const webBekleyenler = () => rpc('kasa_bekleyenler', { p_anahtar: KASA_ANAHTARI });
 export const webKarar = (id, durum, sebep = null) => rpc('kasa_karar', { p_anahtar: KASA_ANAHTARI, p_id: id, p_durum: durum, p_sebep: sebep });
 export const webMenuYayinla = (veri) => rpc('kasa_menu_yayinla', { p_anahtar: KASA_ANAHTARI, p_veri: veri });
+export const webMenuOku = () => rpc('web_menu_oku');
 export const webAyarlar = () => rpc('kasa_ayarlar', { p_anahtar: KASA_ANAHTARI });
 export const webAyarKaydet = (urun, ayar) => rpc('kasa_ayar_kaydet', { p_anahtar: KASA_ANAHTARI, p_urun: urun, p_ayar: ayar });
 export const webSustur = () => rpc('kasa_sustur', { p_anahtar: KASA_ANAHTARI });
