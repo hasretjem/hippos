@@ -13,7 +13,8 @@ import {
 function MalzemeFoto({ ay, ad, adas, buyuk }) {
   const kaynak = ay.foto ? ay : adas;
   const dekupe = !!(kaynak?.foto && kaynak.dekupe);
-  const stil = dekupe ? { background: grupRengi(kaynak.grup || ay.grup || grupTahmin(ad)) } : undefined;
+  const g = kaynak?.grup || ay.grup || grupTahmin(ad);
+  const stil = dekupe && g !== 'yok' ? { background: grupRengi(g) } : undefined;
   const sinif = buyuk ? 'wm-onizleme-kap yuvarlak' : 'wm-foto yuvarlak';
   return (
     <span className={`${sinif} ${dekupe ? 'dekupe' : ''} ${!ay.foto && adas ? 'adas' : ''}`} style={stil} title={!ay.foto && adas ? 'Aynı adlı malzemenin fotoğrafı kullanılıyor' : undefined}>
@@ -649,7 +650,9 @@ function Duzenle({ secili, ayar, tumUrunler, products, byId, sablonlar = [], kat
             <select value={a.grup || ''} onChange={(e) => set('grup', e.target.value || undefined)}>
               <option value="">Otomatik ({MALZEME_GRUPLARI.find((g) => g.key === grupTahmin(a.ad || secili.varsayilanAd || secili.ad))?.ad})</option>
               {MALZEME_GRUPLARI.map((g) => <option key={g.key} value={g.key}>{g.ad}</option>)}
+              <option value="yok">Renksiz (zemin yok)</option>
             </select>
+            <small className="wm-aciklama">Sadece arka planı silinmiş fotoğrafta uygulanır.</small>
           </label>
         )}
         {secili.tur === 'icecek' && (

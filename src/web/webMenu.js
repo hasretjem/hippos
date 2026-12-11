@@ -75,9 +75,12 @@ export function grupTahmin(ad) {
 }
 export const grupRengi = (g) => (MALZEME_GRUPLARI.find((x) => x.key === g) || MALZEME_GRUPLARI[0]).renk;
 // Malzeme ayarından sitenin göreceği alanlar: foto, dekupe ise grup rengi (zemin)
+// grup 'yok' = daire renksiz kalsın (sadece arka planı silinmiş ürün)
 function malzemeGorsel(ay, ad) {
+  if (!ay.foto || !ay.dekupe) return { foto: ay.foto || null };
+  if (ay.grup === 'yok') return { foto: ay.foto, dekupe: true };
   const grup = ay.grup || grupTahmin(ad);
-  return { foto: ay.foto || null, ...(ay.foto && ay.dekupe ? { dekupe: true, grup, zemin: grupRengi(grup) } : {}) };
+  return { foto: ay.foto, dekupe: true, grup, zemin: grupRengi(grup) };
 }
 // Aynı adlı malzeme (Kendi Sandviçini Yap ↔ Kendi Tabağını Yap) tek fotoğrafla yetinsin:
 // fotoğrafı olmayan, fotoğrafı olan adaşından alır.
