@@ -636,6 +636,18 @@ function Duzenle({ secili, ayar, tumUrunler, products, byId, sablonlar = [], kat
                 }} />
               </label>
               {a.foto && <button className="wm-kucuk-btn" onClick={() => setA((x) => ({ ...x, foto: '', dekupe: undefined }))}><X size={16} /> Kaldır</button>}
+              {malzeme && a.foto && !a.dekupe && (
+                <button className="wm-kucuk-btn" disabled={yukleniyor} onClick={async () => {
+                  setYukleniyor(true); setHata('');
+                  try {
+                    const r = await fetch(fotoAdres(a.foto));
+                    if (!r.ok) throw new Error('Mevcut fotoğraf indirilemedi');
+                    const yol = await dekupeYukle(await r.blob(), setDurum);
+                    setA((x) => ({ ...x, foto: yol, dekupe: true }));
+                    setDekupeIste(true);
+                  } catch (er) { setHata(er.message || 'Arka plan silinemedi'); } finally { setYukleniyor(false); setDurum(''); }
+                }}>Bu fotoğrafın arka planını sil</button>
+              )}
               {malzeme && (
                 <label className="wm-onay">
                   <input type="checkbox" checked={dekupeIste} disabled={yukleniyor} onChange={(e) => setDekupeIste(e.target.checked)} /> Arka planı sil (renkli daire)
