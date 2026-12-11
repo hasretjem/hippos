@@ -6,7 +6,7 @@ import { dekupeYukle, fotoYukle, webAktif, webAyarKaydet } from './webApi';
 import Surukle from './Surukle';
 import {
   MALZEME_GRUPLARI, SITE_VARSAYILAN, WEB_KATEGORILER, boyAdi, gecerliYer, katAltlari, boyAyari, boyCiftleri, boyFiyati, byoOlustur, guncelOlmayanlar,
-  grupRengi, grupTahmin, noktaTemizle, olIcecekleri, siraliKategoriler, siteAyari, tabakOlustur, urunToplami, varsayilanYer, yuvarla5,
+  grupRengi, grupTahmin, malzemeFotoAnahtari, noktaTemizle, olIcecekleri, siraliKategoriler, siteAyari, tabakOlustur, urunToplami, varsayilanYer, yuvarla5,
 } from './webMenu';
 
 // Malzeme fotoğrafı önizlemesi: arka planı silinmişse grup renginde daire (sitedeki gibi)
@@ -22,7 +22,7 @@ function MalzemeFoto({ ay, ad, adas, buyuk }) {
     </span>
   );
 }
-const malzAd = (x) => String(x || '').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
+const malzAd = (x) => malzemeFotoAnahtari(x);
 
 // Sıralama için satırın fiyatı (Hippos ürünü / platform içeceği / online sandviçin küçük ekmek fiyatı)
 const satirFiyati = (x) => Number(x.es ? x.es.kucuk.fiyat : x.ol ? (x.fiyatlar?.[0]?.fiyat || x.fiyatlar?.[1]?.fiyat) : x.p?.fiyat) || 0;

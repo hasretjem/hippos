@@ -87,8 +87,10 @@ function malzemeGorsel(ay, ad) {
 }
 // Aynı adlı malzeme (Kendi Sandviçini Yap ↔ Kendi Tabağını Yap) tek fotoğrafla yetinsin:
 // fotoğrafı olmayan, fotoğrafı olan adaşından alır.
+// Parantez içi porsiyon bilgisi ("Eski Kaşar (Dilim)") eşleştirmede yok sayılır
+export const malzemeFotoAnahtari = (ad) => String(ad || '').replace(/\(.*?\)/g, ' ').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
 export function malzemeFotoPaylas(...listeler) {
-  const ad = (m) => String(m.ad || '').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
+  const ad = (m) => malzemeFotoAnahtari(m.ad);
   const kaynak = new Map();
   listeler.flat().forEach((m) => { if (m.foto && !kaynak.has(ad(m))) kaynak.set(ad(m), m); });
   listeler.flat().forEach((m) => {
@@ -120,6 +122,8 @@ const kucult = (s) => s.toLocaleLowerCase('tr-TR');
 export const eslesmeAnahtari = (temiz) => kucult(temiz).split(' ').map((w) => KELIME_DUZELT[w] || w).sort().join(' ');
 export const guzelAd = (temiz) => kucult(temiz).split(' ').map((w) => KELIME_DUZELT[w] || w).map((w, i) => (i === 0 ? w.charAt(0).toLocaleUpperCase('tr-TR') + w.slice(1) : w)).join(' ');
 
+// Her kelimenin ilk harfi büyük ("Burger (Çedar) Peyniri")
+export const kelimeBuyuk = (s) => String(s || '').split(' ').map((w) => w.replace(/^(\(?)(\p{L})/u, (_, a, b) => a + b.toLocaleUpperCase('tr-TR'))).join(' ');
 export function byoOlustur(products, ayarlar = {}) {
   const ham = products.filter((p) => aktif(p) && p.kategori === 'SOĞUK SANDVİÇ' && /^(BÜYÜK|Küçük) Sandviç$/i.test(p.altKategori || ''));
   const gruplar = new Map();
@@ -130,7 +134,9 @@ export function byoOlustur(products, ayarlar = {}) {
     const anahtar = eslesmeAnahtari(temiz);
     const ekmek = /ekmek/i.test(temiz);
     const boy = buyukMu(p.altKategori) ? 'buyuk' : 'normal';
-    const g = gruplar.get(anahtar) || { anahtar, ad: guzelAd(temiz), ekmek, fiyat: {}, id: {}, sira: Infinity };
+    // Görünen ad: Menü Düzenleme'deki satış adı (ekmeklerde "Büyük Beyaz" gibi boy içerdiği için temizlenmiş ad)
+    const gorunen = !ekmek && p.satisAdi && noktaTemizle(p.satisAdi).trim() ? noktaTemizle(p.satisAdi).trim() : guzelAd(temiz);
+    const g = gruplar.get(anahtar) || { anahtar, ad: kelimeBuyuk(gorunen), ekmek, fiyat: {}, id: {}, sira: Infinity };
     if (g.id[boy] == null) {
       g.id[boy] = p.id;
       g.fiyat[boy] = Number(p.fiyat) || 0;
