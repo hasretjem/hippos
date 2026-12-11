@@ -49,7 +49,7 @@ export function varsayilanYer(p) {
 }
 
 // Menü yapısı değişince artır: eski kodla açık kalmış kasa sekmeleri yeni menünün üstüne yazmaz, kendini yeniler.
-export const MENU_SURUMU = 3;
+export const MENU_SURUMU = 4;
 
 // ---- Malzeme grupları: arka planı silinmiş (dekupe) malzeme fotoğrafı sitede bu renkte dairede durur ----
 export const MALZEME_GRUPLARI = [
