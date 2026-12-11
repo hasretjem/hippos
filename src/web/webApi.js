@@ -53,8 +53,11 @@ export async function fotoKucult(dosya, enUzun = 1200) {
 // ürün kenarlarına göre kırpılıp kare, şeffaf PNG/WebP yapılır. Site bunu grup renginde daireye koyar.
 export async function dekupeEt(dosya, enUzun = 600, durum) {
   durum?.('Arka plan siliniyor… (ilk seferde biraz sürer)');
+  // Önce tarayıcının kendi resim okuyucusuyla açıp PNG'ye çeviriyoruz: bazı telefon fotoğrafları
+  // (HEIC, garip etiketli JPEG) doğrudan verilince "could not be decoded" hatası veriyor; küçültmek de belleği korur.
+  const giris = await pngYap(dosya, 1280);
   const { removeBackground } = await import('@imgly/background-removal');
-  const blob = await removeBackground(dosya, { model: 'isnet_fp16', output: { format: 'image/png' } });
+  const blob = await removeBackground(giris, { model: 'isnet_fp16', output: { format: 'image/png' } });
   durum?.('Kırpılıyor…');
   const url = URL.createObjectURL(blob);
   try {
@@ -79,6 +82,24 @@ export async function dekupeEt(dosya, enUzun = 600, durum) {
     const bl = (t, q) => new Promise((ok) => c.toBlob(ok, t, q));
     let b = await bl('image/webp', 0.86);
     if (!b || b.type !== 'image/webp') b = await bl('image/png');
+    return b;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+async function pngYap(dosya, enUzun) {
+  const url = URL.createObjectURL(dosya);
+  try {
+    const img = await new Promise((ok, hata) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => hata(new Error('Bu fotoğraf açılamadı. JPEG ya da PNG olarak kaydedip tekrar dene.')); i.src = url; });
+    const oran = Math.min(1, enUzun / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * oran);
+    c.height = Math.round(img.naturalHeight * oran);
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    const b = await new Promise((ok) => c.toBlob(ok, 'image/png'));
+    if (!b) throw new Error('Fotoğraf hazırlanamadı');
     return b;
   } finally {
     URL.revokeObjectURL(url);
