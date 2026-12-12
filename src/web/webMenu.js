@@ -3,11 +3,11 @@
 // "Web Menü" sayfasından girilir ve web_urun_ayar'da tutulur; anahtar 'p:<ürün id>'.
 
 export const WEB_KATEGORILER = [
-  { key: 'kahvalti', ad: 'Kahvaltı', altlar: [['yap', 'Kendi Tabağını Yap'], ['tabak', 'Hazır Tabaklar'], ['omlet', 'Omletler'], ['sahanda', 'Sahanda Yumurtalar'], ['menemen', 'Menemenler']] },
+  { key: 'kahvalti', ad: 'Kahvaltı', altlar: [['yap', 'Kendi Tabağını Yap'], ['tabak', 'Hazır Tabaklar']] },
+  { key: 'sahanda', ad: 'Sahanda & Omlet', altlar: [['omlet', 'Omletler'], ['sahanda', 'Sahanda Yumurtalar'], ['menemen', 'Menemenler']] },
   { key: 'sandvic', ad: 'Sandviç', altlar: [['yap', 'Kendi Sandviçini Yap'], ['hazir', 'Sandviçler'], ['yanina', 'Yanına']] },
   { key: 'sicak', ad: 'Sıcak Yemekler', altlar: [['corba', 'Çorba'], ['sicak', 'Sıcak Yemekler'], ['yardimci', 'Yardımcı Yemekler'], ['zeytinyagli', 'Zeytinyağlılar'], ['tatli', 'Tatlılar']] },
   { key: 'salata', ad: 'Salatalar', altlar: [] },
-  { key: 'tatli', ad: 'Tatlılar', altlar: [] },
   { key: 'icecek', ad: 'İçecekler', altlar: [['soguk', 'Soğuk'], ['sicak', 'Sıcak']] },
 ];
 const YEMEK_KATLARI = new Set(['sicak', 'salata']);
@@ -24,9 +24,9 @@ export function varsayilanYer(p) {
   const a = p.altKategori || '';
   if (k === 'KAHVALTI' && a === 'Kahvaltı Tabağı') return ['kahvalti', 'tabak'];
   if (k === 'SICAK YUMURTA') {
-    if (a === 'Omlet') return ['kahvalti', 'omlet'];
-    if (a === 'Sahanda Yumurta') return ['kahvalti', 'sahanda'];
-    if (a === 'Menemen' || a === 'Melemen') return ['kahvalti', 'menemen'];
+    if (a === 'Omlet') return ['sahanda', 'omlet'];
+    if (a === 'Sahanda Yumurta') return ['sahanda', 'sahanda'];
+    if (a === 'Menemen' || a === 'Melemen') return ['sahanda', 'menemen'];
   }
   // Sandviçler artık Online Sipariş'teki sandviçlerden gelir; Hippos'un sandviç ürünleri
   // (menü / sıcak / tatlı sandviç, yanına) varsayılan olarak sitede yok — Web Menü'den tek tek eklenebilir.
@@ -49,7 +49,7 @@ export function varsayilanYer(p) {
 }
 
 // Menü yapısı değişince artır: eski kodla açık kalmış kasa sekmeleri yeni menünün üstüne yazmaz, kendini yeniler.
-export const MENU_SURUMU = 4;
+export const MENU_SURUMU = 5;
 
 // ---- Malzeme grupları: arka planı silinmiş (dekupe) malzeme fotoğrafı sitede bu renkte dairede durur ----
 export const MALZEME_GRUPLARI = [
@@ -205,12 +205,21 @@ export function katAltlari(k, ayarlar = {}) {
 }
 export function siraliKategoriler(ayarlar = {}) {
   const sr = ayarlar.siralama || {};
-  return siraUygula(WEB_KATEGORILER, sr.kategoriler, (k) => k.key)
+  let katSira = sr.kategoriler;
+  if (Array.isArray(katSira) && !katSira.includes('sahanda')) {
+    const i = katSira.indexOf('kahvalti');
+    katSira = [...katSira.slice(0, i + 1), 'sahanda', ...katSira.slice(i + 1)];
+  }
+  return siraUygula(WEB_KATEGORILER, katSira, (k) => k.key)
     .map((k) => ({ ...k, altlar: siraUygula(katAltlari(k, ayarlar), sr.altlar?.[k.key], (a) => a[0]) }));
 }
 // Ürünün alt kategorisi silinmişse (ya da hiç yoksa) kategorinin ilk alt kategorisine düşer
+// 12 Aralık: omlet/sahanda/menemen Kahvaltı'dan "Sahanda & Omlet"e, ayrı Tatlılar kategorisi Sıcak Yemekler'e taşındı
+const ESKI_ALT = { omlet: 1, sahanda: 1, menemen: 1 };
 export function gecerliYer(yer, kategoriler) {
   if (!yer) return yer;
+  if (yer[0] === 'tatli') yer = ['sicak', 'tatli'];
+  else if (yer[0] === 'kahvalti' && ESKI_ALT[yer[1]]) yer = ['sahanda', yer[1]];
   const k = kategoriler.find((x) => x.key === yer[0]);
   if (!k) return null;
   const altlar = k.altlar.filter((a) => a[0] !== 'yap');
@@ -282,6 +291,23 @@ export const SITE_VARSAYILAN = {
   odemeler: ['nakit', 'kart', 'pluxee', 'multinet', 'edenred', 'setcard', 'metropol', 'tokenflex'],
   bannerGunun: true, bannerYap: true, bannerTabak: true, bannerMetin: '',
   yemekSaati: '10:00',
+  // Ana sayfa: saate göre büyük kartta öne çıkan kategori (her dilim kendi başlangıç saatinden bir sonrakine kadar).
+  // 'sicak' seçiliyse ve mutfak o gün menüyü göndermediyse yedek kategori öne çıkar. 'serit' = en alttaki ince kart.
+  oneCikan: [
+    { bas: '08:00', kat: 'kahvalti' },
+    { bas: '11:00', kat: 'sicak', yedek: 'sandvic' },
+    { bas: '15:00', kat: 'sandvic' },
+  ],
+  serit: 'icecek',
+};
+// Ana sayfa kartlarının alt başlığı (Web Menü'de kategori kutusuna tıklayıp değiştirilebilir)
+export const KAT_ALT_BASLIK = {
+  kahvalti: 'Hazır tabaklar, kendi tabağın',
+  sahanda: 'Omlet, menemen, sahanda',
+  sandvic: 'Küçük ya da büyük ekmek',
+  sicak: 'Bugün mutfakta ne var?',
+  salata: 'Küçük ya da büyük boy',
+  icecek: 'Yanına bir içecek?',
 };
 // ---- Tükendi (sadece site) ve mutfak menüsü günü ----
 // ayarlar.tukendi = { [hippos ürün id]: 'YYYY-MM-DD' } — site yalnızca bugünün tarihlilerini tükendi sayar (sabah kendiliğinden açılır)
@@ -510,7 +536,7 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
   // Web Menü'de sürükleyerek verilen sıra; sıralanmamışlar Hippos menü sırasıyla sona
   const sr = ayarlar.siralama || {};
   const rank = (u) => {
-    const l = sr.urunler?.[`${u.kat}/${u.alt || '_'}`] || [];
+    const l = sr.urunler?.[`${u.kat}/${u.alt || '_'}`] || (u.kat === 'sahanda' ? sr.urunler?.[`kahvalti/${u.alt}`] : null) || [];
     const i = l.indexOf(u.key);
     const ince = i >= 0 ? i : 10000 + u.sira;
     // Sıcak yemekler: önce Günün Menüsü sırası (görselle aynı), aynı numaralılar Web Menü'de sürüklenen sırayla
@@ -529,7 +555,8 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
     const altlar = k.altlar
       .filter(([a]) => (a === 'yap' ? (k.key === 'kahvalti' ? tabak.malzemeler.length > 0 : byo.ekmekler.length > 0) : urunler.some((u) => u.kat === k.key && u.alt === a)))
       .map(([key, ad]) => ({ key, ad }));
-    return { key: k.key, ad: k.ad, altlar, foto: ayarlar[`kat:${k.key}`]?.foto || null };
+    const ka = ayarlar[`kat:${k.key}`] || {};
+    return { key: k.key, ad: k.ad, altlar, foto: ka.foto || null, altBaslik: ka.altBaslik || KAT_ALT_BASLIK[k.key] || '' };
   }).filter((k) => k.altlar.some((a) => a.key === 'yap') || urunler.some((u) => u.kat === k.key));
 
   // Alt kategorisi olmayan kategorilerde ürünün alt'ı boş kalır

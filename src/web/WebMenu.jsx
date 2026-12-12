@@ -5,7 +5,7 @@ import './webMenu.css';
 import { dekupeYukle, fotoYukle, webAktif, webAyarKaydet } from './webApi';
 import Surukle from './Surukle';
 import {
-  MALZEME_GRUPLARI, SITE_VARSAYILAN, WEB_KATEGORILER, boyAdi, gecerliYer, katAltlari, boyAyari, boyCiftleri, boyFiyati, byoOlustur, guncelOlmayanlar,
+  KAT_ALT_BASLIK, MALZEME_GRUPLARI, SITE_VARSAYILAN, WEB_KATEGORILER, boyAdi, gecerliYer, katAltlari, boyAyari, boyCiftleri, boyFiyati, byoOlustur, guncelOlmayanlar,
   grupRengi, grupTahmin, malzemeFotoAnahtari, noktaTemizle, olIcecekleri, siraliKategoriler, siteAyari, tabakOlustur, urunToplami, varsayilanYer, yuvarla5,
 } from './webMenu';
 
@@ -496,6 +496,24 @@ function SiteAyarlari({ site, kapat, kaydet }) {
           <label>Kapanış saati<input type="time" value={a.kapanis} onChange={(e) => set('kapanis', e.target.value)} /></label>
         </div>
         <label>Sıcak yemekler kaçta hazır olur? (mutfak menüyü gönderene kadar sitede “saat … gibi tekrar bakın” yazar)<input type="time" value={a.yemekSaati || '10:00'} onChange={(e) => set('yemekSaati', e.target.value)} /></label>
+        <span className="wm-etiket">Ana sayfada saate göre öne çıkan kategori (büyük kart)</span>
+        {(a.oneCikan || []).map((d, i) => (
+          <div key={i} className="wm-one-satir">
+            <input type="time" value={d.bas} onChange={(e) => set('oneCikan', a.oneCikan.map((x, j) => (j === i ? { ...x, bas: e.target.value } : x)))} />
+            <span>itibaren</span>
+            <select value={d.kat} onChange={(e) => set('oneCikan', a.oneCikan.map((x, j) => (j === i ? { ...x, kat: e.target.value, yedek: e.target.value === 'sicak' ? (x.yedek || 'sandvic') : undefined } : x)))}>
+              {WEB_KATEGORILER.map((k) => <option key={k.key} value={k.key}>{k.ad}</option>)}
+            </select>
+            <button className="wm-kucuk-btn" title="Sil" onClick={() => set('oneCikan', a.oneCikan.filter((_, j) => j !== i))}><X size={14} /></button>
+          </div>
+        ))}
+        <button className="wm-kucuk-btn" onClick={() => set('oneCikan', [...(a.oneCikan || []), { bas: '17:00', kat: 'sandvic' }].sort((x, y) => x.bas.localeCompare(y.bas)))}><Plus size={14} /> Saat dilimi ekle</button>
+        <small className="wm-aciklama">Sıcak Yemekler seçili dilimde mutfak o gün menüyü göndermediyse Sandviç öne çıkar.</small>
+        <label>En alttaki ince şerit kartı
+          <select value={a.serit || 'icecek'} onChange={(e) => set('serit', e.target.value)}>
+            {WEB_KATEGORILER.map((k) => <option key={k.key} value={k.key}>{k.ad}</option>)}
+          </select>
+        </label>
         <label>WhatsApp numarası (90 ile)<input inputMode="numeric" value={a.whatsapp} onChange={(e) => set('whatsapp', e.target.value.replace(/\D/g, ''))} /></label>
         <label>Ödeme yöntemleri
           <div className="wm-odemeler">
@@ -574,7 +592,9 @@ function Duzenle({ secili, ayar, tumUrunler, products, byId, sablonlar = [], kat
   const [yukleniyor, setYukleniyor] = useState(false);
   const [durum, setDurum] = useState('');
   const malzeme = secili.tur === 'malzeme';
-  const [dekupeIste, setDekupeIste] = useState(() => !malzeme || ayar.dekupe !== false);
+  const katKart = secili.tur === 'kat';
+  const dekupeOlur = malzeme || katKart;
+  const [dekupeIste, setDekupeIste] = useState(() => !dekupeOlur || ayar.dekupe !== false);
   const [a, setA] = useState(() => ({ ...ayar, ...(secili.yeniKat && !ayar.kat ? { kat: secili.yeniKat } : {}) }));
   const [kayitta, setKayitta] = useState(false);
   const [hata, setHata] = useState('');
@@ -625,38 +645,43 @@ function Duzenle({ secili, ayar, tumUrunler, products, byId, sablonlar = [], kat
                   setYukleniyor(true);
                   setHata('');
                   try {
-                    if (malzeme && dekupeIste) {
-                      const yol = await dekupeYukle(f, setDurum);
+                    if (dekupeOlur && dekupeIste) {
+                      const yol = await dekupeYukle(f, setDurum, katKart ? 900 : 600);
                       setA((x) => ({ ...x, foto: yol, dekupe: true }));
                     } else {
                       const yol = await fotoYukle(f, malzeme ? 600 : 1200);
-                      setA((x) => ({ ...x, foto: yol, dekupe: malzeme ? false : undefined }));
+                      setA((x) => ({ ...x, foto: yol, dekupe: dekupeOlur ? false : undefined }));
                     }
                   } catch (er) { setHata(er.message || 'Yüklenemedi'); } finally { setYukleniyor(false); setDurum(''); }
                 }} />
               </label>
               {a.foto && <button className="wm-kucuk-btn" onClick={() => setA((x) => ({ ...x, foto: '', dekupe: undefined }))}><X size={16} /> Kaldır</button>}
-              {malzeme && a.foto && !a.dekupe && (
+              {dekupeOlur && a.foto && !a.dekupe && (
                 <button className="wm-kucuk-btn" disabled={yukleniyor} onClick={async () => {
                   setYukleniyor(true); setHata('');
                   try {
                     const r = await fetch(fotoAdres(a.foto));
                     if (!r.ok) throw new Error('Mevcut fotoğraf indirilemedi');
-                    const yol = await dekupeYukle(await r.blob(), setDurum);
+                    const yol = await dekupeYukle(await r.blob(), setDurum, katKart ? 900 : 600);
                     setA((x) => ({ ...x, foto: yol, dekupe: true }));
                     setDekupeIste(true);
                   } catch (er) { setHata(er.message || 'Arka plan silinemedi'); } finally { setYukleniyor(false); setDurum(''); }
                 }}>Bu fotoğrafın arka planını sil</button>
               )}
-              {malzeme && (
+              {dekupeOlur && (
                 <label className="wm-onay">
-                  <input type="checkbox" checked={dekupeIste} disabled={yukleniyor} onChange={(e) => setDekupeIste(e.target.checked)} /> Arka planı sil (renkli daire)
+                  <input type="checkbox" checked={dekupeIste} disabled={yukleniyor} onChange={(e) => setDekupeIste(e.target.checked)} /> {katKart ? 'Arka planı sil (dekupe, kartın sağ altına oturur)' : 'Arka planı sil (renkli daire)'}
                 </label>
               )}
-              <small className="wm-aciklama">{malzeme && dekupeIste ? 'Beyaz zeminli fotoğraf seç; arka plan otomatik silinir, ürün ortalanır. İlk seferde ~1 dk sürebilir.' : `JPEG/PNG seç; otomatik küçültülür. ${secili.tur === 'kat' ? 'İdeal: dikey 3:4.' : 'İdeal: kare, ürün ortada.'}`}</small>
+              <small className="wm-aciklama">{dekupeOlur && dekupeIste ? 'Beyaz ya da sade zeminli fotoğraf seç; arka plan otomatik silinir. İlk seferde ~1 dk sürebilir.' : `JPEG/PNG seç; otomatik küçültülür. ${katKart ? 'Ana sayfa kartının sağ altında durur; arka planı şeffaf (dekupe) olmalı.' : 'İdeal: kare, ürün ortada.'}`}</small>
             </div>
           </div>
         </div>
+        {katKart && (
+          <label>Ana sayfa kartındaki alt başlık
+            <input value={a.altBaslik ?? ''} onChange={(e) => set('altBaslik', e.target.value)} placeholder={KAT_ALT_BASLIK[secili.key.replace(/^kat:/, '')] || 'Kısa, bir satır'} maxLength={40} />
+          </label>
+        )}
         {malzeme && (
           <label>Daire rengi (malzeme grubu)
             <select value={a.grup || ''} onChange={(e) => set('grup', e.target.value || undefined)}>

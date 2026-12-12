@@ -119,3 +119,9 @@
 .wm-foto.dekupe, .wm-onizleme-kap.dekupe { border-color: transparent; }
 .wm-foto.dekupe img, .wm-onizleme-kap.dekupe img { object-fit: contain; padding: 5%; box-sizing: border-box; }
 .wm-foto.adas img { opacity: .55; }
+
+/* Site ayarları: saate göre öne çıkan kategori */
+.wm-one-satir { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.wm-one-satir input[type=time] { width: 110px; }
+.wm-one-satir span { color: #6b7280 !important; font-size: 13px; }
+.wm-one-satir select { flex: 1; }

@@ -129,8 +129,8 @@ async function blobGonder(b) {
   if (!r.ok || !v?.yol) throw new Error(v?.hata || (r.status === 404 ? 'Fotoğraf deposu henüz kurulmadı' : `Yüklenemedi (${r.status})`));
   return v.yol;
 }
-export async function dekupeYukle(dosya, durum) {
-  const b = await dekupeEt(dosya, 600, durum);
+export async function dekupeYukle(dosya, durum, enUzun = 600) {
+  const b = await dekupeEt(dosya, enUzun, durum);
   durum?.('Yükleniyor…');
   return blobGonder(b);
 }
