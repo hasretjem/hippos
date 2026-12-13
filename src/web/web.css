@@ -131,3 +131,5 @@
 .web-tukendi-uyari { margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: #FEE2E2; color: #B91C1C !important; font-weight: 800; font-size: 13px; animation: webTkYanip 1.4s ease-in-out infinite; }
 .web-tukendi-uyari-ic { color: #B91C1C !important; }
 @keyframes webTkYanip { 50% { background: #FECACA; } }
+.web-firin-not { margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: #E9F5EE; color: #1B5238 !important; font-weight: 800; font-size: 13px; }
+.web-firin-ic { color: #1B5238 !important; }

@@ -17,6 +17,7 @@ import useIsMobile, { panoyaKopyala } from '../../hooks/useIsMobile';
 import { bugunAnahtar, trTarih, odemeSecimiGecerli } from '../../utils/odemeTarihi';
 import '../../components/bosvar/bosvar.css';
 import OnlineSatis from '../OnlineSiparis/OnlineSatis';
+import { ekmekUrunuMu } from '../../web/webMenu';
 import OnlineFis from '../OnlineSiparis/OnlineFis';
 import { ONLINE_KATEGORI, ONLINE_ETIKET, kurus, netDagit, notaSiparisNoEkle, onlineFiyatla, onlineOzet, siparisNoBul } from '../OnlineSiparis/olSatis';
 
@@ -24,6 +25,9 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   // Perpa Sandviç sitesi: ürün düğmesine basılı tut / sağ tık → tükendi (kasada satış serbest)
   const webTk = (p) => (data.web?.aktif ? data.web.tukendi(p) : false);
   const webTkDegis = data.web?.aktif ? data.web.tukendiDegis : null;
+  // Ekmeklerde süreli tükendi (⏱ 5/10/15/20 dk)
+  const webSure = (p) => (data.web?.aktif && data.web.tukendiSureVer && ekmekUrunuMu(p) ? data.web.tukendiSureVer : null);
+  const webKalan = (p) => (data.web?.aktif && data.web.tukendiKalanDk ? data.web.tukendiKalanDk(p) : null);
   const {
     products,
     favorites,
@@ -1248,6 +1252,8 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                                   product={product}
                                   tukendi={webTk(product)}
                                   onTukendi={webTkDegis}
+                                  onSure={webSure(product)}
+                                  kalanDk={webKalan(product)}
                                   category={getCategoryFor(product)}
                                   isFav={favorites.includes(product.id)}
                                   onAdd={addProductToOrder}
@@ -1297,6 +1303,8 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                               product={product}
                               tukendi={webTk(product)}
                               onTukendi={webTkDegis}
+                              onSure={webSure(product)}
+                              kalanDk={webKalan(product)}
                               category={getCategoryFor(product)}
                               isFav={favorites.includes(product.id)}
                               onAdd={addProductToOrder}
@@ -1322,6 +1330,8 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                           product={product}
                                   tukendi={webTk(product)}
                                   onTukendi={webTkDegis}
+                                  onSure={webSure(product)}
+                                  kalanDk={webKalan(product)}
                           category={getCategoryFor(product)}
                           isFav={favorites.includes(product.id)}
                           onAdd={addProductToOrder}

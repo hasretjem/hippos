@@ -314,11 +314,21 @@ export const KAT_ALT_BASLIK = {
 // ayarlar.mutfak = { tarih: 'YYYY-MM-DD' } — mutfak o gün menüyü gönderdi mi
 export const bugunTarih = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
 export const tukendiId = (p) => String(p?.isAzVariant && p.parentId != null ? p.parentId : p?.id);
+// ayarlar.tukendiSure = { [id]: ms } — süreli tükendi (ekmekler): o an gelince kendiliğinden açılır
+export const tkAktif = (tarih, bitis) => tarih === bugunTarih() && !(bitis && Date.now() >= bitis);
 export function tukendiMi(ayarlar, p) {
   if (!p) return false;
-  const t = ayarlar?.tukendi || {};
-  return t[tukendiId(p)] === bugunTarih();
+  const id = tukendiId(p);
+  return tkAktif((ayarlar?.tukendi || {})[id], (ayarlar?.tukendiSure || {})[id]);
 }
+// Süreli tükendide kalan ms (yoksa null)
+export function tukendiKalan(ayarlar, p) {
+  if (!tukendiMi(ayarlar, p)) return null;
+  const b = (ayarlar?.tukendiSure || {})[tukendiId(p)];
+  return b ? Math.max(0, b - Date.now()) : null;
+}
+// Kasadaki ekmek ürünleri (Soğuk Sandviç › Büyük/Küçük Sandviç içindeki "… Ekmek"): süreli tükendi verilebilir
+export const ekmekUrunuMu = (p) => !!p && p.kategori === 'SOĞUK SANDVİÇ' && /^(BÜYÜK|Küçük) Sandviç$/i.test(p.altKategori || '') && /ekmek/i.test(p.ad || '') && !/menü/i.test(p.ad || '');
 
 export const siteAyari = (ayarlar = {}) => ({ ...SITE_VARSAYILAN, ...(ayarlar.site || {}) });
 
@@ -540,11 +550,16 @@ export const EKMEK_KARTLARI = [
 const ekmekTuru = (e) => (/kepek|tah[ıi]l/i.test(`${e?.key || ''} ${e?.ad || ''}`) ? 'kepek' : 'beyaz');
 export function ekmekKartlariOlustur(byo, ayarlar = {}) {
   const ay = ayarlar.ekmekKartlari || {};
+  const tk = ayarlar.tukendi || {};
+  const sure = ayarlar.tukendiSure || {};
   return EKMEK_KARTLARI.map((k) => {
     const e = (byo?.ekmekler || []).find((x) => ekmekTuru(x) === k.tur && x.id?.[k.boy] != null);
     const a = ay[k.kod] || {};
     if (a.gizli) return null;
-    return { kod: k.kod, boy: k.boy, ekmekKey: e?.key || null, ad: a.ad || k.ad, kisa: a.kisa || k.kisa, foto: a.foto || null };
+    // Kasada ekmek düğmesine basılı tutunca tükendi; süre verildiyse sitede geri sayım
+    const id = e?.id?.[k.boy] != null ? String(e.id[k.boy]) : null;
+    const tkBilgi = id && tk[id] ? { tukendi: tk[id], ...(sure[id] ? { tukendiBitis: sure[id] } : {}) } : {};
+    return { kod: k.kod, boy: k.boy, ekmekKey: e?.key || null, ad: a.ad || k.ad, kisa: a.kisa || k.kisa, foto: a.foto || null, ...tkBilgi };
   }).filter(Boolean);
 }
 
@@ -555,6 +570,8 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
   const katListesi = siraliKategoriler(ayarlar);
   const tkHarita = ayarlar.tukendi || {};
   const tkTarih = (...ids) => ids.filter((i) => i != null).map((i) => tkHarita[String(i)]).filter(Boolean).sort().pop() || null;
+  const tkSure = ayarlar.tukendiSure || {};
+  const tkBitis = (...ids) => ids.filter((i) => i != null).map((i) => tkSure[String(i)]).filter(Boolean).sort().pop() || undefined;
   products.forEach((p) => {
     if (!aktif(p)) return;
     const es = esler.get(String(p.id));
@@ -593,6 +610,7 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
       sira: Number((es ? es.kucuk : p).menuSirasi) || 0,
       gm: p.kategori === 'YEMEKLER' && p.gununMenusuSira != null ? Number(p.gununMenusuSira) : null,
       tukendi: tkTarih(p.id, es?.kucuk?.id),
+      tukendiBitis: tkBitis(p.id, es?.kucuk?.id),
     });
   });
   if (ol && ayarlar['kat:icecek']?.olIcecek !== false) {
@@ -811,15 +829,32 @@ export function kahvaltiFiyatSirasi(menu, siralama = {}) {
   return { ...siralama, urunler, kahvaltiFiyat1: true };
 }
 
+// Siparişteki kalemlerin ekmek kartları
+function siparisEkmekleri(siparis, menu) {
+  const kartlar = menu?.ekmekKartlari || [];
+  return (Array.isArray(siparis?.kalemler) ? siparis.kalemler : []).filter((k) => k?.ekmek).map((k) => ({
+    k, e: kartlar.find((x) => (k.ekmek.kod ? x.kod === k.ekmek.kod : x.ekmekKey === k.ekmek.key && x.boy === k.boy)),
+  })).filter((x) => x.e);
+}
+// Siparişte fırından çıkmasını bekleyen (süreli tükendi) ekmekler: [{ ad, dk }] — sipariş ekmek çıkınca gönderilir
+export function siparisFirindakiEkmekler(siparis, menu) {
+  const m = new Map();
+  siparisEkmekleri(siparis, menu).forEach(({ e }) => {
+    if (e.tukendiBitis && tkAktif(e.tukendi, e.tukendiBitis)) m.set(e.kod, { ad: e.kisa, dk: Math.max(1, Math.ceil((e.tukendiBitis - Date.now()) / 60000)) });
+  });
+  return [...m.values()];
+}
+
 // Bekleyen bir web siparişinde bugün tükendi işaretlenmiş ürünlerin adları (kasada uyarı için)
 export function siparisTukenenler(siparis, menu) {
   if (!menu || !siparis) return [];
-  const bugun = bugunTarih();
   const tk = new Map();
-  (menu.urunler || []).forEach((u) => { if (u.tukendi === bugun) tk.set(u.key, u.ad); });
-  (menu.tabak?.malzemeler || []).forEach((m) => { if (m.tukendi === bugun) tk.set(m.key, m.ad); });
-  if (!tk.size) return [];
+  (menu.urunler || []).forEach((u) => { if (tkAktif(u.tukendi, u.tukendiBitis)) tk.set(u.key, u.ad); });
+  (menu.tabak?.malzemeler || []).forEach((m) => { if (tkAktif(m.tukendi, m.tukendiBitis)) tk.set(m.key, m.ad); });
+  // Tükenen ekmek (süresiz): online sandviçte ekmek kodu, kendi sandviçinde ekmek + boy. Süreli olan "fırında" sayılır.
   const adlar = new Set();
+  siparisEkmekleri(siparis, menu).forEach(({ e }) => { if (tkAktif(e.tukendi, e.tukendiBitis) && !e.tukendiBitis) adlar.add(`${e.kisa} ekmek`); });
+  if (!tk.size) return [...adlar];
   const gez = (x, d = 0) => {
     if (!x || typeof x !== 'object' || d > 5) return;
     if (Array.isArray(x)) { x.forEach((y) => gez(y, d + 1)); return; }

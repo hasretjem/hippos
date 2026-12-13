@@ -2,7 +2,7 @@
 // Ayrıca kasadaki ürünler değişince web menüsünü (birkaç saniye bekleyip) yeniden yayınlar.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { webAktif, webAyarKaydet, webAyarlar, webBekleyenler, webKarar, webMenuOku, webMenuYayinla, webPaketAc, webSustur } from './webApi';
-import { bugunTarih, kahvaltiFiyatSirasi, siparisiKalemlereCevir, siparisNotu, siparisTukenenler, tukendiId, tukendiMi, webMenuOlustur } from './webMenu';
+import { bugunTarih, kahvaltiFiyatSirasi, siparisFirindakiEkmekler, siparisiKalemlereCevir, siparisNotu, siparisTukenenler, tukendiId, tukendiKalan, tukendiMi, webMenuOlustur } from './webMenu';
 import { olYukle } from '../pages/OnlineSiparis/olVeri';
 
 const SORMA_ARALIGI = 8000;
@@ -93,27 +93,48 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
     const t = setInterval(async () => {
       try {
         const y = (await webAyarlar()) || {};
-        setAyarlar((a) => (a && JSON.stringify(a.tukendi || {}) === JSON.stringify(y.tukendi || {}) && JSON.stringify(a.mutfak || {}) === JSON.stringify(y.mutfak || {}) ? a : { ...(a || {}), tukendi: y.tukendi, mutfak: y.mutfak }));
+        setAyarlar((a) => (a && JSON.stringify(a.tukendi || {}) === JSON.stringify(y.tukendi || {}) && JSON.stringify(a.tukendiSure || {}) === JSON.stringify(y.tukendiSure || {}) && JSON.stringify(a.mutfak || {}) === JSON.stringify(y.mutfak || {}) ? a : { ...(a || {}), tukendi: y.tukendi, tukendiSure: y.tukendiSure, mutfak: y.mutfak }));
       } catch { /* ağ yoksa sonra */ }
     }, 30000);
     return () => clearInterval(t);
   }, [calis]);
 
   // ---- Tükendi (sadece Perpa Sandviç sitesi; kasada satış serbest). Sabah kendiliğinden açılır. ----
+  // dk verilirse süreli tükendi (ekmekler): o kadar dakika sonra sitede kendiliğinden açılır. dk === 0: süreyi kaldır.
+  const tkKaydet = (a, id, durum, dk) => {
+    const bugun = bugunTarih();
+    const simdi = Date.now();
+    const tk = {};
+    const sure = {};
+    Object.entries(a?.tukendi || {}).forEach(([k, v]) => { if (v === bugun) tk[k] = v; });
+    Object.entries(a?.tukendiSure || {}).forEach(([k, v]) => { if (tk[k] && v > simdi) sure[k] = v; });
+    // Süresi dolmuş tükendiler de temizlenir
+    Object.keys(tk).forEach((k) => { if ((a?.tukendiSure || {})[k] && !sure[k]) delete tk[k]; });
+    if (durum) tk[id] = bugun; else { delete tk[id]; delete sure[id]; }
+    if (durum && dk > 0) sure[id] = simdi + dk * 60000;
+    if (durum && dk === 0) delete sure[id];
+    webAyarKaydet('tukendi', tk).catch((e) => console.error('tükendi kaydedilemedi:', e.message));
+    webAyarKaydet('tukendiSure', sure).catch((e) => console.error('tükendi süresi kaydedilemedi:', e.message));
+    return { ...(a || {}), tukendi: tk, tukendiSure: sure };
+  };
   const tukendiDegis = useCallback((p) => {
     if (!p) return;
-    const id = tukendiId(p);
-    const bugun = bugunTarih();
-    setAyarlar((a) => {
-      const eski = a?.tukendi || {};
-      const yeni = {};
-      Object.entries(eski).forEach(([k, v]) => { if (v === bugun) yeni[k] = v; });
-      if (yeni[id]) delete yeni[id]; else yeni[id] = bugun;
-      webAyarKaydet('tukendi', yeni).catch((e) => console.error('tükendi kaydedilemedi:', e.message));
-      return { ...(a || {}), tukendi: yeni };
-    });
-  }, []);
-  const tukendi = useCallback((p) => tukendiMi(ayarlar, p), [ayarlar]);
+    setAyarlar((a) => tkKaydet(a, tukendiId(p), !tukendiMi(a, p)));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const tukendiSureVer = useCallback((p, dk) => {
+    if (!p) return;
+    setAyarlar((a) => tkKaydet(a, tukendiId(p), true, dk));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Süreli tükendi varken 15 sn'de bir yeniden hesapla (kalan dk ve süre dolunca açılma)
+  const [tik, setTik] = useState(0);
+  const sureVar = Object.values(ayarlar?.tukendiSure || {}).some((v) => v > Date.now());
+  useEffect(() => {
+    if (!sureVar) return undefined;
+    const t = setInterval(() => setTik((x) => x + 1), 15000);
+    return () => clearInterval(t);
+  }, [sureVar]);
+  const tukendi = useCallback((p) => tukendiMi(ayarlar, p), [ayarlar, tik]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tukendiKalanDk = useCallback((p) => { const ms = tukendiKalan(ayarlar, p); return ms == null ? null : Math.max(1, Math.ceil(ms / 60000)); }, [ayarlar, tik]); // eslint-disable-line react-hooks/exhaustive-deps
   // Mutfak menüyü gönderdi: site o günün sıcak yemeklerini gösterir
   const mutfakGonderildi = useCallback(() => {
     const m = { tarih: bugunTarih() };
@@ -248,7 +269,10 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
     ayarlariYenile,
     tukendi,
     tukendiDegis,
+    tukendiSureVer,
+    tukendiKalanDk,
     tukenenler: (siparis) => siparisTukenenler(siparis, menu),
+    firindakiEkmekler: (siparis) => siparisFirindakiEkmekler(siparis, menu),
     mutfakGonderildi,
     ol,
     paketSayisi: packages?.length || 0,

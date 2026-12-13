@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Ban, Search, X } from 'lucide-react';
 import './HizliMenu.css';
+import { ekmekUrunuMu } from './webMenu';
 
 // Satış ekranından çıkmadan menü: arama (açılır açılmaz yazılır), Aktif/Pasif, Tükendi (sadece site), fiyat.
 // Tek sonuç kalınca Enter o ürünü açar/kapatır. Esc kapatır.
@@ -140,7 +141,7 @@ export default function HizliMenu({ data, kapat }) {
                 <div className={`hm-satir ${ak ? '' : 'pasif'} ${tk ? 'tukendi' : ''} ${parla === p.id ? 'parla' : ''}`}>
                   <div className="hm-ad">
                     <span>{gorunenAd(p)}</span>
-                    {tk && <em className="hm-tk-etiket">Tükendi</em>}
+                    {tk && <em className="hm-tk-etiket">Tükendi{web.tukendiKalanDk?.(p) != null ? ` · ${web.tukendiKalanDk(p)} dk` : ''}</em>}
                   </div>
                   <div className="hm-fiyatlar">
                     {fiyatDuzen?.id === p.id && fiyatDuzen.alan === 'fiyat' ? (
@@ -162,6 +163,13 @@ export default function HizliMenu({ data, kapat }) {
                     <button className={`hm-tk ${tk ? 'on' : ''}`} disabled={!ak} onClick={() => tukendiDegis(p)} title={tk ? 'Tükendi kaldır' : 'Sitede tükendi yap'}>
                       <Ban size={15} /><span>{tk ? 'Tükendi' : 'Tükendi?'}</span>
                     </button>
+                  )}
+                  {webAcik && tk && ekmekUrunuMu(p) && web.tukendiSureVer && (
+                    <select className="hm-sure" value="" title="Kaç dakika sonra sitede açılsın?" onChange={(e) => { if (e.target.value !== '') web.tukendiSureVer(p, Number(e.target.value)); }}>
+                      <option value="">⏱ Süre</option>
+                      {[5, 10, 15, 20].map((dk) => <option key={dk} value={dk}>{dk} dk sonra aç</option>)}
+                      {web.tukendiKalanDk?.(p) != null && <option value="0">Süreyi kaldır</option>}
+                    </select>
                   )}
                   <button className={`hm-anahtar ${ak ? 'on' : ''}`} onClick={() => aktifDegis(p)} role="switch" aria-checked={ak} title={ak ? 'Pasif yap' : 'Aktif yap'}>
                     <span className="hm-anahtar-top" />
