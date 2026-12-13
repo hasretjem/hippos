@@ -2,6 +2,37 @@
 // yazdığı tek yerler bu sayfanın kendi beyin_* tablolarıdır.
 import { supabase } from '../../../services/supabase';
 
+// Ana rapor hesabı (beyin_veri, son 17 haftanın tüm satışları) tarayıcıdan çağrılınca Supabase'in 3 sn sınırına
+// takılabiliyor. Sunucu üzerinden (8 sn sınır) çağrılır; sunucu yoksa eskisi gibi doğrudan denenir.
+async function anaVeriGetir() {
+  try {
+    const r = await fetch('/api/recete?resource=beyinVeri');
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.veri) return { data: j.veri, error: null };
+  } catch {
+    // aşağıda doğrudan denenir
+  }
+  return supabase.rpc('beyin_veri', { p_hafta: 17 });
+}
+
+// Son başarılı yükleme bu bilgisayarda saklanır: sayfa açılınca hemen gösterilir, taze veri arkadan gelir.
+const SON_ANAHTAR = 'hippos-beyin-son-v1';
+export function sonBeyinVerisi() {
+  try {
+    const j = JSON.parse(localStorage.getItem(SON_ANAHTAR) || 'null');
+    return j && j.d ? j : null;
+  } catch {
+    return null;
+  }
+}
+function sonuSakla(d) {
+  try {
+    localStorage.setItem(SON_ANAHTAR, JSON.stringify({ zaman: Date.now(), d }));
+  } catch {
+    // yer yoksa önemli değil
+  }
+}
+
 function kontrol(s) {
   if (s.error) throw new Error(s.error.message);
   return s.data;
@@ -9,8 +40,14 @@ function kontrol(s) {
 
 // Tek seferde sayfanın ihtiyaç duyduğu her şey.
 export async function beyinYukle() {
+  const d = await beyinYukleHam();
+  sonuSakla(d);
+  return d;
+}
+
+async function beyinYukleHam() {
   const [veri, malz, sand, par, esl, ayar, isaret, notlar, deney, alim, fiyatGec, sandvic, urunler] = await Promise.all([
-    supabase.rpc('beyin_veri', { p_hafta: 17 }),
+    anaVeriGetir(),
     supabase.from('ol_malzemeler').select('id, ad, birim_adi, birim_gram, fiyat_turu, fiyat, tur').order('sira'),
     supabase.from('ol_sandvicler').select('id, ad, normal, buyuk'),
     supabase.from('ol_parametreler').select('*').eq('id', 1).maybeSingle(),

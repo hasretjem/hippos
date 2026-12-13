@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Check, ChevronRight, Calculator, FlaskConical, ShoppingBasket, Store, Tags, Scale, Link2, StickyNote, Settings2, Eye, EyeOff } from 'lucide-react';
-import { beyinYukle, isaretKoy } from './beyinVeri';
+import { beyinYukle, isaretKoy, sonBeyinVerisi } from './beyinVeri';
 import { modelKur, tespitUret, hedefHesap, ozetCumleler, urunHaritasi, grupPerformansi, gordumImza, tl, yuzde, isaretli } from './beyinHesap';
 import BeyinArac from './BeyinAraclar';
 import { kategoriKiyas } from './beyinKategori';
@@ -223,7 +223,9 @@ function GrupTablo({ baslik, alt, liste, onUrun, ilk = 8, acik = false }) {
 }
 
 export default function Beyin() {
-  const [d, setD] = useState(null);
+  const [ilk] = useState(() => sonBeyinVerisi());
+  const [d, setD] = useState(() => ilk?.d || null);
+  const [eskiZaman, setEskiZaman] = useState(() => ilk?.zaman || null); // gösterilen veri önceki açılıştan mı
   const [hata, setHata] = useState('');
   const [yukleniyor, setYukleniyor] = useState(false);
   const [hepsi, setHepsi] = useState(false);
@@ -234,6 +236,7 @@ export default function Beyin() {
     setYukleniyor(true);
     try {
       setD(await beyinYukle());
+      setEskiZaman(null);
       setHata('');
     } catch (e) {
       setHata(e.message || 'Yüklenemedi');
@@ -275,6 +278,12 @@ export default function Beyin() {
       {hata && <div className="by-hata">{hata}</div>}
       <div className="by-ustbar">
         <span>Son 4 hafta: {model.son4.length ? `${model.son4[0].slice(8, 10)}.${model.son4[0].slice(5, 7)}–` : ''}{model.son4.length ? (() => { const s = model.son4[model.son4.length - 1]; const x = new Date(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10) + 6)); return `${String(x.getUTCDate()).padStart(2, '0')}.${String(x.getUTCMonth() + 1).padStart(2, '0')}`; })() : ''}</span>
+        {eskiZaman && (
+          <span className="by-eski">
+            {new Date(eskiZaman).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} verisi gösteriliyor
+            {yukleniyor ? ' · güncelleniyor…' : ''}
+          </span>
+        )}
         <button type="button" className="by-btn" onClick={yukle} disabled={yukleniyor}>
           <RefreshCw size={16} className={yukleniyor ? 'by-don' : ''} /> Yenile
         </button>

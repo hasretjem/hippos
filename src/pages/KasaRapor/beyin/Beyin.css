@@ -9,6 +9,7 @@
 .by-bos { padding: 18px; text-align: center; font-size: 17px; font-weight: 700; color: #495057 !important; }
 .by-ustbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .by-ustbar > span { font-size: 14px; font-weight: 700; color: #495057 !important; }
+.by-ustbar > .by-eski { margin-left: auto; font-size: 12px; font-weight: 700; color: #b8860b !important; }
 
 .by-btn { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 12px; border: 2px solid #1f2326; background: #fff; color: #1f2326 !important; font-size: 15px; font-weight: 800; cursor: pointer; white-space: nowrap; }
 .by-btn svg { color: inherit !important; }

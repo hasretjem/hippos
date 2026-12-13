@@ -39,6 +39,18 @@ export const bekleyenSayisi = bekleyenGuncelle;
 // 5xx: Supabase/ağ geçidi tarafı hatası (bugünkü 555 dahil) — geçici kabul edilir.
 const gecici = (st) => st >= 500 || st === 0 || st === 408 || st === 429;
 
+// 5xx ama gövdesi veritabanının kendi hata cevabıysa (örn. 57014 "sorgu zaman aşımı") sunucu ayaktadır:
+// sorgu yavaş kalmıştır, bağlantı kopmamıştır → "sunucuya ulaşılamıyor" denmez.
+async function veritabaniCevabiMi(r) {
+  if (r.status !== 500) return false;
+  try {
+    const j = await r.clone().json();
+    return !!(j && typeof j === 'object' && typeof j.code === 'string' && typeof j.message === 'string');
+  } catch {
+    return false;
+  }
+}
+
 const KUYRUK_ISARETI = 'No Content (yerel kuyruk)';
 function sahteBasari() {
   return new Response(null, { status: 204, statusText: KUYRUK_ISARETI });
@@ -62,7 +74,8 @@ export function supabaseFetchOlustur(supabaseUrl) {
   return async function hipposFetch(input, init) {
     const ist = istekCoz(input, init);
     const restIstegi = ist.url.startsWith(rest);
-    const okuma = ist.method === 'GET' || ist.method === 'HEAD';
+    // RPC (rapor hesapları vb.) POST ile gider ama birer okumadır: kuyruğa alınmaz, "bekleyen kayıt" sayılmaz.
+    const okuma = ist.method === 'GET' || ist.method === 'HEAD' || ist.url.startsWith(`${rest}rpc/`);
     // Dönen satırı bekleyen (insert().select()) ya da gövdesi metin olmayan istekler kuyruğa alınamaz — eskisi gibi davranır.
     const kuyruklanabilir = restIstegi && !okuma && ist.body !== undefined && !(ist.basliklar.prefer || '').includes('return=representation');
 
@@ -70,7 +83,7 @@ export function supabaseFetchOlustur(supabaseUrl) {
       try {
         const r = await ag(input, init);
         if (restIstegi) {
-          if (gecici(r.status)) sunucuYokIsaretle();
+          if (gecici(r.status) && !(await veritabaniCevabiMi(r))) sunucuYokIsaretle();
           else sunucuVarIsaretle();
         }
         return r;

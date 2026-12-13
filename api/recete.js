@@ -609,6 +609,12 @@ export default async function handler(req, res) {
       return res.status(200).json({ firmalar: liste.map((g) => ({ id: g.id, ad: g.ad, vkn: g.vkn, faturaSayisi: say.get(g.anahtar)?.adet || 0, sonFatura: say.get(g.anahtar)?.son || null, tarih: g.olusturma })) });
     }
 
+    // İşletmenin Beyni ana hesabı: tarayıcıdan (anon, 3 sn sınır) zaman aşımına düşebildiği için sunucudan çağrılır.
+    if (resource === 'beyinVeri' && req.method === 'GET') {
+      const { data, error } = await db.rpc('beyin_veri', { p_hafta: 17 });
+      kontrol(error);
+      return res.status(200).json({ veri: data });
+    }
     if (resource === 'faturaAsli' && req.method === 'GET') {
       let ettn = String(req.query.ettn || '');
       if (!ettn && uuidMi(req.query.xmlId)) {
