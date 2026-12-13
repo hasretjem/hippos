@@ -76,9 +76,8 @@
 @keyframes pbDol { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 /* Tükendi: düğme beyaz perdeyle solar, "Tükendi" rozeti kırmızı ve parlak kalır */
 .pb-tk-perde { position: absolute; inset: 0; z-index: 1; border-radius: inherit; background: rgba(255, 255, 255, .6); pointer-events: none; }
-.pb-tk-rozet { position: absolute; top: 4px; right: 4px; z-index: 3; background: #C8102E; color: #fff !important; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; pointer-events: none; letter-spacing: .02em; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
-.pb-tk-saat { position: absolute; left: 4px; bottom: 4px; z-index: 3; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: #fff; border: 1.5px solid #C8102E; font-size: 16px; line-height: 1; cursor: pointer; color: #C8102E !important; }
-.pb-tk-saat.on { background: #C8102E; color: #fff !important; }
+.pb-tk-rozet { position: absolute; top: 3px; left: 3px; right: 3px; z-index: 3; text-align: center; white-space: nowrap; overflow: hidden; background: #C8102E; color: #fff !important; font-size: 11px; font-weight: 800; padding: 2px 2px; border-radius: 6px; pointer-events: none; letter-spacing: .01em; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+@media (max-width: 700px) { .pb-tk-rozet { font-size: 10px; padding: 1px 1px; } }
 .pb-sure-perde { position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 16px; }
 .pb-sure-kutu { width: min(360px, 100%); background: #fff; border-radius: 14px; padding: 16px; box-shadow: 0 12px 40px rgba(0,0,0,.3); }
 .pb-sure-kutu h4 { margin: 0 0 6px; font-size: 17px; color: #C8102E !important; }
@@ -87,7 +86,9 @@
 .pb-sure-secenek button { min-height: 52px; border-radius: 10px; border: 2px solid #C8102E; background: #fff; color: #C8102E !important; font-size: 17px; font-weight: 800; cursor: pointer; }
 .pb-sure-secenek button:active { background: #C8102E; color: #fff !important; }
 .pb-sure-alt { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-.pb-sure-alt .ikincil { min-height: 38px; padding: 0 12px; border-radius: 8px; border: 1px solid #D1D5DB; background: #F9FAFB; color: #374151 !important; font-size: 13px; font-weight: 700; cursor: pointer; }
+.pb-sure-alt .ikincil.kirmizi { border-color: #C8102E; color: #C8102E !important; }
+.pb-sure-alt .ikincil.yesil { border-color: #1B5238; color: #1B5238 !important; background: #E9F5EE; }
+.pb-sure-alt .ikincil { min-height: 42px; padding: 0 12px; border-radius: 8px; border: 1px solid #D1D5DB; background: #F9FAFB; color: #374151 !important; font-size: 13px; font-weight: 700; cursor: pointer; }
 .tb-hm { align-self: stretch; height: auto; min-height: 40px; padding: 0 14px; font-size: 15px; }
 @media (max-width: 700px) { .tb-hm span, .ds-hm span { display: none; } .tb-hm { padding: 0 10px; } }
 .hm-sure { height: 34px; padding: 0 6px; border-radius: 8px; border: 1.5px solid #C8102E; background: #fff; color: #C8102E !important; font-weight: 700; font-size: 13px; }

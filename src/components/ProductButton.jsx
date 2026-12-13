@@ -81,17 +81,18 @@ function useBasiliTut(onUzun) {
 
 // Süreli tükendi (ekmekler): tükendi rozetinin yanındaki saat → 5/10/15/20 dk; süre dolunca sitede kendiliğinden açılır
 const SURELER = [5, 10, 15, 20];
-function SurePenceresi({ ad, kalanDk, sec, kapat }) {
+function SurePenceresi({ ad, tukendi, kalanDk, sec, suresiz, ac, kapat }) {
   return createPortal(
     <div className="pb-sure-perde" onClick={kapat}>
       <div className="pb-sure-kutu" onClick={(e) => e.stopPropagation()}>
         <h4>{ad}</h4>
-        <p>Kaç dakika sonra sitede yeniden açılsın? Bu sürede müşteri ekmeği seçebilir, sipariş ekmek çıkınca gönderilir.</p>
+        <p>{tukendi ? (kalanDk != null ? `Fırında · ${kalanDk} dk sonra sitede açılacak.` : 'Sitede tükendi.') : 'Sitede tükendi yap.'} Süre seçersen müşteri bu ekmeği yine seçebilir, sipariş ekmek çıkınca gönderilir; süre dolunca kendiliğinden açılır.</p>
         <div className="pb-sure-secenek">
           {SURELER.map((dk) => <button key={dk} type="button" onClick={() => { sec(dk); kapat(); }}>{dk} dk</button>)}
         </div>
         <div className="pb-sure-alt">
-          {kalanDk != null && <button type="button" className="ikincil" onClick={() => { sec(0); kapat(); }}>Süreyi kaldır (gün sonuna kadar tükendi)</button>}
+          {(!tukendi || kalanDk != null) && <button type="button" className="ikincil kirmizi" onClick={() => { suresiz(); kapat(); }}>Süresiz tükendi (gün boyu)</button>}
+          {tukendi && <button type="button" className="ikincil yesil" onClick={() => { ac(); kapat(); }}>Tükendiyi kaldır</button>}
           <button type="button" className="ikincil" onClick={kapat}>Kapat</button>
         </div>
       </div>
@@ -102,7 +103,8 @@ function SurePenceresi({ ad, kalanDk, sec, kapat }) {
 
 function ProductButton({ product, category, isFav, onAdd, pairPosition, pairColor, tukendi = false, onTukendi = null, onSure = null, kalanDk = null }) {
   const [sureAcik, setSureAcik] = useState(false);
-  const bt = useBasiliTut(onTukendi ? () => onTukendi(product) : null);
+  // Ekmeklerde basılı tutunca seçenek penceresi (süre / süresiz / kaldır), diğerlerinde doğrudan tükendi
+  const bt = useBasiliTut(onSure ? () => setSureAcik(true) : onTukendi ? () => onTukendi(product) : null);
   const tikla = () => { if (bt.tiklamayiYut()) return; onAdd(product); };
   const ekSinif = `${bt.basili ? 'pb-basili' : ''} ${tukendi ? 'pb-tukendi' : ''}`;
   const style = resolveButtonStyle(product, category);
@@ -155,15 +157,16 @@ function ProductButton({ product, category, isFav, onAdd, pairPosition, pairColo
       {...bt.ozellikler}
     >
       {tukendi && <span className="pb-tk-perde" aria-hidden="true" />}
-      {tukendi && <span className="pb-tk-rozet">{kalanDk != null ? `Tükendi · ${kalanDk} dk` : 'Tükendi'}</span>}
-      {tukendi && onSure && (
-        <span
-          className={`pb-tk-saat ${kalanDk != null ? 'on' : ''}`} role="button" tabIndex={0} title="Kaç dakika sonra açılsın?"
-          onPointerDown={(e) => e.stopPropagation()} onContextMenu={(e) => e.stopPropagation()}
-          onClick={(e) => { e.stopPropagation(); setSureAcik(true); }}
-        >⏱</span>
+      {tukendi && <span className="pb-tk-rozet">{kalanDk != null ? `⏱ ${kalanDk} dk` : 'Tükendi'}</span>}
+      {sureAcik && (
+        <SurePenceresi
+          ad={getDisplayName(product)} tukendi={tukendi} kalanDk={kalanDk}
+          sec={(dk) => onSure(product, dk)}
+          suresiz={() => (tukendi ? onSure(product, 0) : onTukendi?.(product))}
+          ac={() => onTukendi?.(product)}
+          kapat={() => setSureAcik(false)}
+        />
       )}
-      {sureAcik && <SurePenceresi ad={getDisplayName(product)} kalanDk={kalanDk} sec={(dk) => onSure(product, dk)} kapat={() => setSureAcik(false)} />}
       {/* SVG İKONLAR (Yemekler kategorisinde gizlenir) */}
       {isSvgIcon && svgMarkup && !hideSvg && (
         <span
