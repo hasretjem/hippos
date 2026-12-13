@@ -144,3 +144,31 @@
 .wm-yardim ul { margin: 0; padding: 0 14px 12px 32px; display: grid; gap: 6px; }
 .wm-yardim li { font-size: 13.5px; line-height: 1.45; color: #374151 !important; }
 .wm-yardim li b { color: #111827 !important; }
+
+/* Sitede ürün adının yeri (Menü Düzenleme › Sitede…) */
+.wm-adyeri { display: flex; flex-direction: column; gap: 6px; }
+.wm-adyeri-sec { display: flex !important; flex-direction: row !important; align-items: center; gap: 10px; padding: 8px 10px; border: 1.5px solid #E3DAD0; border-radius: 12px; background: #fff; cursor: pointer; }
+.wm-adyeri-sec.on { border-color: #C8102E; background: #FFF5F5; }
+.wm-adyeri-sec input { margin: 0; flex: none; }
+.wm-adyeri-ornek { flex: none; position: relative; width: 54px; height: 40px; border-radius: 8px; background: linear-gradient(135deg, #E9C9A0, #C98B52); overflow: hidden; }
+.wm-adyeri-ornek i { position: absolute; font-style: normal; font-size: 11px; font-weight: 800; line-height: 1; }
+.wm-adyeri-ornek.alt { height: 30px; margin-bottom: 10px; overflow: visible; }
+.wm-adyeri-ornek.alt i { left: 2px; bottom: -11px; color: #393E41 !important; }
+.wm-adyeri-ornek.golge::after { content: ''; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgba(0,0,0,.6)); }
+.wm-adyeri-ornek.golge i { left: 5px; bottom: 4px; z-index: 1; color: #fff !important; }
+.wm-adyeri-ornek.etiket i { left: 4px; bottom: 4px; padding: 3px 5px; border-radius: 5px; background: #FBF5EC; color: #2B1D14 !important; }
+.wm-adyeri-yazi { display: flex; flex-direction: column; min-width: 0; }
+.wm-adyeri-yazi b { font-size: 14px; color: #393E41 !important; }
+.wm-adyeri-yazi small { font-size: 12px; color: #6B6B6B !important; }
+.wm-adyeri-toplu { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: #FFF8E6; }
+.wm-adyeri-toplu span { flex: 1 1 100%; font-size: 13px; font-weight: 700; color: #393E41 !important; }
+
+/* Online sandviçler › Ekmek kartları */
+.pr-ekmek-kartlar { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin: 8px 0 12px; }
+.pr-ekmek-kart { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border: 1.5px solid #E3DAD0; border-radius: 12px; background: #fff; }
+.pr-ekmek-kart .wm-onizleme-kap { width: 72px; height: 72px; flex: none; }
+.pr-ekmek-kart-sag { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+.pr-ekmek-kart-sag b { font-size: 13px; color: #C8102E !important; }
+.pr-ekmek-kart-sag input { width: 100%; height: 32px; padding: 0 8px; border: 1.5px solid #D8CFC4; border-radius: 8px; font-size: 13px; color: #393E41 !important; background: #fff; }
+.pr-ekmek-kart-sag small { font-size: 11px; color: #6B6B6B !important; }
+.pr-ekmek-baslik { font-weight: 800; font-size: 14px; color: #C8102E !important; margin-top: 6px; }

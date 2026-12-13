@@ -6,8 +6,9 @@ import {
   Check, X, RefreshCw, Save, Lock, Delete, Palette, Tag, ChevronRight, Globe, BookOpen,
 } 
 from 'lucide-react';
-import { SiteDuzenle } from '../../web/WebMenu';
-import { boyAyari, boyCiftleri, boyFiyati, olIcecekleri, siraliKategoriler, urunSiteDurumu, urunTekrarlari } from '../../web/webMenu';
+import { SiteDuzenle, fotoAdres } from '../../web/WebMenu';
+import { dekupeYukle, fotoYukle, webAyarKaydet } from '../../web/webApi';
+import { EKMEK_KARTLARI, boyAyari, boyCiftleri, boyFiyati, olIcecekleri, siraliKategoriler, urunSiteDurumu, urunTekrarlari } from '../../web/webMenu';
 import '../../web/webMenu.css';
 import { DEFAULT_BTN_BG, DEFAULT_BTN_TEXT, DEFAULT_ICON_SIZE } from '../../constants/themeDefaults';
 // Türkçe karakter duyarsız arama için normalize eder (İ/I, ı/i, ş/s, ğ/g, ü/u, ö/o, ç/c)
@@ -1169,6 +1170,7 @@ function OnlineSandvicBlok({ data, onSite, onNavigate }) {
       </div>
       {acik && (
         <div className="pr-subcat-block">
+          <EkmekKartlari web={web} />
           <p className="pr-ol-not">Perpa Sandviç sitesindeki ve platformlardaki hazır sandviçler. Her ekmek boyunun fiyatı, o boy için seçtiğin Hippos ürünlerinden hesaplanır; onaylanınca kasaya bu ürünler tek tek girer. Listede iki kez geçen ürün sitede <b>2×</b> çerçevesiyle görünür.</p>
           {liste.map((s) => {
             const key = `ol:${s.id}`;
@@ -1204,5 +1206,70 @@ function OnlineSandvicBlok({ data, onSite, onNavigate }) {
         </div>
       )}
     </div>
+  );
+}
+
+// Sandviç sayfasındaki 4 ekmek kartı: fotoğraf, ad, kısa ad (sadece site). Fiyat ekmek boyundan gelir;
+// müşteri kepekli seçerse kasaya beyaz ekmek yerine kepekli ekmek ürünü girer.
+function EkmekKartlari({ web }) {
+  const kayitli = web?.ayarlar?.ekmekKartlari || {};
+  const [durum, setDurum] = useState({});
+  const [hata, setHata] = useState('');
+  async function kaydet(kod, yama) {
+    const yeni = { ...kayitli, [kod]: { ...(kayitli[kod] || {}), ...yama } };
+    Object.keys(yeni[kod]).forEach((k) => { if (yeni[kod][k] === '' || yeni[kod][k] == null) delete yeni[kod][k]; });
+    await webAyarKaydet('ekmekKartlari', yeni);
+    await web.ayarlariYenile();
+  }
+  async function yukle(kod, dosya, dekupe) {
+    setHata('');
+    setDurum((d) => ({ ...d, [kod]: 'Yükleniyor…' }));
+    try {
+      const yol = dekupe
+        ? await dekupeYukle(dosya, (m) => setDurum((d) => ({ ...d, [kod]: m })), 800)
+        : await fotoYukle(dosya, 800);
+      await kaydet(kod, { foto: yol });
+    } catch (e) {
+      setHata(e.message || 'Yüklenemedi');
+    } finally {
+      setDurum((d) => ({ ...d, [kod]: '' }));
+    }
+  }
+  return (
+    <>
+      <div className="pr-ekmek-baslik">Ekmek kartları <span className="etk etk-site">Sadece site</span></div>
+      <p className="pr-ol-not">Sandviç sayfasında yan yana duran 4 ekmek. Müşteri birini seçer, fiyat o ekmeğin boyuna göre hesaplanır. Fotoğraf: 800×800 kare, düz beyaz ya da şeffaf zemin, 4'ü aynı açıdan. Kartta kısa ad, seçilince tam ad görünür.</p>
+      <div className="pr-ekmek-kartlar">
+        {EKMEK_KARTLARI.map((k) => {
+          const a = kayitli[k.kod] || {};
+          const d = durum[k.kod];
+          return (
+            <div key={k.kod} className="pr-ekmek-kart">
+              <span className="wm-onizleme-kap">
+                {a.foto ? <img src={fotoAdres(a.foto)} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : <span style={{ fontSize: 11, color: '#8A7A6A' }}>Fotoğraf yok</span>}
+              </span>
+              <div className="pr-ekmek-kart-sag">
+                <b>{k.boy === 'buyuk' ? 'Büyük' : 'Küçük'} · {k.tur === 'kepek' ? 'Kepekli / Tam tahıllı' : 'Beyaz'}</b>
+                <input defaultValue={a.ad || ''} placeholder={k.ad} title="Tam ad (ekmek seçilince görünür)" onBlur={(e) => { if (e.target.value.trim() !== (a.ad || '')) kaydet(k.kod, { ad: e.target.value.trim() }).catch((er) => setHata(er.message)); }} />
+                <input defaultValue={a.kisa || ''} placeholder={k.kisa} title="Kısa ad (kartın üstünde)" maxLength={22} onBlur={(e) => { if (e.target.value.trim() !== (a.kisa || '')) kaydet(k.kod, { kisa: e.target.value.trim() }).catch((er) => setHata(er.message)); }} />
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <label className="wm-kucuk-btn">
+                    {d || (a.foto ? 'Fotoğrafı değiştir' : 'Fotoğraf yükle')}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={!!d} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) yukle(k.kod, f, false); }} />
+                  </label>
+                  <label className="wm-kucuk-btn" title="Beyaz zeminli fotoğrafın arka planını silip yükler">
+                    Arka planı silerek yükle
+                    <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={!!d} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) yukle(k.kod, f, true); }} />
+                  </label>
+                  {a.foto && <button type="button" className="wm-kucuk-btn" onClick={() => kaydet(k.kod, { foto: '' }).catch((er) => setHata(er.message))}>Kaldır</button>}
+                </div>
+                <small>1. kutu tam ad, 2. kutu kısa ad. Boş bırakılırsa gri yazan ad kullanılır.</small>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {hata && <p className="wm-uyari">{hata}</p>}
+    </>
   );
 }

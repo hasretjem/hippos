@@ -5,7 +5,7 @@ import './webMenu.css';
 import { dekupeYukle, fotoYukle, webAktif, webAyarKaydet } from './webApi';
 import Surukle from './Surukle';
 import {
-  KAT_ALT_BASLIK, MALZEME_GRUPLARI, SITE_VARSAYILAN, WEB_KATEGORILER, boyAdi, gecerliYer, katAltlari, boyAyari, boyCiftleri, boyFiyati, byoOlustur, guncelOlmayanlar,
+  AD_YERI_ADLARI, AD_YERLERI, KAT_ALT_BASLIK, MALZEME_GRUPLARI, SITE_VARSAYILAN, WEB_KATEGORILER, boyAdi, gecerliYer, katAltlari, boyAyari, boyCiftleri, boyFiyati, byoOlustur, guncelOlmayanlar,
   grupRengi, grupTahmin, malzemeFotoAnahtari, noktaTemizle, urunTekrarlari, olIcecekleri, siraliKategoriler, siteAyari, tabakOlustur, urunToplami, varsayilanYer, yuvarla5,
 } from './webMenu';
 
@@ -27,6 +27,20 @@ const malzAd = (x) => malzemeFotoAnahtari(x);
 // Sıralama için satırın fiyatı (Hippos ürünü / platform içeceği / online sandviçin küçük ekmek fiyatı)
 const satirFiyati = (x) => Number(x.es ? x.es.kucuk.fiyat : x.ol ? (x.fiyatlar?.[0]?.fiyat || x.fiyatlar?.[1]?.fiyat) : x.p?.fiyat) || 0;
 const TL = (n) => `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(Number(n) || 0)} ₺`;
+// Sitede ad yeri: aynı kategorideki (sitedeki kategori) diğer ürünlerin ayarlarına da yazar
+function adYeriHedefleri(web, key, tur) {
+  const urunler = web?.menu?.urunler || [];
+  const kat = urunler.find((u) => u.key === key)?.kat || (tur === 'sandvic' ? 'sandvic' : null);
+  if (!kat) return { kat: null, liste: [] };
+  return { kat, liste: urunler.filter((u) => u.kat === kat && u.key !== key) };
+}
+async function adYeriKategoriyeUygula(web, liste, adYeri) {
+  const ayarlar = web?.ayarlar || {};
+  for (const u of liste) {
+    await webAyarKaydet(u.key, { ...(ayarlar[u.key] || {}), adYeri });
+  }
+  await web.ayarlariYenile();
+}
 const ODEME_ADLARI = { nakit: 'Nakit', kart: 'Kredi kartı', pluxee: 'Pluxee (Sodexo)', multinet: 'Multinet', edenred: 'Edenred (Ticket)', setcard: 'Setcard', metropol: 'Metropol', tokenflex: 'Tokenflex' };
 
 // Fotoğraflar sipariş sitesinin /foto klasöründen gelir; tam adres de yazılabilir.
@@ -428,6 +442,7 @@ export default function WebMenu({ data, onNavigate }) {
           kategoriler={kategoriListesi}
           kapat={() => setSecili(null)}
           kaydet={kaydet}
+          web={web}
         />
       )}
       {altDuzen && (
@@ -608,7 +623,7 @@ function BoyFiyat({ boy, deger, olBoy, products, byId, degis }) {
   );
 }
 
-function Duzenle({ secili, ayar, tumUrunler, products, byId, sablonlar = [], kategoriler = WEB_KATEGORILER, kapat, kaydet }) {
+function Duzenle({ secili, ayar, tumUrunler, products, byId, sablonlar = [], kategoriler = WEB_KATEGORILER, kapat, kaydet, web }) {
   const [yukleniyor, setYukleniyor] = useState(false);
   const [durum, setDurum] = useState('');
   const malzeme = secili.tur === 'malzeme';
@@ -620,6 +635,25 @@ function Duzenle({ secili, ayar, tumUrunler, products, byId, sablonlar = [], kat
   const [hata, setHata] = useState('');
   const set = (k, v) => setA((x) => ({ ...x, [k]: v }));
   const kat = kategoriler.find((k) => k.key === (a.kat || secili.kat));
+  const adYeriOlur = secili.tur === 'urun' || secili.tur === 'sandvic' || secili.tur === 'icecek';
+  const hedef = useMemo(() => (adYeriOlur ? adYeriHedefleri(web, secili.key, secili.tur) : { kat: null, liste: [] }), [adYeriOlur, web, secili.key, secili.tur]);
+  const hedefKatAd = kategoriler.find((k) => k.key === hedef.kat)?.ad || WEB_KATEGORILER.find((k) => k.key === hedef.kat)?.ad || '';
+  const [topluSor, setTopluSor] = useState(false);
+  const [topluDurum, setTopluDurum] = useState('');
+  async function topluUygula() {
+    const yer = a.adYeri || 'alt';
+    setTopluDurum('Uygulanıyor…');
+    setHata('');
+    try {
+      await adYeriKategoriyeUygula(web, hedef.liste, yer);
+      setTopluDurum(`${hedef.liste.length} ürüne uygulandı. Bu ürün için de Kaydet'e bas.`);
+    } catch (e) {
+      setTopluDurum('');
+      setHata(e.message || 'Uygulanamadı');
+    } finally {
+      setTopluSor(false);
+    }
+  }
 
   async function tamam() {
     setKayitta(true);
@@ -704,6 +738,33 @@ function Duzenle({ secili, ayar, tumUrunler, products, byId, sablonlar = [], kat
             </div>
           </div>
         </div>
+        {adYeriOlur && (
+          <div className="wm-adyeri">
+            <span className="wm-etiket">Sitede ürün adının yeri</span>
+            {AD_YERLERI.map((y) => (
+              <label key={y} className={`wm-adyeri-sec ${(a.adYeri || 'alt') === y ? 'on' : ''}`}>
+                <input type="radio" name="adYeri" checked={(a.adYeri || 'alt') === y} onChange={() => set('adYeri', y === 'alt' ? undefined : y)} />
+                <span className={`wm-adyeri-ornek ${y}`}><i>Ad</i></span>
+                <span className="wm-adyeri-yazi"><b>{AD_YERI_ADLARI[y][0]}</b><small>{AD_YERI_ADLARI[y][1]}</small></span>
+              </label>
+            ))}
+            {web && hedef.liste.length > 0 && (
+              topluSor ? (
+                <div className="wm-adyeri-toplu">
+                  <span>{hedefKatAd ? `${hedefKatAd} kategorisindeki` : 'Bu kategorideki'} {hedef.liste.length} ürüne de “{AD_YERI_ADLARI[a.adYeri || 'alt'][0]}” uygulansın mı?</span>
+                  <button type="button" className="wm-kucuk-btn" onClick={topluUygula}>Evet, uygula</button>
+                  <button type="button" className="wm-kucuk-btn" onClick={() => setTopluSor(false)}>Vazgeç</button>
+                </div>
+              ) : (
+                <button type="button" className="wm-kucuk-btn" disabled={!!topluDurum && topluDurum.endsWith('…')} onClick={() => { setTopluDurum(''); setTopluSor(true); }}>
+                  Bu seçimi {hedefKatAd ? `${hedefKatAd} kategorisindeki` : 'bu kategorideki'} tüm ürünlere uygula
+                </button>
+              )
+            )}
+            {topluDurum && <small className="wm-aciklama">{topluDurum}</small>}
+            <small className="wm-aciklama">Görselde seçilirse ad en fazla 2 satır olur, uzun adlarda yazı kendiliğinden küçülür. Menüdeki kartta ve ürün sayfasında geçerlidir.</small>
+          </div>
+        )}
         {katKart && (
           <label>Ana sayfa kartındaki alt başlık
             <input value={a.altBaslik ?? ''} onChange={(e) => set('altBaslik', e.target.value)} placeholder={KAT_ALT_BASLIK[secili.key.replace(/^kat:/, '')] || 'Kısa, bir satır'} maxLength={40} />
@@ -740,6 +801,7 @@ function Duzenle({ secili, ayar, tumUrunler, products, byId, sablonlar = [], kat
         ))}
         {(secili.tur === 'urun' || secili.tur === 'sandvic' || secili.tur === 'icecek') && (
           <>
+            {secili.tur === 'sandvic' && <small className="wm-aciklama">Sandviç sayfasında içerik yazısı şimdilik gösterilmiyor (yer kazanmak için); malzeme hapları yeterli.</small>}
             <label>İçerik yazısı{secili.tur === 'sandvic' ? ' (küçük ekmek)' : ''}<textarea rows={3} value={a.icerik || ''} onChange={(e) => set('icerik', e.target.value)} placeholder={secili.tur === 'sandvic' || secili.tur === 'icecek' ? 'Boş bırakırsan Yemeksepeti açıklaması kullanılır' : "Yemeksepeti'ndeki açıklama"} /></label>
             {secili.tur === 'sandvic' && <label>İçerik yazısı (büyük ekmek)<textarea rows={3} value={a.icerikBuyuk || ''} onChange={(e) => set('icerikBuyuk', e.target.value)} placeholder="Boş bırakırsan Yemeksepeti açıklaması kullanılır" /></label>}
             <label>Kart altındaki kısa yazı<input value={a.kisa || ''} onChange={(e) => set('kisa', e.target.value)} placeholder="ör. Sucuk, kaşar, domates" /></label>
@@ -958,6 +1020,7 @@ export function SiteDuzenle({ data, secili, kapat }) {
       kategoriler={kategoriler}
       kapat={kapat}
       kaydet={kaydet}
+      web={web}
     />
   );
 }

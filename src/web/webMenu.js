@@ -49,7 +49,7 @@ export function varsayilanYer(p) {
 }
 
 // Menü yapısı değişince artır: eski kodla açık kalmış kasa sekmeleri yeni menünün üstüne yazmaz, kendini yeniler.
-export const MENU_SURUMU = 5;
+export const MENU_SURUMU = 6;
 
 // ---- Malzeme grupları: arka planı silinmiş (dekupe) malzeme fotoğrafı sitede bu renkte dairede durur ----
 export const MALZEME_GRUPLARI = [
@@ -438,6 +438,7 @@ export function olSandvicleri(ol, products, ayarlar = {}) {
       boylar,
       sorular,
       foto: ay.foto || null,
+      adYeri: AD_YERLERI.includes(ay.adYeri) ? ay.adYeri : 'alt',
       // Ekmek boyuna göre içerik yazısı (Yemeksepeti'deki gibi küçük/büyük ayrı)
       icerik: ay.icerik || YS_SANDVIC[s.id]?.normal || '',
       icerikBuyuk: ay.icerikBuyuk || ay.icerik || YS_SANDVIC[s.id]?.buyuk || '',
@@ -519,6 +520,33 @@ export function secenekGruplari(ids, ayarlar, byId) {
     .filter((g) => g.secenekler.length);
 }
 
+// ---- Sitede ürün adının yeri: görselin altında / görselin sol altında (gölgeli) / görselin sol altında (etiketli) ----
+export const AD_YERLERI = ['alt', 'golge', 'etiket'];
+export const AD_YERI_ADLARI = {
+  alt: ['Görselin altında', 'Ad, fotoğrafın altında ayrı satırda durur (eski görünüm).'],
+  golge: ['Görselde, gölgeli', 'Ad, fotoğrafın sol altında beyaz yazıyla; altında hafif koyu geçiş olur.'],
+  etiket: ['Görselde, etiketli', 'Ad, fotoğrafın sol altında krem renkli küçük bir kutunun içinde durur.'],
+};
+
+// ---- Sandviç sayfasındaki 4 ekmek kartı (Online sandviçler) ----
+// Kasaya giren ekmek: Kendi Sandviçini Yap'taki beyaz / kepekli ekmek ürünü (boya göre)
+export const EKMEK_KARTLARI = [
+  { kod: 'buyuk-beyaz', boy: 'buyuk', tur: 'beyaz', ad: 'Büyük Beyaz Baget Ekmeği', kisa: 'Büyük Beyaz' },
+  { kod: 'buyuk-kepek', boy: 'buyuk', tur: 'kepek', ad: 'Domatesli Fesleğenli Tam Tahıllı Baget Ekmeği', kisa: 'Büyük Tam Tahıllı' },
+  { kod: 'normal-beyaz', boy: 'normal', tur: 'beyaz', ad: 'Küçük Beyaz Baget Ekmeği', kisa: 'Küçük Beyaz' },
+  { kod: 'normal-kepek', boy: 'normal', tur: 'kepek', ad: 'Küçük Kepek Baget Ekmeği', kisa: 'Küçük Kepek' },
+];
+const ekmekTuru = (e) => (/kepek|tah[ıi]l/i.test(`${e?.key || ''} ${e?.ad || ''}`) ? 'kepek' : 'beyaz');
+export function ekmekKartlariOlustur(byo, ayarlar = {}) {
+  const ay = ayarlar.ekmekKartlari || {};
+  return EKMEK_KARTLARI.map((k) => {
+    const e = (byo?.ekmekler || []).find((x) => ekmekTuru(x) === k.tur && x.id?.[k.boy] != null);
+    const a = ay[k.kod] || {};
+    if (a.gizli) return null;
+    return { kod: k.kod, boy: k.boy, ekmekKey: e?.key || null, ad: a.ad || k.ad, kisa: a.kisa || k.kisa, foto: a.foto || null };
+  }).filter(Boolean);
+}
+
 export function webMenuOlustur(products, ayarlar = {}, ol = null) {
   const urunler = [];
   const esler = boyCiftleri(products);
@@ -556,6 +584,7 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
       alt,
       tip: YEMEK_KATLARI.has(kat) ? 'yemek' : 'urun',
       foto: ay.foto || null,
+      adYeri: AD_YERLERI.includes(ay.adYeri) ? ay.adYeri : 'alt',
       icerik: ay.icerik || '',
       kisa: ay.kisa || '',
       malzemeler: Array.isArray(ay.malzemeler) ? ay.malzemeler : [],
@@ -570,7 +599,7 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
       if (d.ay.gizli || !d.p || !(Number(d.p.fiyat) > 0)) return;
       urunler.push({
         key: d.key, ad: d.ad, fiyat: Number(d.p.fiyat), azFiyat: null, kat: 'icecek', alt: 'soguk', tip: 'urun',
-        foto: d.ay.foto || null, icerik: d.ay.icerik || YS_ICECEK[d.x.id] || '', kisa: d.ay.kisa || d.ay.icerik || YS_ICECEK[d.x.id] || '', malzemeler: [], iyiGider: d.ay.iyiGider || [], sira: d.sira, tukendi: tkTarih(d.p.id),
+        foto: d.ay.foto || null, adYeri: AD_YERLERI.includes(d.ay.adYeri) ? d.ay.adYeri : 'alt', icerik: d.ay.icerik || YS_ICECEK[d.x.id] || '', kisa: d.ay.kisa || d.ay.icerik || YS_ICECEK[d.x.id] || '', malzemeler: [], iyiGider: d.ay.iyiGider || [], sira: d.sira, tukendi: tkTarih(d.p.id),
       });
     });
   }
@@ -609,7 +638,7 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
     if (k && k.altlar.length === 0) u.alt = null;
   });
   (tabak?.malzemeler || []).forEach((m) => { const t = tkTarih(String(m.key).replace(/^t:/, '')); if (t) m.tukendi = t; });
-  return { surum: MENU_SURUMU, kategoriler, urunler, byo, tabak, site: siteAyari(ayarlar), mutfakTarihi: ayarlar.mutfak?.tarih || null };
+  return { surum: MENU_SURUMU, kategoriler, urunler, byo, ekmekKartlari: ekmekKartlariOlustur(byo, ayarlar), tabak, site: siteAyari(ayarlar), mutfakTarihi: ayarlar.mutfak?.tarih || null };
 }
 
 // ---- Onaylanan web siparişini kasa kalemlerine çevirir (fiyatlar kasadaki güncel fiyattan) ----
@@ -648,8 +677,15 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
       const ay = ctx.ayarlar?.[`ol:${sid}`] || {};
       const cfg = boyAyari(ay, { ...(s[boy] || {}), __boy: boy });
       const { fiyat } = boyFiyati(cfg, byId);
-      const urunler = cfg.urunler.map((id) => byId.get(String(id))).filter(Boolean);
-      const sandvicAdi = `${ay.ad || s.ad} (${boy === 'buyuk' ? 'Büyük' : 'Küçük'})`;
+      // Müşterinin seçtiği ekmek (beyaz / kepekli): listedeki ekmek ürünü seçilen ekmekle değiştirilir
+      const ekmekler = menu?.byo?.ekmekler || [];
+      const secilenEkmek = k.ekmek?.key ? ekmekler.find((x) => x.key === k.ekmek.key) : null;
+      const secilenId = secilenEkmek?.id?.[boy];
+      const ekmekIdleri = new Set(ekmekler.map((x) => String(x.id?.[boy])).filter((x) => x !== 'undefined'));
+      const urunler = cfg.urunler
+        .map((id) => (secilenId != null && ekmekIdleri.has(String(id)) ? secilenId : id))
+        .map((id) => byId.get(String(id))).filter(Boolean);
+      const sandvicAdi = `${ay.ad || s.ad} (${k.ekmek?.ad || (boy === 'buyuk' ? 'Büyük' : 'Küçük')})`;
       for (let n = 0; n < adet; n++) {
         if (urunler.length) {
           const parca = urunler.map(kasaKalemi);
@@ -663,6 +699,8 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
             });
           }
           items.push(...parca);
+          // Listede ekmek ürünü yoksa seçilen ekmek mutfak için not olarak yazılır
+          if (k.ekmek?.ad && !cfg.urunler.some((id) => ekmekIdleri.has(String(id)))) items.push(notKalemi(`Ekmek: ${k.ekmek.ad}`));
         } else {
           items.push({ id: Date.now() + Math.random(), ad: sandvicAdi, fiyat, kategori: 'SOĞUK SANDVİÇ', altKategori: 'Web Sandviç', selected: false, note: false });
         }
