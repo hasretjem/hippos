@@ -3,9 +3,12 @@ import './Products.css';
 import { TL } from '../../hooks/useHipposData';
 import {
   ArrowLeft, Search, Plus, Trash2, Pin, ChevronUp, ChevronDown,
-  Check, X, RefreshCw, Save, Lock, Delete, Palette, Tag, ChevronRight,
+  Check, X, RefreshCw, Save, Lock, Delete, Palette, Tag, ChevronRight, Globe, BookOpen,
 } 
 from 'lucide-react';
+import { SiteDuzenle } from '../../web/WebMenu';
+import { boyAyari, boyCiftleri, boyFiyati, olIcecekleri, siraliKategoriler, urunSiteDurumu, urunTekrarlari } from '../../web/webMenu';
+import '../../web/webMenu.css';
 import { DEFAULT_BTN_BG, DEFAULT_BTN_TEXT, DEFAULT_ICON_SIZE } from '../../constants/themeDefaults';
 // Türkçe karakter duyarsız arama için normalize eder (İ/I, ı/i, ş/s, ğ/g, ü/u, ö/o, ç/c)
 function normalizeTr(s) {
@@ -32,6 +35,28 @@ export default function Products({ data, onNavigate }) {
     setToast(msg);
     setTimeout(() => setToast(''), 1800);
   }
+
+  // ---- Sitedeki hâli (Perpa Sandviç sitesi): her ürün satırında "Sitede…" düğmesi, ayarlar Web Menü ile ortak ----
+  const web = data.web;
+  const webAcik = !!web?.aktif;
+  const [siteSecili, setSiteSecili] = useState(null);
+  const esler = useMemo(() => boyCiftleri(data.products || []), [data.products]);
+  const siteKategorileri = useMemo(() => siraliKategoriler(web?.ayarlar || {}), [web?.ayarlar]);
+  const platformIcecekleri = useMemo(() => (webAcik ? olIcecekleri(web.ol, data.products || [], web.ayarlar || {}) : []), [webAcik, web?.ol, data.products, web?.ayarlar]);
+  function siteBilgi(p) {
+    if (!webAcik || !web.ayarlar) return null;
+    return urunSiteDurumu(p, web.ayarlar, siteKategorileri, esler, web.ol);
+  }
+  function siteAc(p) {
+    const d = siteBilgi(p);
+    if (!d) return;
+    if (d.durum === 'platform') {
+      const ic = platformIcecekleri.find((x) => String(x.p?.id) === String(p.id));
+      if (ic) { setSiteSecili({ key: ic.key, ad: ic.ad, tur: 'icecek', varsayilanAd: ic.x.ad, urunId: ic.urunId }); return; }
+    }
+    setSiteSecili({ key: d.key, ad: d.ad, tur: 'urun', p: d.p, kat: d.kat, alt: d.alt, yeniKat: d.durum === 'yok' ? undefined : undefined });
+  }
+  const satirEk = (p) => ({ siteBilgi: siteBilgi(p), onSite: () => siteAc(p), onRecete: () => onNavigate('receteler') });
 
   // İsimler render bölümüyle uyumlu kalsın diye aynı bırakıldı, artık doğrudan canlı veriye yazıyor.
   const localToggleProductStatus = data.toggleProductStatus;
@@ -278,7 +303,7 @@ matches.sort((a, b) => {
     <div className="pr-shell">
       <header className="pr-header">
         <button className="pr-back" onClick={() => onNavigate('settings')}><ArrowLeft size={16} /> Yönetim Paneli</button>
-        <h1>Ürün Yönetimi</h1>
+        <h1>Menü Düzenleme</h1>
         <div className="pr-search">
           <Search size={15} />
           <input
@@ -316,11 +341,27 @@ matches.sort((a, b) => {
                     onDelete={() => localDeleteProduct(p.id)}
                     onSetAz={(enabled, fiyat) => localSetAzPorsiyon(p.id, enabled, fiyat)}
                     tag={p.kategori}
+                    {...satirEk(p)}
                   />
                 ))}
               </div>
             ) : (
-              sortedCategories.map((cat) => (
+              <>
+              <details className="wm-yardim pr-yardim">
+                <summary>Bu sayfa ne işe yarar?</summary>
+                <ul>
+                  <li><b>Menünün tek kaynağı burası.</b> Kasadaki satış ekranı, Perpa Sandviç sitesi ve Günün Menüsü buradaki ürünleri kullanır.</li>
+                  <li><span className="etk etk-kasa">Kasa + site</span> Ürün adı, fiyat, açık/kapalı anahtarı, az porsiyon, menü sırası. Değişince kasada da sitede de hemen değişir.</li>
+                  <li><span className="etk etk-site">Sadece site</span> Her ürünün altındaki <b>“Sitede…”</b> düğmesi: fotoğraf, açıklama, sitedeki kategori, sitede gizleme, seçenekler (ekstralar). Kasa etkilenmez.</li>
+                  <li><span className="etk etk-platform">Platformlar</span> Online sandviçlerin reçete ve gramajları <b>Online Sipariş</b> sayfasında; Yemeksepeti ve diğer platformlar da onu kullanıyor.</li>
+                  <li><b>🎨 Görünüm:</b> kasadaki düğmenin rengi, ikonu ve satış ekranında görünen adı (sadece kasa). <b>📌 Sabit:</b> “Hepsini Pasife Al” ile kapanmaz. <b>🔪 / 🥖:</b> fişte bıçak / ekmek işareti.</li>
+                  <li><b>Reçete / maliyet:</b> ürünün malzeme maliyeti ve kârı Reçeteler sayfasında.</li>
+                  <li><b>Kaydet:</b> her değişiklik zaten anında kaydolur; bu düğme sadece Google Sheets yedeğini günceller.</li>
+                  <li>Sitenin genel görünümü (ana sayfa, banner, kategori kartları, seçenek şablonları, sitedeki sıra) <button type="button" className="pr-link" onClick={() => onNavigate('webmenu')}>Site Ayarları</button> sayfasında.</li>
+                </ul>
+              </details>
+              {webAcik && <OnlineSandvicBlok data={data} onSite={setSiteSecili} onNavigate={onNavigate} />}
+              {sortedCategories.map((cat) => (
                 <CategoryBlock
                   key={cat.name}
                   cat={cat}
@@ -333,8 +374,10 @@ matches.sort((a, b) => {
                   localUpdateProduct={localUpdateProduct}
                   localDeleteProduct={localDeleteProduct}
                   localSetAzPorsiyon={localSetAzPorsiyon}
+                  satirEk={satirEk}
                 />
-              ))
+              ))}
+              </>
             )}
           </div>
           <div className="pr-scroll-btns">
@@ -354,6 +397,7 @@ matches.sort((a, b) => {
       </div>
 
       {toast && <div className="pr-toast">{toast}</div>}
+      {siteSecili && <SiteDuzenle data={data} secili={siteSecili} kapat={() => setSiteSecili(null)} />}
 
       {/* SHEET'TEN ÇEK — PIN */}
       {pullPinModalOpen && (
@@ -821,7 +865,7 @@ function EmojiPickerModal({ current, onPick, onClose }) {
 // bu da onu inline .map() içinde değil, kendi fonksiyon bileşeninde tutmamızı gerektiriyor.
 function CategoryBlock({
   cat, onUpdateCategoryMeta, onBulkSetStatus, onOpenNewProduct, groupedByAlt,
-  localUpdateSubcategoryMeta, localToggleProductStatus, localUpdateProduct, localDeleteProduct, localSetAzPorsiyon,
+  localUpdateSubcategoryMeta, localToggleProductStatus, localUpdateProduct, localDeleteProduct, localSetAzPorsiyon, satirEk,
 }) {
   const [gorunumOpen, setGorunumOpen] = useState(false);
   const [acik, setAcik] = useState(false);
@@ -889,6 +933,7 @@ function CategoryBlock({
               onUpdate={(patch) => localUpdateProduct(p.id, patch)}
               onDelete={() => localDeleteProduct(p.id)}
               onSetAz={(enabled, fiyat) => localSetAzPorsiyon(p.id, enabled, fiyat)}
+              {...(satirEk ? satirEk(p) : {})}
             />
           ))}
         </div>
@@ -905,7 +950,7 @@ function CategoryBlock({
   );
 }
 
-function ProductRow({ product: p, onToggle, onUpdate, onDelete, onSetAz, tag }) {
+function ProductRow({ product: p, onToggle, onUpdate, onDelete, onSetAz, tag, siteBilgi, onSite, onRecete }) {
   const [editingAd, setEditingAd] = useState(false);
   const [adDraft, setAdDraft] = useState(p.ad);
   const [azFiyatDraft, setAzFiyatDraft] = useState(p.azFiyat ?? '');
@@ -1067,6 +1112,19 @@ function ProductRow({ product: p, onToggle, onUpdate, onDelete, onSetAz, tag }) 
             ₺
           </span>
         )}
+        {siteBilgi && (
+          <button type="button" className={`pr-site-btn ${siteBilgi.durum}`} onClick={onSite} title="Perpa Sandviç sitesindeki fotoğraf, açıklama, kategori ve görünürlük">
+            <Globe size={13} />
+            {siteBilgi.durum === 'gorunur' ? 'Sitede görünüyor' : siteBilgi.durum === 'gizli' ? 'Sitede gizli' : siteBilgi.durum === 'platform' ? 'Sitede platform adıyla' : 'Sitede yok'}
+            {siteBilgi.durum === 'gorunur' && !siteBilgi.foto && <em>· fotoğraf yok</em>}
+            <span className="etk etk-site">Sadece site</span>
+          </button>
+        )}
+        {onRecete && (
+          <button type="button" className="pr-recete-btn" onClick={onRecete} title="Malzeme maliyeti ve kâr — Reçeteler sayfası">
+            <BookOpen size={13} /> Reçete / maliyet
+          </button>
+        )}
       </div>
       {gorunumOpen && (
         <GorunumPopup
@@ -1075,6 +1133,64 @@ function ProductRow({ product: p, onToggle, onUpdate, onDelete, onSetAz, tag }) 
           onSave={(patch) => onUpdate(patch)}
           onClose={() => setGorunumOpen(false)}
         />
+      )}
+    </div>
+  );
+}
+
+// Online sandviçler (Perpa sitesi + platformlar): fiyat ekmek boyunun Hippos ürün listesinden gelir; listede iki kez
+// geçen ürün sitede "2×" görünür. Reçete/gramaj Online Sipariş sayfasında.
+function OnlineSandvicBlok({ data, onSite, onNavigate }) {
+  const [acik, setAcik] = useState(false);
+  const web = data.web;
+  const ayarlar = web?.ayarlar || {};
+  const byId = useMemo(() => new Map((data.products || []).map((p) => [String(p.id), p])), [data.products]);
+  const liste = web?.ol?.sandvicler || [];
+  if (!liste.length) return null;
+  return (
+    <div className="pr-category-block">
+      <div className="pr-category-head" style={{ cursor: 'pointer' }} onClick={() => setAcik((v) => !v)}>
+        <div className="pr-category-head-left">
+          <ChevronDown size={15} style={{ transform: acik ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform 0.18s', flexShrink: 0 }} />
+          <span className="pr-category-name">ONLINE SANDVİÇLER</span>
+          <span className="etk etk-site">Site</span><span className="etk etk-platform">Platformlar</span>
+        </div>
+      </div>
+      {acik && (
+        <div className="pr-subcat-block">
+          <p className="pr-ol-not">Perpa Sandviç sitesindeki ve platformlardaki hazır sandviçler. Her ekmek boyunun fiyatı, o boy için seçtiğin Hippos ürünlerinden hesaplanır; onaylanınca kasaya bu ürünler tek tek girer. Listede iki kez geçen ürün sitede <b>2×</b> çerçevesiyle görünür.</p>
+          {liste.map((s) => {
+            const key = `ol:${s.id}`;
+            const ay = ayarlar[key] || {};
+            const boylar = ['normal', 'buyuk'].map((b) => {
+              const cfg = boyAyari(ay, { ...(s[b] || {}), __boy: b });
+              return { b, fiyat: boyFiyati(cfg, byId).fiyat, tekrar: urunTekrarlari(cfg.urunler, byId), bos: !cfg.urunler.length };
+            });
+            return (
+              <div key={key} className={`pr-row ${ay.gizli ? 'inactive' : ''}`}>
+                <div className="pr-row-main">
+                  {ay.gizli && <span className="pr-pasif-tag">Sitede gizli</span>}
+                  <span className="pr-row-name">{ay.ad || s.ad}</span>
+                  {boylar.map((x) => (
+                    <span key={x.b} className="pr-ol-boy">
+                      {x.b === 'buyuk' ? 'Büyük' : 'Küçük'}: <b>{x.fiyat > 0 ? TL(x.fiyat) : '—'}</b>
+                      {x.tekrar.map((t) => <span key={t.ad} className="pr-ol-2x">{t.adet}× {t.ad}</span>)}
+                      {x.bos && <em> ürün listesi boş</em>}
+                    </span>
+                  ))}
+                </div>
+                <div className="pr-row-sub">
+                  <button type="button" className="pr-site-btn gorunur" onClick={() => onSite({ key, ad: ay.ad || s.ad, tur: 'sandvic', varsayilanAd: s.ad, ol: s })}>
+                    <Globe size={13} /> Fiyat, ürün listesi, fotoğraf, açıklama <span className="etk etk-site">Site + kasaya giriş</span>
+                  </button>
+                  <button type="button" className="pr-recete-btn" onClick={() => onNavigate('onlinesiparis')}>
+                    <BookOpen size={13} /> Reçete / gramaj <span className="etk etk-platform">Platformlar</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
     </div>
   );

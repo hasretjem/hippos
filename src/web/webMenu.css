@@ -125,3 +125,22 @@
 .wm-one-satir input[type=time] { width: 110px; }
 .wm-one-satir span { color: #6b7280 !important; font-size: 13px; }
 .wm-one-satir select { flex: 1; }
+
+/* Ekmek boyu ürün listesinde tekrar edenler (sitede 2×) */
+.wm-tekrar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 0; }
+.wm-tekrar b { border: 2px solid #9E2A2B; color: #9E2A2B !important; border-radius: 999px; padding: 2px 10px; font-size: 13px; }
+.wm-tekrar span { flex-basis: 100%; font-size: 12px; color: #6b7280 !important; }
+
+/* Etki etiketleri: neyin neyi değiştirdiği */
+.etk { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .02em; padding: 2px 8px; border-radius: 999px; vertical-align: 1px; white-space: nowrap; }
+.etk-kasa { background: #FDECEA !important; color: #B42318 !important; }
+.etk-site { background: #E9F5EE !important; color: #1B5238 !important; }
+.etk-platform { background: #EEF0F3 !important; color: #475467 !important; }
+.wm-pencere-not { margin: -4px 0 10px; font-size: 13px; color: #6b7280 !important; line-height: 1.4; }
+.wm-yardim { margin: 0 0 14px; border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; }
+.wm-yardim summary { cursor: pointer; padding: 10px 14px; font-weight: 800; color: #E94F37 !important; list-style: none; }
+.wm-yardim summary::-webkit-details-marker { display: none; }
+.wm-yardim summary::before { content: '? '; display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 6px; border-radius: 50%; background: #E94F37; color: #fff !important; font-size: 13px; }
+.wm-yardim ul { margin: 0; padding: 0 14px 12px 32px; display: grid; gap: 6px; }
+.wm-yardim li { font-size: 13.5px; line-height: 1.45; color: #374151 !important; }
+.wm-yardim li b { color: #111827 !important; }

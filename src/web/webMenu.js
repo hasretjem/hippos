@@ -356,6 +356,45 @@ export function boyFiyati(cfg, byId) {
   return { fiyat, toplam, uyari };
 }
 
+// ---- Sandviçte 2× malzeme: ekmek boyunun Hippos ürün listesinde aynı ürün kaç kez geçiyor ----
+// Hap adları Online Sipariş reçetesinden ("Kaşar peynir"), ürünler kasa adıyla ("Kaşar") gelir; kelime kelime eşleştirilir.
+const kelimeler = (s) => noktaTemizle(s).toLocaleLowerCase('tr-TR').split(/[^a-zçğıöşü0-9]+/i).filter(Boolean);
+const kelimeEs = (a, b) => a === b || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a)));
+const icindeMi = (alt, ust) => alt.length > 0 && alt.every((w) => ust.some((u) => kelimeEs(w, u)));
+function hapUrunPuani(hap, urunAd) {
+  const h = kelimeler(hap);
+  const u = kelimeler(urunAd);
+  if (!h.length || !u.length) return 0;
+  if (h.join(' ') === u.join(' ')) return 3;
+  if (kelimeEs(h[0], u[0]) && icindeMi(u, h)) return 2;
+  if (icindeMi(u, h) || icindeMi(h, u)) return 1;
+  return 0;
+}
+export function hapTekrarlari(haplar, urunIdleri, byId) {
+  const sayac = new Map();
+  (urunIdleri || []).forEach((id) => sayac.set(String(id), (sayac.get(String(id)) || 0) + 1));
+  const sonuc = {};
+  (haplar || []).forEach((hap) => {
+    let enIyi = null;
+    let puan = 0;
+    sayac.forEach((adet, id) => {
+      const p = byId.get(id);
+      if (!p) return;
+      const ad = p.satisAdi || p.ad;
+      const x = hapUrunPuani(hap, ad);
+      if (x > puan || (x === puan && x > 0 && enIyi && ad.length > enIyi.ad.length)) { puan = x; enIyi = { ad, adet }; }
+    });
+    if (enIyi && enIyi.adet >= 2) sonuc[hap] = enIyi.adet;
+  });
+  return sonuc;
+}
+// Ürün listesinde birden fazla geçen Hippos ürünleri: [{ ad, adet }]
+export function urunTekrarlari(urunIdleri, byId) {
+  const sayac = new Map();
+  (urunIdleri || []).forEach((id) => sayac.set(String(id), (sayac.get(String(id)) || 0) + 1));
+  return [...sayac.entries()].filter(([, n]) => n >= 2).map(([id, adet]) => ({ ad: noktaTemizle(byId.get(id)?.satisAdi || byId.get(id)?.ad || id), adet }));
+}
+
 export function olSandvicleri(ol, products, ayarlar = {}) {
   if (!ol?.sandvicler) return [];
   const byId = new Map(products.map((p) => [String(p.id), p]));
@@ -365,11 +404,13 @@ export function olSandvicleri(ol, products, ayarlar = {}) {
     const ay = ayarlar[key] || {};
     if (ay.gizli) return null;
     const boylar = {};
+    const boyUrunleri = {};
     ['normal', 'buyuk'].forEach((b) => {
       const olBoy = { ...(s[b] || {}), __boy: b };
       const cfg = boyAyari(ay, olBoy);
       const { fiyat } = boyFiyati(cfg, byId);
       if (fiyat > 0) boylar[b] = { fiyat };
+      boyUrunleri[b] = cfg.urunler;
     });
     if (!Object.keys(boylar).length) return null;
     const kaynak = s.buyuk?.kalemler?.length ? s.buyuk : s.normal;
@@ -386,6 +427,7 @@ export function olSandvicleri(ol, products, ayarlar = {}) {
       .map((k) => malz.get(Number(k.malzeme_id)))
       .filter((m) => m && m.tur !== 'ambalaj' && m.tur !== 'ekmek')
       .map((m) => m.ad);
+    const haplar = Array.isArray(ay.malzemeler) && ay.malzemeler.length ? ay.malzemeler : varsayilanHaplar;
     return {
       key,
       ad: ay.ad || s.ad,
@@ -400,7 +442,9 @@ export function olSandvicleri(ol, products, ayarlar = {}) {
       icerik: ay.icerik || YS_SANDVIC[s.id]?.normal || '',
       icerikBuyuk: ay.icerikBuyuk || ay.icerik || YS_SANDVIC[s.id]?.buyuk || '',
       kisa: ay.kisa || '',
-      malzemeler: Array.isArray(ay.malzemeler) && ay.malzemeler.length ? ay.malzemeler : varsayilanHaplar,
+      malzemeler: haplar,
+      // 2× malzemeler ekmek boyuna göre: { normal: { 'Kaşar peynir': 2 }, buyuk: {...} }
+      haplarBoy: { normal: hapTekrarlari(haplar, boyUrunleri.normal, byId), buyuk: hapTekrarlari(haplar, boyUrunleri.buyuk, byId) },
       iyiGider: Array.isArray(ay.iyiGider) ? ay.iyiGider : [],
     };
   }).filter(Boolean);
@@ -745,4 +789,22 @@ export function siparisTukenenler(siparis, menu) {
   };
   gez(siparis.kalemler);
   return [...adlar];
+}
+
+// Menü Düzenleme için: bir Hippos ürününün sitedeki durumu (görünür / gizli / sitede yok) ve site ayar anahtarı.
+// Salatalarda küçük boy, büyüğün satırında (aynı ayar) gösterilir. Soğuk içecekler Online Sipariş içecekleri açıkken
+// sitede platform adıyla çıkar; o yüzden "platform içeceği olarak" denir.
+export function urunSiteDurumu(p, ayarlar = {}, kategoriler, esler, ol) {
+  const es = esler?.get(String(p.id));
+  const ana = es ? es.ana : p;
+  const key = `p:${ana.id}`;
+  const ay = ayarlar[key] || {};
+  const yer = gecerliYer(ay.kat ? [ay.kat, ay.alt || null] : varsayilanYer(ana), kategoriler || siraliKategoriler(ayarlar));
+  const ad = ay.ad || (es ? es.ad : noktaTemizle(ana.satisAdi || ana.ad));
+  if (!yer) return { key, p: ana, durum: 'yok', ad };
+  if (!ay.kat && ol?.icecekler?.length && yer[0] === 'icecek' && yer[1] === 'soguk' && ayarlar['kat:icecek']?.olIcecek !== false) {
+    return { key, p: ana, kat: yer[0], alt: yer[1], durum: 'platform', ad };
+  }
+  const otoKapali = !ay.kat && ayarlar[`kat:${yer[0]}`]?.otomatik === false;
+  return { key, p: ana, kat: yer[0], alt: yer[1], durum: ay.gizli || otoKapali ? 'gizli' : 'gorunur', ad, foto: !!ay.foto };
 }

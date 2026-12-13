@@ -6,7 +6,7 @@ import { dekupeYukle, fotoYukle, webAktif, webAyarKaydet } from './webApi';
 import Surukle from './Surukle';
 import {
   KAT_ALT_BASLIK, MALZEME_GRUPLARI, SITE_VARSAYILAN, WEB_KATEGORILER, boyAdi, gecerliYer, katAltlari, boyAyari, boyCiftleri, boyFiyati, byoOlustur, guncelOlmayanlar,
-  grupRengi, grupTahmin, malzemeFotoAnahtari, noktaTemizle, olIcecekleri, siraliKategoriler, siteAyari, tabakOlustur, urunToplami, varsayilanYer, yuvarla5,
+  grupRengi, grupTahmin, malzemeFotoAnahtari, noktaTemizle, urunTekrarlari, olIcecekleri, siraliKategoriler, siteAyari, tabakOlustur, urunToplami, varsayilanYer, yuvarla5,
 } from './webMenu';
 
 // Malzeme fotoğrafı önizlemesi: arka planı silinmişse grup renginde daire (sitedeki gibi)
@@ -103,7 +103,7 @@ export default function WebMenu({ data, onNavigate }) {
     return (
       <div className="m2-shell wm-shell">
         <button className="m2-back" onClick={() => onNavigate('settings')}><ArrowLeft size={16} /> Ayarlar</button>
-        <h1 className="m2-title">Web Menü</h1>
+        <h1 className="m2-title">Site Ayarları</h1>
         <p className="wm-uyari">Web sipariş bağlantısı kurulmamış (VITE_WEB_KASA_ANAHTARI eksik).</p>
       </div>
     );
@@ -167,9 +167,23 @@ export default function WebMenu({ data, onNavigate }) {
     <div className="m2-shell wm-shell">
       <button className="m2-back" onClick={() => onNavigate('settings')}><ArrowLeft size={16} /> Ayarlar</button>
       <h1 className="m2-title">
-        Web Menü
-        <small>Müşteri sipariş sitesindeki her şey · değişiklikler birkaç saniyede siteye geçer</small>
+        Site Ayarları
+        <small>Perpa Sandviç sitesinin görünümü · değişiklikler birkaç saniyede siteye geçer</small>
       </h1>
+
+      <details className="wm-yardim">
+        <summary>Bu sayfa ne işe yarar?</summary>
+        <ul>
+          <li><span className="etk etk-site">Sadece site</span> Buradaki her şey sadece Perpa Sandviç sitesini değiştirir. Kasadaki ad, fiyat ve satış etkilenmez.</li>
+          <li><b>Ürünün adı, fiyatı, açık/kapalı:</b> <button type="button" className="pr-link" onClick={() => onNavigate('products')}>Menü Düzenleme</button> sayfasında (kasa + site). Bir ürünün sitedeki ayarlarını orada her ürünün altındaki “Sitede…” düğmesinden de açabilirsin.</li>
+          <li><b>Site ayarları (dişli düğme):</b> sipariş alımı açık/kapalı, saatler, ödeme yolları, ana sayfada saate göre öne çıkan kategori, banner ve duyuru.</li>
+          <li><b>Kategori kutuları:</b> dokununca ana sayfa kartının fotoğrafı ve alt başlığı; ⋮⋮ tutamaktan sürükleyince sitedeki kategori sırası.</li>
+          <li><b>Hippos'tan otomatik al:</b> açıkken o Hippos kategorisindeki ürünler siteye kendiliğinden gelir; kapalıysa sadece “Hippos'tan ürün ekle” ile seçtiklerin görünür.</li>
+          <li><b>Alt kategoriler:</b> sitedeki alt başlıkları ekle, adlandır, sil. Ürünün alt kategorisini satırındaki açılır listeden seçersin.</li>
+          <li><b>Ürün satırı:</b> dokun → fotoğraf, açıklama, seçenekler; 👁 → sitede gizle/göster; ⋮⋮ → sitedeki sırası; “Fiyata göre sırala” → grubu ucuzdan pahalıya dizer.</li>
+          <li><b>Seçenek şablonları:</b> salata ekstraları gibi seçim grupları; ürüne bağlamak için ürüne dokunup “Seçenekler”den işaretle.</li>
+        </ul>
+      </details>
 
       {eskiFiyatlar.length > 0 && (
         <section className="wm-bolum wm-zam">
@@ -570,6 +584,12 @@ function BoyFiyat({ boy, deger, olBoy, products, byId, degis }) {
         </select>
       </div>
       <p className="wm-aciklama">Ürünlerin toplamı: <b>{TL(toplam)}</b> · onaylanınca kasaya bu ürünler tek tek girer.</p>
+      {urunTekrarlari(cfg.urunler, byId).length > 0 && (
+        <p className="wm-tekrar">
+          {urunTekrarlari(cfg.urunler, byId).map((t) => <b key={t.ad}>{t.adet}× {t.ad}</b>)}
+          <span>Sitede bu malzemeler “{urunTekrarlari(cfg.urunler, byId).map((t) => `${t.adet}×`).join(', ')}” çerçevesiyle görünür. Bir ürünü iki kez eklersen 2× olur.</span>
+        </p>
+      )}
       {cfg.mod === 'manuel' && (
         <>
           <div className="wm-iki">
@@ -619,6 +639,13 @@ function Duzenle({ secili, ayar, tumUrunler, products, byId, sablonlar = [], kat
     <div className="wm-ort" onClick={kapat}>
       <div className="wm-pencere" onClick={(e) => e.stopPropagation()}>
         <h3>{secili.ad}</h3>
+        <p className="wm-pencere-not">
+          <span className="etk etk-site">Sadece site</span>
+          {secili.tur === 'sandvic'
+            ? ' Fotoğraf, yazılar ve görünürlük sadece Perpa Sandviç sitesini değiştirir. Ekmek boyu ürün listesi ise sitedeki fiyatı, 2× işaretlerini ve onaylanınca kasaya hangi ürünlerin gireceğini belirler.'
+            : secili.tur === 'kat' ? ' Sitedeki ana sayfa kartı ve kategori görünümü. Kasa etkilenmez.'
+              : ' Buradaki ayarlar sadece Perpa Sandviç sitesini değiştirir; kasadaki ad, fiyat ve satış etkilenmez.'}
+        </p>
         {secili.tur !== 'kat' && (
           <label className="wm-onay">
             <input type="checkbox" checked={!a.gizli} onChange={(e) => set('gizli', !e.target.checked)} /> Sitede görünsün
@@ -901,5 +928,36 @@ function AltDuzenle({ kat, altlar, kapat, kaydet, varsayilana }) {
         </div>
       </div>
     </div>
+  );
+}
+
+
+// Menü Düzenleme'den bir ürünün site ayarlarını açmak için: Web Menü'deki düzenleme penceresinin aynısı
+export function SiteDuzenle({ data, secili, kapat }) {
+  const web = data.web;
+  const ayarlar = web?.ayarlar || {};
+  const products = data.products || [];
+  const byId = useMemo(() => new Map(products.map((p) => [String(p.id), p])), [products]);
+  const aktif = useMemo(() => products.filter((p) => !p.isAzVariant && Number(p.fiyat) > 0), [products]);
+  const kategoriler = useMemo(() => siraliKategoriler(ayarlar), [ayarlar]);
+  const tumUrunler = (web?.menu?.urunler || []).map((u) => ({ key: u.key, ad: u.ad }));
+  if (!webAktif || !web) return null;
+  async function kaydet(key, ayar) {
+    await webAyarKaydet(key, ayar);
+    await web.ayarlariYenile();
+  }
+  return (
+    <Duzenle
+      key={secili.key}
+      secili={secili}
+      ayar={ayarlar[secili.key] || {}}
+      tumUrunler={tumUrunler}
+      products={aktif}
+      byId={byId}
+      sablonlar={ayarlar.secenekler?.sablonlar || []}
+      kategoriler={kategoriler}
+      kapat={kapat}
+      kaydet={kaydet}
+    />
   );
 }

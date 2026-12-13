@@ -429,10 +429,10 @@ export default function Settings({ data, onNavigate }) {
         <div className="st-left">
 
           <div className="st-actions-row">
-            <button className="st-action-card" onClick={() => setMenuModalOpen(true)}>
+            <button className="st-action-card" onClick={() => onNavigate('products')}>
               <span className="st-action-ico"><ListChecks size={22} /></span>
               <span className="st-action-title">Menü Düzenleme</span>
-              <span className="st-action-sub">Bugünkü menüyü hızlıca aç/kapat</span>
+              <span className="st-action-sub">Menünün tek kaynağı: ürün, fiyat, aç/kapat ve sitedeki hâli</span>
             </button>
             <button className="st-action-card earth" onClick={handleEodClick}>
               <span className="st-action-ico"><Calculator size={22} /></span>
@@ -484,8 +484,8 @@ export default function Settings({ data, onNavigate }) {
             </button>
             <button className="st-action-card st-action-stok" onClick={() => onNavigate('webmenu')}>
               <span className="st-action-ico"><Globe size={22} /></span>
-              <span className="st-action-title">Web Menü</span>
-              <span className="st-action-sub">Sipariş sitesindeki ürünler, fotoğraflar ve içerikler</span>
+              <span className="st-action-title">Site Ayarları</span>
+              <span className="st-action-sub">Perpa Sandviç sitesinin ana sayfası, banner, kategori kartları, seçenekler</span>
             </button>
             <button className="st-action-card" onClick={() => onNavigate('muhasebe2')}>
               <span className="st-action-ico"><Receipt size={22} /></span>
