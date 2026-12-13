@@ -2,9 +2,17 @@
 // yazdığı tek yerler bu sayfanın kendi beyin_* tablolarıdır.
 import { supabase } from '../../../services/supabase';
 
-// Ana rapor hesabı (beyin_veri, son 17 haftanın tüm satışları) tarayıcıdan çağrılınca Supabase'in 3 sn sınırına
-// takılabiliyor. Sunucu üzerinden (8 sn sınır) çağrılır; sunucu yoksa eskisi gibi doğrudan denenir.
+// Ana rapor hesabı (beyin_veri, son 17 haftanın tüm satışları) canlı çağrılınca Supabase'in 3 sn sınırına
+// takılabiliyor. Bu yüzden pg_cron her dakika (gece 10 dk'da bir) hesaplayıp beyin_onbellek'e yazar; sayfa onu okur.
 async function anaVeriGetir() {
+  // 1) Veritabanının dakikada bir arka planda hazırladığı sonuç (anında gelir)
+  try {
+    const h = await supabase.rpc('beyin_veri_hazir');
+    if (!h.error && h.data) return { data: h.data, error: null };
+  } catch {
+    // aşağıda canlı hesap denenir
+  }
+  // 2) Hazır sonuç yoksa / 10 dakikadan eskiyse canlı hesap
   try {
     const r = await fetch('/api/recete?resource=beyinVeri');
     const j = await r.json().catch(() => ({}));
