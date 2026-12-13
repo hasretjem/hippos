@@ -286,3 +286,59 @@ export const tarihSaat = (iso) => {
   return d.toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 export const gunIso = (iso) => (iso ? new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' }) : null);
+
+// ---------- Az porsiyon kuralı ----------
+// Az porsiyon = ana ürünün yeni fiyatı × 0,65, 5'in katına yukarı. Ana ürün değişmiyorsa az porsiyon da değişmez.
+export const AZ_ORAN = 0.65;
+export const azKurali = (anaYeni) => yukari5(Number(anaYeni) * AZ_ORAN);
+
+// ---------- Eski adlarla eşleştirme ----------
+// Menü Düzenle'de ürün adları değişince (ör. "Domates .Kah." → "Domates (Kahvaltı Tabağı)") eski satışlar ve
+// İşletmenin Beyni'ndeki maliyet eşleştirmeleri eski adla kalır. Adlar sadeleştirilip kelime kelime karşılaştırılır.
+const ATILAN = new Set(['kah', 'kahvalti', 'kahvaltı', 'tabak', 'tabağı', 'tabagi', 'dilimi', 'dilim', 'kaşık', 'dlm', 'adt', 'ad', 'kşk', 'tutam']);
+function adKelimeleri(ad) {
+  return noktaTemizle(ad)
+    .toLocaleLowerCase('tr-TR')
+    .replace(/\b\d+[.,]?\d*\b/g, ' ')
+    .replace(/[^a-zçğıöşü ]/giu, ' ')
+    .split(/\s+/)
+    .filter((w) => w && !ATILAN.has(w));
+}
+function benzer(a, b) {
+  if (a === b) return true;
+  const [k, u] = a.length <= b.length ? [a, b] : [b, a];
+  if (u.startsWith(k)) return true; // kısaltma: "patat" → "patates", "t" → "tatlı"
+  if (k.length >= 5 && k.length === u.length) {
+    let fark = 0;
+    for (let i = 0; i < k.length; i++) if (k[i] !== u[i]) fark += 1;
+    return fark <= 1; // yazım hatası: maydonoz / maydanoz
+  }
+  return false;
+}
+function kelimelerUyar(x, y) {
+  if (!x.length || !y.length) return false;
+  const tumu = (a, b) => a.every((w) => b.some((v) => benzer(w, v)));
+  return tumu(x, y) && tumu(y, x);
+}
+// adlar: [{ ad, k (kategori, varsa) }] — dönüş: Map(ürün id → [eski adlar])
+export function eskiAdHaritasi(products, adlar) {
+  const sonuc = new Map();
+  const mevcut = new Set(products.map((p) => p.ad));
+  const adaylar = products.filter((p) => !p.isAzVariant && Number(p.fiyat) > 0).map((p) => ({
+    p,
+    kelime: [adKelimeleri(p.ad), p.satisAdi ? adKelimeleri(p.satisAdi) : null].filter(Boolean),
+  }));
+  const gorulen = new Set();
+  adlar.forEach(({ ad, k }) => {
+    if (!ad || mevcut.has(ad) || gorulen.has(ad)) return;
+    gorulen.add(ad);
+    const kw = adKelimeleri(ad);
+    if (!kw.length) return;
+    const bulunan = adaylar.filter((a) => (!k || a.p.kategori === k) && a.kelime.some((x) => kelimelerUyar(kw, x)));
+    if (bulunan.length !== 1) return; // belirsizse hiç eşleme yapma
+    const id = String(bulunan[0].p.id);
+    if (!sonuc.has(id)) sonuc.set(id, []);
+    sonuc.get(id).push(ad);
+  });
+  return sonuc;
+}

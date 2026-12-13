@@ -3,7 +3,7 @@ import { AlertTriangle, ArrowLeft, Check, Share2, ChevronDown, ChevronRight, Clo
 import '../Muhasebe2/Muhasebe2.css';
 import './TopluFiyat.css';
 import {
-  MODLAR, gorunenAd, kategoriListesi, platformHesap, satirHesap, siteFarklari, tarihSaat, toplamlar, yeniUrunler,
+  MODLAR, azKurali, eskiAdHaritasi, gorunenAd, kategoriListesi, platformHesap, satirHesap, siteFarklari, tarihSaat, toplamlar, yeniUrunler,
 } from './tfHesap';
 import { etkiGetir, gecmisGetir, olFiyatlariYaz, paketGeriAl, paketGetir, paketleriGetir, paketOlustur, paketOzetGuncelle, paketUygula, tfYukle } from './tfVeri';
 import { zamPaylas } from './tfPaylas';
@@ -95,18 +95,42 @@ export default function TopluFiyat({ data, onNavigate }) {
   }, [ayarlar, elle, haric]);
 
   const kategoriler = useMemo(() => kategoriListesi(products, data.categories), [products, data.categories]);
+  // Menü Düzenle'de adı değişen ürünlerin eski adla kalan satışları ve maliyet eşleştirmeleri
+  const eskiAdlar = useMemo(() => (yuk?.adlar ? eskiAdHaritasi(products, yuk.adlar) : new Map()), [products, yuk]);
+  const urunVerisi = useCallback((p) => {
+    const adlar = [p.ad, ...(eskiAdlar.get(String(p.id)) || [])];
+    let maliyet = null;
+    let a = 0;
+    adlar.forEach((ad) => {
+      const m = yuk?.maliyet?.get(ad)?.birim;
+      if (maliyet === null && m != null) maliyet = m;
+      a += Number(yuk?.satis?.get(ad)?.a) || 0;
+    });
+    return { maliyet, satis: { a }, eskiAdlar: adlar.slice(1) };
+  }, [eskiAdlar, yuk]);
   const bloklar = useMemo(() => kategoriler.map((k) => {
     const ayar = ayarlar[k.kategori] || VARSAYILAN_AYAR;
-    const satirlar = k.urunler.map((p) => satirHesap(p, {
-      ayar,
-      elle: elle[p.id],
-      haric: haric[p.id],
-      maliyet: yuk?.maliyet?.get(p.ad)?.birim ?? null,
-      satis: yuk?.satis?.get(p.ad),
-      kayip: kayip / 100,
-    }));
+    const anaSonuc = new Map();
+    const satirlar = k.urunler.map((p) => {
+      const v = urunVerisi(p);
+      const ortak = { elle: elle[p.id], haric: haric[p.id], maliyet: v.maliyet, satis: v.satis, kayip: kayip / 100 };
+      let s;
+      if (p.isAzVariant) {
+        // Az porsiyon: ana ürün değiştiyse yeni fiyatın %65'i, 5'e yukarı; değişmediyse olduğu gibi
+        const ana = anaSonuc.get(String(p.parentId));
+        const oto = ana && ana.degisti ? Math.max(azKurali(ana.yeni), Number(p.fiyat) || 0) : Number(p.fiyat) || 0;
+        s = satirHesap(p, { ...ortak, ayar: { mod: 'tutar', deger: String(oto - (Number(p.fiyat) || 0)), yuvarla: false } });
+        s.sicrama = false;
+        s.azKural = true;
+      } else {
+        s = satirHesap(p, { ...ortak, ayar });
+        anaSonuc.set(String(p.id), s);
+      }
+      s.eskiAdlar = v.eskiAdlar;
+      return s;
+    });
     return { kategori: k.kategori, ayar, satirlar, t: toplamlar(satirlar) };
-  }), [kategoriler, ayarlar, elle, haric, yuk, kayip]);
+  }), [kategoriler, ayarlar, elle, haric, urunVerisi, kayip]);
   const tum = useMemo(() => bloklar.flatMap((b) => b.satirlar), [bloklar]);
   const genelT = useMemo(() => toplamlar(tum), [tum]);
   const degisenler = useMemo(() => tum.filter((s) => s.degisti), [tum]);
@@ -234,11 +258,12 @@ export default function TopluFiyat({ data, onNavigate }) {
                         {gorunen.map((s) => (
                           <tr key={s.p.id} className={`${s.haric ? 'haric' : ''} ${s.p.isAzVariant ? 'az' : ''} ${s.degisti ? 'degisti' : ''}`}>
                             <td className="tf-urun">
-                              <b>{s.p.isAzVariant ? '↳ Az porsiyon' : gorunenAd(s.p)}</b>
+                              <b>{s.p.isAzVariant ? '↳ Az porsiyon' : gorunenAd(s.p)}{s.p.isAzVariant && <em className="tf-az-kural" title="Ana ürünün yeni fiyatı × 0,65, 5'in katına yukarı. Elle yazarsan o geçerli olur.">×0,65</em>}</b>
                               <small>
                                 {s.p.altKategori || ''}
                                 {String(s.p.durum).toUpperCase() !== 'AKTIF' && <em className="tf-pasif">pasif</em>}
                                 {s.adet > 0 && <> · 30 günde {s.adet} adet</>}
+                                {s.eskiAdlar?.length > 0 && <span className="tf-eski-ad" title={`Eski adıyla satışlar/maliyet de sayıldı: ${s.eskiAdlar.join(', ')}`}> · eski ad: {s.eskiAdlar.join(', ')}</span>}
                               </small>
                             </td>
                             <td className="s">{tl(s.eski)}</td>

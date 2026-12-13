@@ -144,3 +144,6 @@
   .tf-alt-bar { padding: 10px 12px; }
   .tf-ara input { width: 120px; }
 }
+
+.tf-az-kural { font-style: normal; margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: #FFF1EE; color: #B3261E !important; font-size: 10.5px; font-weight: 800; }
+.tf-eski-ad { color: #9a8f84 !important; font-style: italic; }

@@ -4,6 +4,7 @@
 import { supabase } from '../../services/supabase';
 import { olYukle } from '../OnlineSiparis/olVeri';
 import { maliyetHaritasi } from '../KasaRapor/beyin/beyinHesap';
+import { eskiAdHaritasi } from './tfHesap';
 
 function kontrol(s) {
   if (s.error) throw new Error(s.error.message);
@@ -21,8 +22,12 @@ export async function tfYukle() {
   ]);
   const malzemeler = (kontrol(malz) || []).map((m) => ({ ...m, birim_gram: m.birim_gram === null ? null : Number(m.birim_gram), fiyat: Number(m.fiyat) }));
   const maliyet = maliyetHaritasi(kontrol(esl) || [], malzemeler, kontrol(sand) || []);
-  const satisMap = new Map((kontrol(satis) || []).map((r) => [r.u, { a: Number(r.a) || 0, c: Number(r.c) || 0 }]));
-  return { maliyet, satis: satisMap, ol };
+  const satisListe = kontrol(satis) || [];
+  const satisMap = new Map(satisListe.map((r) => [r.u, { a: Number(r.a) || 0, c: Number(r.c) || 0, k: r.k }]));
+  const kat = new Map(satisListe.map((r) => [r.u, r.k]));
+  // Eski adlar: satılan adlar (kategori bilinir) + maliyet eşleştirmesi olan adlar
+  const adlar = [...satisListe.map((r) => ({ ad: r.u, k: r.k })), ...[...maliyet.keys()].map((ad) => ({ ad, k: kat.get(ad) || null }))];
+  return { maliyet, satis: satisMap, ol, adlar };
 }
 
 export async function paketleriGetir() {
