@@ -99,14 +99,18 @@ export default function TopluFiyat({ data, onNavigate }) {
   const eskiAdlar = useMemo(() => (yuk?.adlar ? eskiAdHaritasi(products, yuk.adlar) : new Map()), [products, yuk]);
   const urunVerisi = useCallback((p) => {
     const adlar = [p.ad, ...(eskiAdlar.get(String(p.id)) || [])];
-    let maliyet = null;
+    // Maliyet önce Reçeteler'den (fatura fiyatları); reçetesi yoksa Online Sipariş malzeme listesinden tahmini
+    let maliyet = yuk?.recete?.get(String(p.id)) ?? null;
+    const kaynak = maliyet !== null ? 'reçete' : null;
+    let tahmini = null;
     let a = 0;
     adlar.forEach((ad) => {
       const m = yuk?.maliyet?.get(ad)?.birim;
-      if (maliyet === null && m != null) maliyet = m;
+      if (tahmini === null && m != null) tahmini = m;
       a += Number(yuk?.satis?.get(ad)?.a) || 0;
     });
-    return { maliyet, satis: { a }, eskiAdlar: adlar.slice(1) };
+    if (maliyet === null && tahmini !== null) maliyet = tahmini;
+    return { maliyet, maliyetKaynak: kaynak || (tahmini !== null ? 'tahmini' : null), satis: { a }, eskiAdlar: adlar.slice(1) };
   }, [eskiAdlar, yuk]);
   const bloklar = useMemo(() => kategoriler.map((k) => {
     const ayar = ayarlar[k.kategori] || VARSAYILAN_AYAR;
@@ -127,6 +131,7 @@ export default function TopluFiyat({ data, onNavigate }) {
         anaSonuc.set(String(p.id), s);
       }
       s.eskiAdlar = v.eskiAdlar;
+      s.maliyetKaynak = v.maliyetKaynak;
       return s;
     });
     return { kategori: k.kategori, ayar, satirlar, t: toplamlar(satirlar) };
@@ -267,7 +272,14 @@ export default function TopluFiyat({ data, onNavigate }) {
                               </small>
                             </td>
                             <td className="s">{tl(s.eski)}</td>
-                            <td className="s soluk">{s.maliyet !== null ? tl(s.maliyet) : '—'}</td>
+                            <td className="s soluk">
+                              {s.maliyet !== null ? tl(s.maliyet) : '—'}
+                              {s.maliyetKaynak && (
+                                <em className={`tf-mk ${s.maliyetKaynak === 'reçete' ? 'rc' : 'th'}`} title={s.maliyetKaynak === 'reçete' ? 'Reçeteler sayfasındaki reçeteden; malzeme fiyatları son faturalardan' : 'Reçetesi yok: Online Sipariş malzeme listesindeki elle yazılmış kg fiyatı ve gramajdan tahmin. Doğru maliyet için Reçeteler sayfasında reçete yazın.'}>
+                                  {s.maliyetKaynak}
+                                </em>
+                              )}
+                            </td>
                             <td className="s">{s.kar !== null ? tl(s.kar) : '—'}</td>
                             <td className="s">{yz(s.marj)}</td>
                             <td className="s">{s.aylikKar !== null ? tl0(s.aylikKar) : '—'}</td>

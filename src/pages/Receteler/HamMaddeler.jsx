@@ -242,8 +242,32 @@ function FiyatGecmisi({ malzeme, onKapat, onDegisti, onDuzenle, bildir }) {
 
 const EMOJILER = ['🥩', '🍗', '🐟', '🧀', '🥚', '🥛', '🥬', '🍅', '🥔', '🧅', '🍋', '🍓', '🥖', '🍞', '🍝', '🍚', '🫒', '🧂', '🌶️', '🍯', '🥤', '☕', '🍵', '🧃', '📦', '🧻', '🧽', '🧴', '🔥', '🛒', '⭐', '🏷️'];
 
+// "1 dilim = 22 g" gibi ölçüler. Reçetede bu malzeme için gram yerine "2 dilim" yazılabilir.
+export function OlcuDuzenleyici({ birim, olculer, onDegis }) {
+  const taban = { kg: 'g', lt: 'ml', adet: 'adet' }[birim] || 'g';
+  const degis = (i, alan, deger) => onDegis(olculer.map((o, j) => (j === i ? { ...o, [alan]: deger } : o)));
+  return (
+    <div className="rc-olcu-kutu">
+      <label className="m2-label">Ölçüler (isteğe bağlı) — reçetede gram yerine dilim, ölçek, tutam yazmak için</label>
+      {olculer.map((o, i) => (
+        <div key={i} className="rc-olcu-satir">
+          <span>1</span>
+          <input className="m2-input" value={o.ad} placeholder="dilim" onChange={(e) => degis(i, 'ad', e.target.value)} aria-label="Ölçü adı" />
+          <span>=</span>
+          <input className="m2-input rc-olcu-miktar" inputMode="decimal" value={o.miktar} placeholder="22" onChange={(e) => degis(i, 'miktar', e.target.value)} aria-label="Ölçü miktarı" />
+          <span>{taban}</span>
+          <button type="button" className="rc-ikon-btn" aria-label="Ölçüyü sil" onClick={() => onDegis(olculer.filter((_, j) => j !== i))}>✕</button>
+        </div>
+      ))}
+      <button type="button" className="m2-btn sec mini" onClick={() => onDegis([...olculer, { ad: '', miktar: '' }])}>+ Ölçü ekle</button>
+    </div>
+  );
+}
+
 export function MalzemeFormu({ m, onKapat, onKaydedildi, bildir }) {
-  const [f, setF] = useState({ ad: m.ad, birim: m.birim, fire: String(m.fire || 0).replace('.', ','), tur: m.tur, aktif: m.aktif, kategoriId: m.kategoriId || null });
+  const [f, setF] = useState({ ad: m.ad, birim: m.birim, fire: String(m.fire || 0).replace('.', ','), tur: m.tur, aktif: m.aktif, kategoriId: m.kategoriId || null, ilkFiyat: '' });
+  // Ölçüler: "1 dilim = 22 g" — reçetede gram yerine dilim/ölçek/tutam yazabilmek için
+  const [olculer, setOlculer] = useState(() => (m.olculer || []).map((o) => ({ ad: o.ad, miktar: String(o.miktar).replace('.', ',') })));
   const [hata, setHata] = useState('');
   const [kategoriler, setKategoriler] = useState(null);
   const [yeniKat, setYeniKat] = useState(null); // { ad, emoji }
@@ -320,7 +344,15 @@ export function MalzemeFormu({ m, onKapat, onKaydedildi, bildir }) {
       const birimDegisti = m.id && f.birim !== m.birim;
       if (birimDegisti && birimModu === 'koru' && !window.confirm(`"${m.ad}" birimi ${m.birim} → ${f.birim} olacak. ${m.kayitSayisi} fiyat kaydı ve eşlemeler aynen kalacak; çarpanların ${f.birim} biriminde girildiğinden emin misiniz?`)) return;
       if (birimDegisti && birimModu === 'yenidenEsle' && !window.confirm(`"${m.ad}" birimi ${m.birim} → ${f.birim} olacak. ${m.kayitSayisi} fiyat kaydı kaldırılacak; ilgili fatura kalemleri tarih, fatura no ve tutarlarıyla "Eşleme bekleyen" listesine geri dönecek ve "${m.ad}" önerilecek. Faturalar silinmez. Devam edilsin mi?`)) return;
-      const j = await rcApi('malzemeKaydet', { method: 'POST', body: { id: m.id, ad: f.ad, birim: f.birim, fireYuzde: f.fire, tur: f.tur, aktif: f.aktif, kategoriId: f.kategoriId, birimModu: birimDegisti ? birimModu : null } });
+      const j = await rcApi('malzemeKaydet', {
+        method: 'POST',
+        body: {
+          id: m.id, ad: f.ad, birim: f.birim, fireYuzde: f.fire, tur: f.tur, aktif: f.aktif, kategoriId: f.kategoriId,
+          birimModu: birimDegisti ? birimModu : null,
+          olculer: olculer.filter((o) => o.ad.trim() || o.miktar.trim()),
+          ...(!m.id && f.ilkFiyat.trim() ? { ilkFiyat: f.ilkFiyat } : {}),
+        },
+      });
       onKaydedildi(j.id);
     } catch (e) {
       setHata(e.message);
@@ -382,6 +414,14 @@ export function MalzemeFormu({ m, onKapat, onKaydedildi, bildir }) {
           )}
         </div>
       )}
+      {!m.id && (
+        <>
+          <label className="m2-label">Fiyat — ₺ / {f.birim} (KDV dahil, isteğe bağlı)</label>
+          <input className="m2-input" inputMode="decimal" value={f.ilkFiyat} placeholder={`Faturası yoksa yazın (ör. domates ₺/${f.birim})`} onChange={(e) => setF({ ...f, ilkFiyat: e.target.value })} />
+          <p className="rc-alan-not">Faturadan gelen malzemelerde boş bırakın; fiyat fatura eşlemesiyle gelir.</p>
+        </>
+      )}
+      <OlcuDuzenleyici birim={f.birim} olculer={olculer} onDegis={setOlculer} />
       <label className="m2-label">Fire % (temizlik / pişme kaybı)</label>
       <input className="m2-input" inputMode="decimal" value={f.fire} onChange={(e) => setF({ ...f, fire: e.target.value })} />
       <label className="m2-label rc-kat-baslik">

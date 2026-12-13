@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, Package } from 'lucide-react';
 import { ModalKabuk } from '../Muhasebe2/m2Ortak';
 import SecimKutusu from './SecimKutusu';
+import { MalzemeFormu } from './HamMaddeler';
 import { fmt, fiyatFmt, rcApi, RECETE_BIRIMI, sayi, TL } from './rcOrtak';
 
 let sayac = 0;
@@ -19,7 +20,8 @@ export default function ReceteDuzenle({ tur, urun, yariMamul, malzemeler, yariMa
   const [ad, setAd] = useState(yariMamul?.ad || '');
   const [ciktiMiktar, setCiktiMiktar] = useState(yariMamul?.ciktiMiktar ? String(yariMamul.ciktiMiktar) : '');
   const [ciktiBirim, setCiktiBirim] = useState(yariMamul?.ciktiBirim || 'g');
-  const [yeni, setYeni] = useState(null); // { key, ad, birim, fire, tur }
+  const [yeni, setYeni] = useState(null); // { key, ad } — yeni malzeme penceresi
+  const [olcuYeni, setOlcuYeni] = useState(null); // { key, malzemeId, ad, miktar } — satırdan hızlı ölçü ekleme
 
   useEffect(() => {
     let iptal = false;
@@ -27,7 +29,7 @@ export default function ReceteDuzenle({ tur, urun, yariMamul, malzemeler, yariMa
       try {
         const q = tur === 'urun' ? { urunId: urun.id } : yariMamul?.id ? { id: yariMamul.id } : null;
         if (!q) {
-          setSatirlar([{ key: anahtar(), secim: '', miktar: '', paket: false }]);
+          setSatirlar([{ key: anahtar(), secim: '', miktar: '', olcu: '', paket: false }]);
           return;
         }
         const j = await rcApi('receteDetay', { query: q });
@@ -39,10 +41,12 @@ export default function ReceteDuzenle({ tur, urun, yariMamul, malzemeler, yariMa
         const s = (j.kalemler || []).map((k) => ({
           key: anahtar(),
           secim: k.malzemeId ? `m:${k.malzemeId}` : `a:${k.altReceteId}`,
-          miktar: String(k.miktar).replace('.', ','),
+          // Ölçüyle yazılmış satır ("2 dilim") ölçüsüyle açılır; yoksa gram/ml/adet
+          miktar: String(k.olcu ? k.olcuAdet : k.miktar).replace('.', ','),
+          olcu: k.olcu || '',
           paket: !!k.paket,
         }));
-        setSatirlar(s.length ? s : [{ key: anahtar(), secim: '', miktar: '', paket: false }]);
+        setSatirlar(s.length ? s : [{ key: anahtar(), secim: '', miktar: '', olcu: '', paket: false }]);
       } catch (e) {
         if (!iptal) setHata(e.message);
       } finally {
@@ -79,9 +83,12 @@ export default function ReceteDuzenle({ tur, urun, yariMamul, malzemeler, yariMa
       const m = malzemeMap.get(id);
       if (!m) return { tutar: null, birim: '' };
       const birim = RECETE_BIRIMI[m.birim];
-      if (m.fiyat == null) return { tutar: null, birim, fiyatYok: true };
+      const o = s.olcu ? (m.olculer || []).find((x) => x.ad === s.olcu) : null;
+      const taban = o ? miktar * Number(o.miktar) : miktar; // g / ml / adet
+      const esdeger = o ? `= ${fmt(taban, taban % 1 ? 2 : 0)} ${birim}` : '';
+      if (m.fiyat == null) return { tutar: null, birim, fiyatYok: true, taban, esdeger };
       const bolen = m.birim === 'adet' ? 1 : 1000;
-      return { tutar: (m.fiyat / bolen) * miktar * (1 / (1 - (m.fire || 0) / 100)), birim, fire: m.fire };
+      return { tutar: (m.fiyat / bolen) * taban * (1 / (1 - (m.fire || 0) / 100)), birim, fire: m.fire, taban, esdeger };
     }
     const y = ymMap.get(id);
     if (!y) return { tutar: null, birim: '' };
@@ -101,22 +108,26 @@ export default function ReceteDuzenle({ tur, urun, yariMamul, malzemeler, yariMa
         if (s.paket) paket += h.tutar;
         else yerinde += h.tutar;
       }
-      if (s.secim && sayi(s.miktar) > 0 && (h.birim === 'g' || h.birim === 'ml')) girilenMiktar += sayi(s.miktar);
+      if (s.secim && sayi(s.miktar) > 0 && (h.birim === 'g' || h.birim === 'ml')) girilenMiktar += h.taban ?? sayi(s.miktar);
     });
     return { yerinde, paket, eksik, girilenMiktar };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [satirlar, malzemeMap, ymMap]);
 
   const guncelle = (key, patch) => setSatirlar((l) => l.map((s) => (s.key === key ? { ...s, ...patch } : s)));
-  const sil = (key) => setSatirlar((l) => (l.length > 1 ? l.filter((s) => s.key !== key) : [{ key: anahtar(), secim: '', miktar: '', paket: false }]));
+  const sil = (key) => setSatirlar((l) => (l.length > 1 ? l.filter((s) => s.key !== key) : [{ key: anahtar(), secim: '', miktar: '', olcu: '', paket: false }]));
 
-  async function yeniMalzemeKaydet() {
+  // Satırdan hızlı ölçü ekleme: "1 dilim = 22 g" kaydedilir ve satır o ölçüye geçer
+  async function olcuKaydet() {
     setHata('');
+    const m = malzemeMap.get(olcuYeni.malzemeId);
+    const ad = olcuYeni.ad.trim().toLocaleLowerCase('tr');
     try {
-      const j = await rcApi('malzemeKaydet', { method: 'POST', body: { ad: yeni.ad, birim: yeni.birim, fireYuzde: yeni.fire, tur: yeni.tur } });
+      const j = await rcApi('olcuKaydet', { method: 'POST', body: { malzemeId: olcuYeni.malzemeId, olculer: [...(m?.olculer || []), { ad, miktar: olcuYeni.miktar }] } });
       await onMalzemelerYenile();
-      guncelle(yeni.key, { secim: `m:${j.id}` });
-      setYeni(null);
+      const eklenen = (j.olculer || []).find((o) => o.ad === ad);
+      guncelle(olcuYeni.key, eklenen ? { olcu: eklenen.ad, miktar: '1' } : { olcu: '' });
+      setOlcuYeni(null);
     } catch (e) {
       setHata(e.message);
     }
@@ -132,7 +143,7 @@ export default function ReceteDuzenle({ tur, urun, yariMamul, malzemeler, yariMa
     try {
       const kalemler = satirlar
         .filter((s) => s.secim)
-        .map((s) => ({ malzemeId: s.secim.startsWith('m:') ? s.secim.slice(2) : null, altReceteId: s.secim.startsWith('a:') ? s.secim.slice(2) : null, miktar: s.miktar, paket: s.paket }));
+        .map((s) => ({ malzemeId: s.secim.startsWith('m:') ? s.secim.slice(2) : null, altReceteId: s.secim.startsWith('a:') ? s.secim.slice(2) : null, miktar: s.miktar, olcu: s.secim.startsWith('m:') && s.olcu ? s.olcu : null, paket: s.paket }));
       if (!gerekmez && !kalemler.length) {
         setBekliyor(false);
         return setHata('En az bir malzeme ekleyin veya "reçete gerekmez" işaretleyin');
@@ -152,7 +163,7 @@ export default function ReceteDuzenle({ tur, urun, yariMamul, malzemeler, yariMa
 
   const net = urun ? urun.netFiyat : 0;
   const kar = net - toplamlar.yerinde;
-  const baslik = tur === 'urun' ? `Reçete — ${urun.ad}` : yariMamul?.id ? `Yarı mamul — ${yariMamul.ad}` : 'Yeni yarı mamul';
+  const baslik = tur === 'urun' ? `Reçete — ${urun.satisAdi || urun.ad}` : yariMamul?.id ? `Yarı mamul — ${yariMamul.ad}` : 'Yeni yarı mamul';
 
   return (
     <ModalKabuk baslik={baslik} onKapat={onKapat} genis ekSinif="rc-modal">
@@ -214,17 +225,56 @@ export default function ReceteDuzenle({ tur, urun, yariMamul, malzemeler, yariMa
                             <SecimKutusu
                               secenekler={secenekler}
                               deger={s.secim}
-                              onSec={(id) => guncelle(s.key, { secim: id })}
+                              onSec={(id) => {
+                                // Malzeme değişince ölçü sıfırlanır; tek ölçüsü varsa (ör. dilim) doğrudan o seçilir
+                                const m = id.startsWith('m:') ? malzemeMap.get(id.slice(2)) : null;
+                                const tek = m && (m.olculer || []).length === 1 ? m.olculer[0].ad : '';
+                                guncelle(s.key, { secim: id, olcu: tek });
+                              }}
                               yer="Malzeme ara…"
-                              onYeni={(metin) => setYeni({ key: s.key, ad: metin || '', birim: 'kg', fire: '0', tur: 'malzeme' })}
+                              onYeni={(metin) => setYeni({ key: s.key, ad: metin || '' })}
                               yeniEtiket="+ Yeni malzeme tanımla"
                             />
                           </td>
                           <td className="sayi">
-                            <div className="rc-miktar">
-                              <input className="m2-input" inputMode="decimal" value={s.miktar} onChange={(e) => guncelle(s.key, { miktar: e.target.value })} placeholder="0" />
-                              <span>{h.birim || ''}</span>
-                            </div>
+                            {(() => {
+                              const m = s.secim.startsWith('m:') ? malzemeMap.get(s.secim.slice(2)) : null;
+                              const olculer = m?.olculer || [];
+                              return (
+                                <>
+                                  <div className="rc-miktar">
+                                    <input className="m2-input" inputMode="decimal" value={s.miktar} onChange={(e) => guncelle(s.key, { miktar: e.target.value })} placeholder="0" />
+                                    {m && olculer.length > 0 ? (
+                                      <select className="m2-select rc-birim-sec" value={s.olcu || ''} onChange={(e) => guncelle(s.key, { olcu: e.target.value })} aria-label="Birim">
+                                        <option value="">{h.birim}</option>
+                                        {olculer.map((o) => (
+                                          <option key={o.ad} value={o.ad}>{o.ad} ({fmt(o.miktar, o.miktar % 1 ? 2 : 0)} {h.birim})</option>
+                                        ))}
+                                      </select>
+                                    ) : (
+                                      <span>{h.birim || ''}</span>
+                                    )}
+                                  </div>
+                                  {h.esdeger && <small className="rc-esdeger">{h.esdeger}</small>}
+                                  {m && olcuYeni?.key !== s.key && (
+                                    <button type="button" className="rc-olcu-ekle" onClick={() => setOlcuYeni({ key: s.key, malzemeId: m.id, ad: '', miktar: '' })}>
+                                      + ölçü (dilim, ölçek…)
+                                    </button>
+                                  )}
+                                  {m && olcuYeni?.key === s.key && (
+                                    <div className="rc-olcu-mini">
+                                      <span>1</span>
+                                      <input className="m2-input" value={olcuYeni.ad} placeholder="dilim" autoFocus onChange={(e) => setOlcuYeni({ ...olcuYeni, ad: e.target.value })} aria-label="Ölçü adı" />
+                                      <span>=</span>
+                                      <input className="m2-input" inputMode="decimal" value={olcuYeni.miktar} placeholder="22" onChange={(e) => setOlcuYeni({ ...olcuYeni, miktar: e.target.value })} aria-label="Ölçü miktarı" />
+                                      <span>{h.birim || RECETE_BIRIMI[m.birim]}</span>
+                                      <button type="button" className="m2-btn mini" disabled={!olcuYeni.ad.trim() || !(sayi(olcuYeni.miktar) > 0)} onClick={olcuKaydet}>Ekle</button>
+                                      <button type="button" className="rc-ikon-btn" aria-label="Vazgeç" onClick={() => setOlcuYeni(null)}>✕</button>
+                                    </div>
+                                  )}
+                                </>
+                              );
+                            })()}
                           </td>
                           {tur === 'urun' && (
                             <td>
@@ -246,28 +296,9 @@ export default function ReceteDuzenle({ tur, urun, yariMamul, malzemeler, yariMa
                   </tbody>
                 </table>
               </div>
-              <button type="button" className="m2-btn sec mini" onClick={() => setSatirlar((l) => [...l, { key: anahtar(), secim: '', miktar: '', paket: false }])}>
+              <button type="button" className="m2-btn sec mini" onClick={() => setSatirlar((l) => [...l, { key: anahtar(), secim: '', miktar: '', olcu: '', paket: false }])}>
                 <Plus size={14} style={{ verticalAlign: '-2px' }} /> Satır ekle
               </button>
-
-              {yeni && (
-                <div className="rc-yeni-malzeme">
-                  <b>Yeni malzeme</b>
-                  <input className="m2-input" value={yeni.ad} onChange={(e) => setYeni({ ...yeni, ad: e.target.value })} placeholder="Malzeme adı" />
-                  <select className="m2-select rc-kisa" value={yeni.birim} onChange={(e) => setYeni({ ...yeni, birim: e.target.value })}>
-                    <option value="kg">kg (reçetede g)</option>
-                    <option value="lt">lt (reçetede ml)</option>
-                    <option value="adet">adet</option>
-                  </select>
-                  <input className="m2-input rc-kisa" inputMode="decimal" value={yeni.fire} onChange={(e) => setYeni({ ...yeni, fire: e.target.value })} placeholder="Fire %" title="Fire (zayiat) %" />
-                  <select className="m2-select rc-kisa" value={yeni.tur} onChange={(e) => setYeni({ ...yeni, tur: e.target.value })}>
-                    <option value="malzeme">Malzeme</option>
-                    <option value="ambalaj">Ambalaj</option>
-                  </select>
-                  <button type="button" className="m2-btn mini" onClick={yeniMalzemeKaydet}>Ekle</button>
-                  <button type="button" className="m2-btn sec mini" onClick={() => setYeni(null)}>Vazgeç</button>
-                </div>
-              )}
 
               <div className="rc-ozet">
                 <div>
@@ -311,6 +342,19 @@ export default function ReceteDuzenle({ tur, urun, yariMamul, malzemeler, yariMa
             <button className="m2-btn" disabled={bekliyor} onClick={kaydet}>{bekliyor ? '…' : 'Kaydet'}</button>
           </div>
         </>
+      )}
+      {yeni && (
+        <MalzemeFormu
+          m={{ ad: yeni.ad, birim: 'kg', fire: 0, tur: tur === 'urun' ? 'malzeme' : 'malzeme', aktif: true, olculer: [] }}
+          onKapat={() => setYeni(null)}
+          bildir={() => {}}
+          onKaydedildi={async (id) => {
+            await onMalzemelerYenile();
+            const key = yeni.key;
+            setYeni(null);
+            if (id) guncelle(key, { secim: `m:${id}`, olcu: '' });
+          }}
+        />
       )}
     </ModalKabuk>
   );

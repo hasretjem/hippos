@@ -33,10 +33,31 @@ export default function Receteler({ onNavigate }) {
     setTimeout(() => setToast(null), hataMi ? 6000 : 3500);
   }, []);
 
+  // Menü Düzenleme'den bir ürünün "Reçete / maliyet" düğmesiyle gelindiyse o ürünün reçetesi açılır
+  const [geri] = useState(() => {
+    try {
+      const g = sessionStorage.getItem('rc_geri');
+      sessionStorage.removeItem('rc_geri');
+      return g || 'settings';
+    } catch {
+      return 'settings';
+    }
+  });
   const yukle = useCallback(async () => {
     try {
       const [o, m, y] = await Promise.all([rcApi('ozet'), rcApi('malzemeler'), rcApi('yariMamuller')]);
       setOzet(o);
+      let acilacak = null;
+      try {
+        acilacak = sessionStorage.getItem('rc_ac_urun');
+        sessionStorage.removeItem('rc_ac_urun');
+      } catch {
+        acilacak = null;
+      }
+      if (acilacak) {
+        const u = (o.urunler || []).find((x) => String(x.id) === acilacak);
+        if (u) setDuzenle({ tur: 'urun', urun: u });
+      }
       setMalzemeler(m.malzemeler);
       setYariMamuller(y.yariMamuller);
       setHata('');
@@ -58,8 +79,8 @@ export default function Receteler({ onNavigate }) {
 
   return (
     <div className="m2-shell rc-shell">
-      <button className="m2-back" onClick={() => onNavigate('settings')}>
-        <ArrowLeft size={16} /> Ayarlar
+      <button className="m2-back" onClick={() => onNavigate(geri)}>
+        <ArrowLeft size={16} /> {geri === 'products' ? 'Menü Düzenleme' : 'Ayarlar'}
       </button>
       <h1 className="m2-title">
         Reçeteler

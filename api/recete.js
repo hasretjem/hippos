@@ -44,6 +44,37 @@ const yuvarla = (n, k = 2) => Math.round(n * 10 ** k) / 10 ** k;
 const norm = (s) => String(s || '').trim().toLocaleLowerCase('tr').replace(/\s+/g, ' ');
 const bugunIso = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
 const isoGecerli = (t) => /^\d{4}-\d{2}-\d{2}$/.test(String(t || ''));
+// Malzeme ölçüleri: [{ ad: 'dilim', miktar: 22 }] — miktar reçete biriminde (g / ml / adet)
+function olculerTemizle(liste) {
+  if (!Array.isArray(liste)) return [];
+  const goruldu = new Set();
+  const cikti = [];
+  for (const o of liste) {
+    const ad = String(o?.ad || '').trim().toLocaleLowerCase('tr').slice(0, 24);
+    const miktar = sayi(o?.miktar);
+    if (!ad && !(miktar > 0)) continue; // boş satır
+    if (!ad) throw new Hata(400, 'Ölçünün adını yazın (ör. dilim)');
+    if (!(miktar > 0)) throw new Hata(400, `"${ad}" ölçüsünün miktarını yazın`);
+    if (['g', 'gr', 'gram', 'ml', 'kg', 'lt'].includes(ad)) throw new Hata(400, `"${ad}" zaten temel birim; ölçüye farklı bir ad verin (ör. dilim, ölçek, tutam)`);
+    if (goruldu.has(ad)) throw new Hata(400, `"${ad}" ölçüsü iki kez yazılmış`);
+    goruldu.add(ad);
+    cikti.push({ ad, miktar: Math.round(miktar * 1000) / 1000 });
+  }
+  return cikti.slice(0, 12);
+}
+// Ölçü değişince o ölçüyle yazılmış reçete satırlarının gram/ml karşılığı güncellenir; silinen ölçüde satır gram olarak kalır
+async function olcuKalemleriniGuncelle(malzemeId, olculer) {
+  const { data, error } = await db.from('m2_rc_kalemler').select('id,olcu,olcu_adet,miktar').eq('malzeme_id', malzemeId).not('olcu', 'is', null);
+  kontrol(error);
+  const map = new Map(olculer.map((o) => [o.ad, Number(o.miktar)]));
+  for (const k of data || []) {
+    const om = map.get(k.olcu);
+    const yama = om ? { miktar: Math.round(Number(k.olcu_adet) * om * 1000) / 1000 } : { olcu: null, olcu_adet: null };
+    if (om && Number(yama.miktar) === Number(k.miktar)) continue;
+    const { error: ue } = await db.from('m2_rc_kalemler').update(yama).eq('id', k.id);
+    kontrol(ue);
+  }
+}
 const uuidMi = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || ''));
 
 // PostgREST bir istekte en fazla 1000 satır döner; sayfa sayfa okur.
@@ -132,7 +163,7 @@ function urunOzetleri(v, urunler) {
     const r = v.urunReceteMap.get(Number(p.id));
     const fiyat = Number(p.fiyat) || 0;
     const net = yuvarla(fiyat / (1 + MENU_KDV / 100));
-    const temel = { id: p.id, ad: p.ad, kategori: p.kategori || '', altKategori: p.alt_kategori || '', fiyat, netFiyat: net, durumu: p.durum };
+    const temel = { id: p.id, ad: p.ad, satisAdi: p.satis_adi || '', kategori: p.kategori || '', altKategori: p.alt_kategori || '', fiyat, netFiyat: net, durumu: p.durum };
     if (!r) return { ...temel, durum: 'yok' };
     if (r.gerekmez) return { ...temel, receteId: r.id, durum: 'gerekmez' };
     const h = receteMaliyeti(v, r.id);
@@ -156,8 +187,9 @@ function urunOzetleri(v, urunler) {
 }
 
 async function urunleriOku() {
-  const satirlar = await hepsiniOku('products', 'id,ad,kategori,alt_kategori,fiyat,durum,is_az_variant,parent_id', { kolon: 'id' });
-  return satirlar.filter((p) => !p.is_az_variant);
+  const satirlar = await hepsiniOku('products', 'id,ad,satis_adi,kategori,alt_kategori,fiyat,durum,is_az_variant,parent_id', { kolon: 'id' });
+  // Az porsiyonlar ana ürünle aynı reçeteyi kullanır; "Hazır Notlar" (fiyatsız not butonları) ürün değildir
+  return satirlar.filter((p) => !p.is_az_variant && p.kategori !== 'Hazır Notlar');
 }
 
 // ------------------------------ Fiyat değişimi ------------------------------
@@ -347,6 +379,8 @@ export default async function handler(req, res) {
         malzemeId: k.malzeme_id,
         altReceteId: k.alt_recete_id,
         miktar: Number(k.miktar),
+        olcu: k.olcu || null,
+        olcuAdet: k.olcu_adet != null ? Number(k.olcu_adet) : null,
         paket: !!k.paket,
       }));
       const h = receteMaliyeti(v, r.id);
@@ -406,6 +440,7 @@ export default async function handler(req, res) {
           tur: m.tur,
           kategoriId: m.kategori_id || null,
           aktif: m.aktif,
+          olculer: Array.isArray(m.olculer) ? m.olculer : [],
           fiyat: f ? Number(f.birim_fiyat) : null,
           fiyatTarihi: f ? f.tarih : null,
           firma: f ? f.firma_adi : null,
@@ -671,6 +706,9 @@ export default async function handler(req, res) {
       }
       const satir = { ad, birim: body.birim, fire_yuzde: fire, tur, aktif: body.aktif !== false };
       if (body.kategoriId !== undefined) satir.kategori_id = kategoriId;
+      if (body.olculer !== undefined) satir.olculer = olculerTemizle(body.olculer);
+      const ilkFiyat = sayi(body.ilkFiyat);
+      if (body.ilkFiyat !== undefined && body.ilkFiyat !== '' && !(ilkFiyat > 0)) throw new Hata(400, 'Fiyat sıfırdan büyük olmalı');
       if (body.id) {
         if (!uuidMi(body.id)) throw new Hata(400, 'id geçersiz');
         const { data: eski, error: e1 } = await db.from('m2_rc_malzemeler').select('birim').eq('id', body.id).maybeSingle();
@@ -700,14 +738,31 @@ export default async function handler(req, res) {
         }
         const { error } = await db.from('m2_rc_malzemeler').update(satir).eq('id', body.id);
         kontrol(error);
+        if (satir.olculer) await olcuKalemleriniGuncelle(body.id, satir.olculer);
         temizle();
         return res.status(200).json({ ok: true, id: body.id });
       }
       const { data, error } = await db.from('m2_rc_malzemeler').insert(satir).select('id').single();
       if (error && error.code === '23505') throw new Hata(409, 'Bu isimde bir malzeme zaten var');
       kontrol(error);
+      // Yeni malzemeyle birlikte yazılan fiyat (faturası olmayanlar için: manav, yumurta…) elle fiyat olarak kaydedilir
+      if (ilkFiyat > 0) {
+        const { error: fe } = await db.from('m2_rc_fiyatlar').insert({ malzeme_id: data.id, tarih: bugunIso(), birim_fiyat: yuvarla(ilkFiyat, 4), kaynak: 'elle' });
+        kontrol(fe);
+      }
       temizle();
       return res.status(200).json({ ok: true, id: data.id });
+    }
+
+    // Yalnızca ölçüleri güncelle (reçete penceresinden "ölçü ekle")
+    if (resource === 'olcuKaydet') {
+      if (!uuidMi(body.malzemeId)) throw new Hata(400, 'malzemeId geçersiz');
+      const olculer = olculerTemizle(body.olculer);
+      const { error } = await db.from('m2_rc_malzemeler').update({ olculer }).eq('id', body.malzemeId);
+      kontrol(error);
+      await olcuKalemleriniGuncelle(body.malzemeId, olculer);
+      temizle();
+      return res.status(200).json({ ok: true, olculer });
     }
 
     if (resource === 'kategoriKaydet') {
@@ -803,7 +858,18 @@ export default async function handler(req, res) {
           if (!alt || alt.tur !== 'yari_mamul') throw new Hata(400, 'Yarı mamul bulunamadı');
           if (mevcut && alt.id === mevcut.id) throw new Hata(400, 'Yarı mamul kendini içeremez');
         }
-        temiz.push({ malzeme_id: m, alt_recete_id: a, miktar, paket: tur === 'urun' && !!k.paket, sira: i });
+        let olcu = null;
+        let olcuAdet = null;
+        let gercekMiktar = miktar;
+        if (m && k.olcu) {
+          // "2 dilim" gibi: miktar = adet × ölçünün gram/ml/adet karşılığı (sunucu hesaplar)
+          const o = (v.malzemeMap.get(m).olculer || []).find((x) => x.ad === String(k.olcu));
+          if (!o) throw new Hata(400, `"${k.olcu}" ölçüsü malzemede tanımlı değil`);
+          olcu = o.ad;
+          olcuAdet = miktar;
+          gercekMiktar = Math.round(miktar * Number(o.miktar) * 1000) / 1000;
+        }
+        temiz.push({ malzeme_id: m, alt_recete_id: a, miktar: gercekMiktar, olcu, olcu_adet: olcuAdet, paket: tur === 'urun' && !!k.paket, sira: i });
       });
       // Döngü kontrolü: eklenen yarı mamullerin altında bu reçete var mı?
       if (mevcut) {

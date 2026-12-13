@@ -13,12 +13,14 @@ function kontrol(s) {
 
 // Maliyet (İşletmenin Beyni'ndeki eşleştirmelerden) + son 30 gün satış + Online Sipariş verisi
 export async function tfYukle() {
-  const [esl, malz, sand, satis, ol] = await Promise.all([
+  const [esl, malz, sand, satis, ol, rc] = await Promise.all([
     supabase.from('beyin_eslestirme').select('*'),
     supabase.from('ol_malzemeler').select('id, ad, birim_adi, birim_gram, fiyat_turu, fiyat, tur'),
     supabase.from('ol_sandvicler').select('id, ad, normal, buyuk'),
     supabase.rpc('fiyat_satis_30'),
     olYukle().catch(() => null),
+    // Reçeteler sayfasındaki reçeteler (malzeme fiyatları faturalardan) — asıl maliyet kaynağı
+    fetch('/api/recete?resource=ozet').then((r) => (r.ok ? r.json() : null)).catch(() => null),
   ]);
   const malzemeler = (kontrol(malz) || []).map((m) => ({ ...m, birim_gram: m.birim_gram === null ? null : Number(m.birim_gram), fiyat: Number(m.fiyat) }));
   const maliyet = maliyetHaritasi(kontrol(esl) || [], malzemeler, kontrol(sand) || []);
@@ -27,7 +29,11 @@ export async function tfYukle() {
   const kat = new Map(satisListe.map((r) => [r.u, r.k]));
   // Eski adlar: satılan adlar (kategori bilinir) + maliyet eşleştirmesi olan adlar
   const adlar = [...satisListe.map((r) => ({ ad: r.u, k: r.k })), ...[...maliyet.keys()].map((ad) => ({ ad, k: kat.get(ad) || null }))];
-  return { maliyet, satis: satisMap, ol, adlar };
+  const recete = new Map();
+  (rc?.urunler || []).forEach((u) => {
+    if (u.durum === 'tamam' && Number(u.maliyet) > 0) recete.set(String(u.id), Number(u.maliyet));
+  });
+  return { maliyet, satis: satisMap, ol, adlar, recete };
 }
 
 export async function paketleriGetir() {

@@ -25,9 +25,9 @@ export default function UrunlerSekmesi({ ozet, onDuzenle, onYenile, bildir }) {
 
   const gorunen = useMemo(() => {
     const n = trNorm(ara);
-    const l = taban.filter((u) => (filtre === 'hepsi' || u.durum === filtre) && (kategori === 'tumu' || u.kategori === kategori) && (!n || trNorm(u.ad).includes(n)));
+    const l = taban.filter((u) => (filtre === 'hepsi' || u.durum === filtre) && (kategori === 'tumu' || u.kategori === kategori) && (!n || trNorm(u.ad).includes(n) || trNorm(u.satisAdi || '').includes(n)));
     const k = {
-      ad: (a, b) => a.ad.localeCompare(b.ad, 'tr'),
+      ad: (a, b) => (a.satisAdi || a.ad).localeCompare(b.satisAdi || b.ad, 'tr'),
       karAz: (a, b) => (a.karYuzde ?? 1e9) - (b.karYuzde ?? 1e9),
       karCok: (a, b) => (b.karYuzde ?? -1e9) - (a.karYuzde ?? -1e9),
       maliyet: (a, b) => (b.maliyet ?? -1) - (a.maliyet ?? -1),
@@ -134,7 +134,16 @@ export default function UrunlerSekmesi({ ozet, onDuzenle, onYenile, bildir }) {
             {gorunen.map((u) => (
               <tr key={u.id} className={u.durumu !== 'AKTIF' ? 'oto' : ''}>
                 <td><input type="checkbox" checked={secili.has(u.id)} onChange={() => secDegistir(u.id)} aria-label={`${u.ad} seç`} /></td>
-                <td className="rc-ad">{u.ad}</td>
+                <td className="rc-ad">
+                  {u.satisAdi && u.satisAdi !== u.ad ? (
+                    <>
+                      {u.satisAdi}
+                      <small>{u.ad}</small>
+                    </>
+                  ) : (
+                    u.ad
+                  )}
+                </td>
                 <td>{u.kategori}</td>
                 <td className="sayi">{TL(u.fiyat)}</td>
                 <td className="sayi">{u.maliyet != null ? TL(u.maliyet) : '—'}</td>

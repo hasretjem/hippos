@@ -56,7 +56,18 @@ export default function Products({ data, onNavigate }) {
     }
     setSiteSecili({ key: d.key, ad: d.ad, tur: 'urun', p: d.p, kat: d.kat, alt: d.alt, yeniKat: d.durum === 'yok' ? undefined : undefined });
   }
-  const satirEk = (p) => ({ siteBilgi: siteBilgi(p), onSite: () => siteAc(p), onRecete: () => onNavigate('receteler') });
+  // Reçete düğmesi Reçeteler sayfasını bu ürünün reçetesi açık olarak açar (az porsiyon ana ürünün reçetesini kullanır);
+  // oradaki "geri" düğmesi Menü Düzenleme'ye döner
+  const receteAc = (p) => {
+    try {
+      sessionStorage.setItem('rc_ac_urun', String(p.isAzVariant && p.parentId != null ? p.parentId : p.id));
+      sessionStorage.setItem('rc_geri', 'products');
+    } catch {
+      /* depolama yoksa sadece sayfa açılır */
+    }
+    onNavigate('receteler');
+  };
+  const satirEk = (p) => ({ siteBilgi: siteBilgi(p), onSite: () => siteAc(p), onRecete: () => receteAc(p) });
 
   // İsimler render bölümüyle uyumlu kalsın diye aynı bırakıldı, artık doğrudan canlı veriye yazıyor.
   const localToggleProductStatus = data.toggleProductStatus;
@@ -355,7 +366,7 @@ matches.sort((a, b) => {
                   <li><span className="etk etk-site">Sadece site</span> Her ürünün altındaki <b>“Sitede…”</b> düğmesi: fotoğraf, açıklama, sitedeki kategori, sitede gizleme, seçenekler (ekstralar). Kasa etkilenmez.</li>
                   <li><span className="etk etk-platform">Platformlar</span> Online sandviçlerin reçete ve gramajları <b>Online Sipariş</b> sayfasında; Yemeksepeti ve diğer platformlar da onu kullanıyor.</li>
                   <li><b>🎨 Görünüm:</b> kasadaki düğmenin rengi, ikonu ve satış ekranında görünen adı (sadece kasa). <b>📌 Sabit:</b> “Hepsini Pasife Al” ile kapanmaz. <b>🔪 / 🥖:</b> fişte bıçak / ekmek işareti.</li>
-                  <li><b>Reçete / maliyet:</b> ürünün malzeme maliyeti ve kârı Reçeteler sayfasında.</li>
+                  <li><b>Reçete / maliyet:</b> her ürünün altındaki <b>“Reçete / maliyet”</b> düğmesi o ürünün reçetesini açar: içindeki malzemeler ve miktarları (gram ya da “1 dilim”, “1 ölçek” gibi ölçülerle). Malzeme fiyatları yüklediğin faturalardan (son alış) gelir; faturası olmayanların (domates, yumurta…) fiyatını orada elle yazarsın. Maliyet, kâr ve Toplu Fiyat Güncelleme'deki maliyet sütunu buradan hesaplanır. Tüm ürünler için <button type="button" className="pr-link" onClick={() => { try { sessionStorage.setItem('rc_geri', 'products'); } catch { /* */ } onNavigate('receteler'); }}>Reçeteler</button> sayfası.</li>
                   <li><b>Kaydet:</b> her değişiklik zaten anında kaydolur; bu düğme sadece Google Sheets yedeğini günceller.</li>
                   <li>Sitenin genel görünümü (ana sayfa, banner, kategori kartları, seçenek şablonları, sitedeki sıra) <button type="button" className="pr-link" onClick={() => onNavigate('webmenu')}>Site Ayarları</button> sayfasında.</li>
                 </ul>

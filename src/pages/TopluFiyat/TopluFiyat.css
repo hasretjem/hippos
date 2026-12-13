@@ -160,3 +160,7 @@
   .tf-kat .tf-tablo-kap { max-height: 75vh; overflow: auto; }
   .tf-kat .tf-tablo th { top: 0; }
 }
+
+.tf-mk { display: block; font-style: normal; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; }
+.tf-mk.rc { color: #1E7B34 !important; }
+.tf-mk.th { color: #B87800 !important; }
