@@ -25,7 +25,7 @@ export default function YapVideoDuzenle({ tur, ayar: kayitli, adres, kaydet }) {
   useEffect(() => { setA({ ...YAP_VIDEO_VARSAYILAN[tur], ...(kayitli || {}) }); }, [kayitli, tur]);
 
   const set = (k, val) => setA((x) => ({ ...x, [k]: val }));
-  const bit = a.bit > a.bas ? a.bit : sure;
+  const bit = a.bit > a.bas ? a.bit : (sure || 0);
 
   function oynat() {
     const el = v.current;
@@ -52,6 +52,7 @@ export default function YapVideoDuzenle({ tur, ayar: kayitli, adres, kaydet }) {
     if (!el) return;
     el.pause();
     el.currentTime = t;
+    setAn(t);
   }
 
   // Sürükleyerek konumlandırma (çerçevenin % olarak)
@@ -101,8 +102,17 @@ export default function YapVideoDuzenle({ tur, ayar: kayitli, adres, kaydet }) {
     }
   }
 
-  const solYuzde = sure ? (a.bas / sure) * 100 : 0;
-  const sagYuzde = sure ? (bit / sure) * 100 : 100;
+  // Süre henüz okunamadıysa (video yavaş yükleniyorsa) kayıtlı bitişe göre çalış
+  const uzunluk = sure || Math.max(Number(a.bit) || 0, 10);
+  const solYuzde = (a.bas / uzunluk) * 100;
+  const sagYuzde = (bit / uzunluk) * 100;
+  // Başlangıç/bitiş: en az 0,5 sn video kalsın
+  function uc(hangi, t) {
+    const x = Math.round(t * 10) / 10;
+    if (hangi === 'bas') { const y = Math.max(0, Math.min(x, (bit || uzunluk) - 0.5)); set('bas', y); kareGoster(y); }
+    else { const y = Math.min(uzunluk, Math.max(x, a.bas + 0.5)); set('bit', y); kareGoster(y); }
+  }
+  const adim = (hangi, d) => uc(hangi, (hangi === 'bas' ? a.bas : bit || uzunluk) + d);
 
   return (
     <div className="yv-kart">
@@ -129,6 +139,7 @@ export default function YapVideoDuzenle({ tur, ayar: kayitli, adres, kaydet }) {
             playsInline
             preload="auto"
             onLoadedMetadata={sureGeldi}
+            onDurationChange={sureGeldi}
             onTimeUpdate={zaman}
             style={{ width: `${a.olcek * 100}%`, left: `${50 + a.x}%`, top: `${50 + a.y}%` }}
           />
@@ -148,25 +159,34 @@ export default function YapVideoDuzenle({ tur, ayar: kayitli, adres, kaydet }) {
           </div>
 
           <div className="yv-kes">
-            <span className="yv-etiket">Kısalt <small>— soldaki tutamak başlangıç, sağdaki bitiş</small></span>
+            <span className="yv-etiket">Kısalt <small>— alttaki çubukla kareyi bul, sonra “Başlangıç yap” ya da “Bitiş yap”a bas</small></span>
             <div className="yv-zaman">
               <div className="yv-secili" style={{ left: `${solYuzde}%`, width: `${Math.max(0, sagYuzde - solYuzde)}%` }} />
-              {sure > 0 && <div className="yv-an" style={{ left: `${(an / sure) * 100}%` }} />}
               <input
-                type="range" min="0" max={sure || 0} step="0.1" value={a.bas}
-                onChange={(e) => { const t = Math.min(Number(e.target.value), bit - 0.5); set('bas', Math.max(0, t)); kareGoster(Math.max(0, t)); }}
-                aria-label="Başlangıç"
-              />
-              <input
-                type="range" min="0" max={sure || 0} step="0.1" value={bit}
-                onChange={(e) => { const t = Math.max(Number(e.target.value), a.bas + 0.5); set('bit', Math.min(sure, t)); kareGoster(Math.min(sure, t)); }}
-                aria-label="Bitiş"
+                type="range" min="0" max={uzunluk} step="0.1" value={Math.min(an, uzunluk)}
+                onChange={(e) => kareGoster(Number(e.target.value))}
+                aria-label="Kare seç"
               />
             </div>
             <div className="yv-sureler">
-              <span>Başlangıç <b>{sn(a.bas)}</b></span>
-              <span>Süre <b>{sn(Math.max(0, bit - a.bas))}</b></span>
-              <span>Bitiş <b>{sn(bit)}</b></span>
+              <span>Şu an <b>{sn(an)}</b></span>
+              <span>Kalan video <b>{sn(Math.max(0, bit - a.bas))}</b></span>
+            </div>
+            <div className="yv-kes-dugmeler">
+              <div className="yv-uc">
+                <span>Başlangıç</span>
+                <button type="button" onClick={() => adim('bas', -0.1)} aria-label="Başlangıcı geri al">−</button>
+                <b>{sn(a.bas)}</b>
+                <button type="button" onClick={() => adim('bas', 0.1)} aria-label="Başlangıcı ileri al">+</button>
+                <button type="button" className="yv-bu" onClick={() => uc('bas', an)}>Bu kare başlangıç</button>
+              </div>
+              <div className="yv-uc">
+                <span>Bitiş</span>
+                <button type="button" onClick={() => adim('bit', -0.1)} aria-label="Bitişi geri al">−</button>
+                <b>{sn(bit)}</b>
+                <button type="button" onClick={() => adim('bit', 0.1)} aria-label="Bitişi ileri al">+</button>
+                <button type="button" className="yv-bu" onClick={() => uc('bit', an)}>Bu kare bitiş</button>
+              </div>
             </div>
           </div>
         </>

@@ -851,7 +851,7 @@ export function urunSiteDurumu(p, ayarlar = {}, kategoriler, esler, ol) {
 // "Kendi … yap" kartlarının videosu (Site Ayarları › Kendi Yap Kartları). bas/bit saniye, olcek 1 = kart genişliği,
 // x/y kartın ortasından kayma (% olarak). Video sitede bir kez oynar ve son karede durur.
 export const YAP_VIDEO_VARSAYILAN = {
-  sandvic: { video: '/video/sandvic-yap.mp4', bas: 1, bit: 8, olcek: 1, x: 0, y: 0 },
+  sandvic: { video: '/video/sandvic-yap.mp4', bas: 1, bit: 7.6, olcek: 1, x: 0, y: 0 },
   tabak: { video: '', bas: 0, bit: 0, olcek: 1, x: 0, y: 0 },
 };
 export function yapKartlari(ayarlar = {}) {

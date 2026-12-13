@@ -31,3 +31,14 @@
 .yv-kaydet { margin-left: auto; }
 .yv-kaydet:disabled { opacity: .45; }
 .yv-durum { margin: 8px 0 0; font-size: 13px; font-weight: 700; color: #1B5238 !important; }
+
+/* Kısaltma: tek çubukla kare seç, uçları düğmeyle ata (dokunmatikte de sorunsuz) */
+.yv-zaman input[type=range] { pointer-events: auto; }
+.yv-zaman input[type=range]::-webkit-slider-thumb { width: 6px; height: 40px; border-radius: 3px; background: #246A49; }
+.yv-zaman input[type=range]::-moz-range-thumb { width: 6px; height: 38px; border-radius: 3px; background: #246A49; }
+.yv-kes-dugmeler { display: grid; gap: 6px; margin-top: 8px; }
+.yv-uc { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.yv-uc > span { width: 70px; font-size: 13px; font-weight: 700; color: #374151 !important; }
+.yv-uc > b { min-width: 56px; text-align: center; font-size: 14px; color: #111827 !important; }
+.yv-uc > button { min-width: 34px; height: 32px; border-radius: 8px; border: 1px solid #d1d5db; background: #fff; font-size: 16px; font-weight: 800; color: #374151 !important; cursor: pointer; }
+.yv-uc > button.yv-bu { padding: 0 10px; font-size: 12.5px; border-color: #9E2A2B; color: #9E2A2B !important; }
