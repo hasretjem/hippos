@@ -521,9 +521,10 @@ export function secenekGruplari(ids, ayarlar, byId) {
 }
 
 // ---- Sitede ürün adının yeri: görselin altında / görselin sol altında (gölgeli) / görselin sol altında (etiketli) ----
-export const AD_YERLERI = ['alt', 'golge', 'etiket'];
+export const AD_YERLERI = ['alt', 'yazi', 'golge', 'etiket'];
 export const AD_YERI_ADLARI = {
   alt: ['Görselin altında', 'Ad, fotoğrafın altında ayrı satırda durur (eski görünüm).'],
+  yazi: ['Görselde, sade yazı', 'Ad, fotoğrafın sol altında kutusuz, Perpa kırmızısıyla yazılır. Beyaz zeminli fotoğraflarda en iyisi.'],
   golge: ['Görselde, gölgeli', 'Ad, fotoğrafın sol altında beyaz yazıyla; altında hafif koyu geçiş olur.'],
   etiket: ['Görselde, etiketli', 'Ad, fotoğrafın sol altında krem renkli küçük bir kutunun içinde durur.'],
 };
