@@ -149,7 +149,7 @@
 .tf-eski-ad { color: #9a8f84 !important; font-style: italic; }
 
 /* Aşağı inerken sütun başlıkları ekranın üstünde sabit kalsın */
-.tf-kat .tf-tablo th { position: sticky; top: -20px; z-index: 5; background: #fff; box-shadow: 0 2px 0 #F0E8DE; }
+.tf-kat .tf-tablo th { position: sticky; top: 0; z-index: 5; background: #fff; box-shadow: 0 2px 0 #F0E8DE; }
 .tf-kat .tf-tablo th.yeni { background: #FFF6EC; }
 @media (min-width: 1000px) {
   /* Geniş ekranda yatay kaydırma gerekmez; kutu sayfayla birlikte kayınca başlık sabit kalabilir */
