@@ -553,6 +553,35 @@
     .ds-order-panel.ds-msepet { left: auto; width: min(520px, 100%); max-height: 96dvh; border-radius: 22px 0 0 0; }
     .ds-pay-grid button { flex: 1 1 0; height: 72px; }
 
+    /* Soğuk Sandviç (Büyük | Küçük yan yana) yan tutuşta: üst kısım ince, favoriler gizli,
+       her tarafta 6 sütun ve alçak düğmeler → tüm malzemeler kaydırmadan ya da az kaydırarak görünür */
+    .ds-main:has(.ds-products.split-active) .ds-favorites { display: none; }
+    .ds-body:has(.ds-products.split-active) { padding-top: 4px; gap: 4px; }
+    .ds-main:has(.ds-products.split-active) { gap: 4px; }
+    .ds-body:has(.ds-products.split-active) .ds-header { padding: 4px 6px; }
+    .ds-body:has(.ds-products.split-active) .ds-header-actions button,
+    .ds-body:has(.ds-products.split-active) .ds-table-select-mini,
+    .ds-body:has(.ds-products.split-active) .ds-mini-btn,
+    .ds-body:has(.ds-products.split-active) .ds-paste-btn,
+    .ds-body:has(.ds-products.split-active) .ds-header-note input,
+    .ds-body:has(.ds-products.split-active) .ds-header-note .bv-tik-btn { height: 34px; }
+    .ds-body:has(.ds-products.split-active) .ds-mini-btn,
+    .ds-body:has(.ds-products.split-active) .ds-paste-btn { width: 34px; }
+    .ds-main:has(.ds-products.split-active) .ds-cat-card { height: 30px; font-size: 12px; }
+    .ds-products.split-active { padding: 2px; }
+    .ds-products.split-active .ds-split-col { padding: 3px 3px 4px; }
+    .ds-products.split-active .ds-split-col-head { padding-bottom: 2px; margin-bottom: 4px; }
+    .ds-products.split-active .ds-split-col-title { font-size: 12px !important; }
+    .ds-products.split-active .ds-split-col-title svg { width: 14px; height: 14px; }
+    .ds-products.split-active .ds-split-col .ds-product-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }
+    .ds-products.split-active .ds-split-col .pb-card { min-height: 42px; height: 42px; padding: 2px 3px; border-radius: 8px; }
+    .ds-products.split-active .ds-split-col .pb-name { font-size: 11px !important; line-height: 1.1; }
+    .ds-products.split-active .ds-split-col .pb-icon-svg,
+    .ds-products.split-active .ds-split-col .pb-icon-watermark { width: 16px; height: 16px; font-size: 16px; top: -2px; right: -2px; }
+    .ds-products.split-active .pb-tk-rozet { font-size: 9px; padding: 0 1px; top: 1px; left: 1px; right: 1px; }
+    .ds-main:has(.ds-products.split-active) ~ .ds-mserit, .ds-shell:has(.ds-products.split-active) .ds-mserit { padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px)); }
+    .ds-shell:has(.ds-products.split-active) .ds-mserit button { height: 38px; }
+
     /* Yönetim */
     .st-actions-row, .st-actions-row:has(> :nth-child(8):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
 
