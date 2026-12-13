@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronRight, Clock, History, Printer, RefreshCw, RotateCcw, Search, Tags, Undo2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, Share2, ChevronDown, ChevronRight, Clock, History, Printer, RefreshCw, RotateCcw, Search, Tags, Undo2 } from 'lucide-react';
 import '../Muhasebe2/Muhasebe2.css';
 import './TopluFiyat.css';
 import {
   MODLAR, gorunenAd, kategoriListesi, platformHesap, satirHesap, siteFarklari, tarihSaat, toplamlar, yeniUrunler,
 } from './tfHesap';
 import { etkiGetir, gecmisGetir, olFiyatlariYaz, paketGeriAl, paketGetir, paketleriGetir, paketOlustur, paketOzetGuncelle, paketUygula, tfYukle } from './tfVeri';
+import { zamPaylas } from './tfPaylas';
 import { boyAdi, boyAyari, guncelOlmayanlar, webMenuOlustur } from '../../web/webMenu.js';
 import { webAyarKaydet } from '../../web/webApi';
 
@@ -363,7 +364,7 @@ function Onizleme({ data, products, tum, degisenler, genelT, ol, ayarlar, kayip,
       // 1) Platformlara girilene kadar Hippos'taki online sipariş fiyatları değişmesin: bugünkü fiyatlar açıkça yazılır
       if (platform.platformlar.length) await olFiyatlariYaz(platform.platformlar, 'eski');
       // 2) Zam paketi
-      const kalemler = degisenler.map((s) => ({ id: s.p.id, ad: s.p.ad, gorunen: s.p.isAzVariant ? `${gorunenAd(products.find((x) => x.id === s.p.parentId) || s.p)} (az)` : gorunenAd(s.p), kategori: s.p.kategori, eski: s.eski, yeni: s.yeni }));
+      const kalemler = degisenler.map((s) => ({ id: s.p.id, ad: s.p.ad, gorunen: s.p.isAzVariant ? `${gorunenAd(products.find((x) => x.id === s.p.parentId) || s.p)} (az)` : gorunenAd(s.p), kategori: s.p.kategori, eski: s.eski, yeni: s.yeni, maliyet: s.maliyet, adet: s.adet }));
       const ayarOzet = {};
       Object.entries(ayarlar).forEach(([k, v]) => { if (v.mod !== 'yok') ayarOzet[k] = v; });
       let paket = await paketOlustur({
@@ -589,6 +590,16 @@ function PaketDetay({ id, data, bildir, onKapat }) {
     }
     setIsleniyor('');
   }
+  async function paylas() {
+    setIsleniyor('png');
+    try {
+      const r = await zamPaylas(p);
+      if (r === 'indirildi') bildir('PNG indirildi.');
+    } catch (e) {
+      bildir(e.message, true);
+    }
+    setIsleniyor('');
+  }
   function yazdir() {
     const urunler = (data.products || []).filter((x) => !x.isAzVariant && Number(x.fiyat) > 0 && x.kategori !== 'Hazır Notlar');
     const katSira = new Map((data.categories || []).map((c) => [c.name, Number(c.menuSirasi) || 0]));
@@ -633,6 +644,7 @@ function PaketDetay({ id, data, bildir, onKapat }) {
         </small>
         {ozet.toplam && <small>Tahmini aylık ciro {fark(ozet.toplam.ciro, ozet.toplam.yCiro)} · brüt kâr {fark(ozet.toplam.kar, ozet.toplam.yKar)}</small>}
         <div className="tf-detay-btn">
+          <button className="tf-btn" disabled={!!isleniyor} onClick={paylas}><Share2 size={15} /> {isleniyor === 'png' ? 'Hazırlanıyor…' : 'Paylaş (PNG)'}</button>
           <button className="tf-btn sec" onClick={yazdir}><Printer size={15} /> Fiyat listesi yazdır</button>
           {p.durum === 'bekliyor' && <button className="tf-btn sec" disabled={!!isleniyor} onClick={simdiUygula}>Şimdi uygula</button>}
           {(p.durum === 'bekliyor' || p.durum === 'uygulandi') && <button className="tf-btn sec kirmizi" disabled={!!isleniyor} onClick={geriAl}><Undo2 size={15} /> {p.durum === 'bekliyor' ? 'İptal et' : 'Geri al'}</button>}
