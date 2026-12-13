@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import YapVideoDuzenle from './YapVideoDuzenle';
+import EkmekKartlari from './EkmekKartlari';
 import { AlertTriangle, ArrowLeft, ArrowUpNarrowWide, ListTree, Eye, EyeOff, Image as ImageIcon, Plus, Settings2, Upload, X } from 'lucide-react';
 import '../pages/Muhasebe2/Muhasebe2.css';
 import './webMenu.css';
@@ -60,6 +61,23 @@ export default function WebMenu({ data, onNavigate }) {
   const [filtre, setFiltre] = useState('');
   const [ekleKat, setEkleKat] = useState(null);
   const [siteAcik, setSiteAcik] = useState(false);
+  // Menü Düzenleme'den bir bölüme yönlendirildiyse: geri düğmesi oraya döner, sayfa o bölüme kayar
+  const [geriSayfa] = useState(() => {
+    try { const g = sessionStorage.getItem('wm_geri'); sessionStorage.removeItem('wm_geri'); return g || 'settings'; } catch { return 'settings'; }
+  });
+  useEffect(() => {
+    let hedef = null;
+    try { hedef = sessionStorage.getItem('wm_git'); sessionStorage.removeItem('wm_git'); } catch { /* */ }
+    if (!hedef) return undefined;
+    let n = 0;
+    const t = setInterval(() => {
+      const el = document.getElementById(hedef);
+      if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); clearInterval(t); }
+      if (++n > 20) clearInterval(t);
+    }, 150);
+    return () => clearInterval(t);
+  }, []);
+  const geriAdi = geriSayfa === 'products' ? 'Menü Düzenleme' : 'Ayarlar';
 
   const aktifUrunler = useMemo(() => products.filter((p) => !p.isAzVariant && String(p.durum).toUpperCase() === 'AKTIF' && Number(p.fiyat) > 0), [products]);
   const [tumYemekler, setTumYemekler] = useState(false);
@@ -117,7 +135,7 @@ export default function WebMenu({ data, onNavigate }) {
   if (!webAktif) {
     return (
       <div className="m2-shell wm-shell">
-        <button className="m2-back" onClick={() => onNavigate('settings')}><ArrowLeft size={16} /> Ayarlar</button>
+        <button className="m2-back" onClick={() => onNavigate(geriSayfa)}><ArrowLeft size={16} /> {geriAdi}</button>
         <h1 className="m2-title">Site Ayarları</h1>
         <p className="wm-uyari">Web sipariş bağlantısı kurulmamış (VITE_WEB_KASA_ANAHTARI eksik).</p>
       </div>
@@ -180,7 +198,7 @@ export default function WebMenu({ data, onNavigate }) {
 
   return (
     <div className="m2-shell wm-shell">
-      <button className="m2-back" onClick={() => onNavigate('settings')}><ArrowLeft size={16} /> Ayarlar</button>
+      <button className="m2-back" onClick={() => onNavigate(geriSayfa)}><ArrowLeft size={16} /> {geriAdi}</button>
       <h1 className="m2-title">
         Site Ayarları
         <small>Perpa Sandviç sitesinin görünümü · değişiklikler birkaç saniyede siteye geçer</small>
@@ -379,6 +397,12 @@ export default function WebMenu({ data, onNavigate }) {
             <YapVideoDuzenle key={t} tur={t} ayar={ayarlar[`yap:${t}`]} adres={fotoAdres} kaydet={kaydet} />
           ))}
         </div>
+      </section>
+
+      <section className="wm-bolum" id="wm-ekmek-kartlari">
+        <h2>Ekmek Kartları</h2>
+        <p className="wm-aciklama">Sandviç sayfasında ve Kendi Sandviçini Yap'ta yan yana duran 4 ekmek. Müşteri birini seçer, fiyat o ekmeğin boyundan gelir. Fotoğraf: kare, düz beyaz zemin, 4'ü aynı açıdan; <b>"Arka planı silerek yükle"</b> ile yüklersen iki sayfada da kesilmeden görünür. Kartta kısa ad, seçilince tam ad yazar.</p>
+        <EkmekKartlari web={web} adres={fotoAdres} />
       </section>
 
       <section className="wm-bolum">
