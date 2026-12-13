@@ -202,7 +202,7 @@ export default function YapVideoDuzenle({ tur, ayar: kayitli, adres, kaydet }) {
         <button type="button" className="wm-kaydet yv-kaydet" disabled={!degisti || kayitta || yukleniyor} onClick={tamam}>{kayitta ? 'Kaydediliyor…' : 'Kaydet'}</button>
       </div>
       {durum && <p className="yv-durum">{durum}</p>}
-      <p className="yv-not">Sitede: sessiz, bir kez oynar ve son karede durur; karta dokununca ya da sayfaya geri gelince yeniden oynar. MP4 ya da WebM, en çok 25 MB.</p>
+      <p className="yv-not">Sitede: sessiz, sayfa açılınca bir kez oynar ve son karede durur. Karta dokununca yapma sayfası açılır. MP4 ya da WebM, en çok 25 MB.</p>
     </div>
   );
 }
