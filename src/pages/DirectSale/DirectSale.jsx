@@ -466,7 +466,10 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
     const emptyTables = allTables.filter(
       (t) => t !== selectedTable && (!orders[t] || orders[t].length === 0) && !isTableOccupiedElsewhere(t)
     );
-    if (emptyTables.length === 0) {
+    // En üstte "Boş paket": masayı / hızlı satışı yeni bir pakete çevirir (uygun en küçük paket no otomatik)
+    const YENI_PAKET = '__yeni_paket__';
+    const paketOlur = typeof data.openPackage === 'function' && !String(selectedTable).startsWith('Paket ');
+    if (emptyTables.length === 0 && !paketOlur) {
       setGenericModal({ title: 'Transfer edilebilecek boş ve kilitsiz masa bulunamadı!', showInput: false });
       return;
     }
@@ -474,8 +477,13 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
       title: `${selectedTable} Masasını Başka Masaya Taşı`,
       showInput: false,
       showSelect: true,
-      selectOptions: emptyTables.map((t) => ({ value: t, label: `${t} [Boş]` })),
-      onConfirm: (_, targetTable) => {
+      selectOptions: [
+        ...(paketOlur ? [{ value: YENI_PAKET, label: '📦 Boş paket (yeni paket aç)' }] : []),
+        ...emptyTables.map((t) => ({ value: t, label: `${t} [Boş]` })),
+      ],
+      onConfirm: (_, secilen) => {
+        const targetTable = secilen === YENI_PAKET ? data.openPackage() : secilen;
+        if (!targetTable) return;
         if (isTableOccupiedElsewhere(selectedTable) || isTableOccupiedElsewhere(targetTable)) {
           showToast('Masa(lar) artık kilitli, taşınamadı');
           return;
