@@ -32,6 +32,8 @@ export function boyNormalle(b) {
     platform_fiyat: x.platform_fiyat === undefined || x.platform_fiyat === null ? '' : String(x.platform_fiyat),
     carpan: x.carpan === undefined || x.carpan === null ? '' : String(x.carpan),
     hedef_kar: x.hedef_kar === undefined || x.hedef_kar === null ? '' : String(x.hedef_kar),
+    // Diğer platformların (Uber Eats…) müşteri fiyatı: { uber: 247.9 } — Toplu Fiyat Güncelleme yazar
+    ...(x.pf && typeof x.pf === 'object' && Object.keys(x.pf).length ? { pf: { ...x.pf } } : {}),
   };
 }
 export const bosBoy = () => ({ ...BOS_BOY, kalemler: [] });
@@ -125,6 +127,7 @@ function boyTemizle(b) {
     platform_fiyat: n(b.platform_fiyat),
     carpan: n(b.carpan),
     hedef_kar: n(b.hedef_kar),
+    ...(b.pf && typeof b.pf === 'object' && Object.keys(b.pf).length ? { pf: b.pf } : {}),
   };
 }
 

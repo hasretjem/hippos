@@ -616,6 +616,7 @@ export default function useHipposData(scope = 'full') {
 
   // ---- products/categories/subcategories artık Broadcast ile senkron ----
   const liveChannelRef = useRef(null);
+  const fiyatPaketDurumRef = useRef(new Map());
   async function refetchMenuData() {
     const [pr, cat, sub] = await Promise.all([
       supabase.from('products').select('*'),
@@ -1013,6 +1014,15 @@ export default function useHipposData(scope = 'full') {
       channel = channel.on('broadcast', { event: 'menu_changed' }, () => {
         refetchMenuData();
         refetchStoreSettings(); // buton görünüm ayarları da aynı broadcast ile yayılıyor
+      });
+      // Toplu Fiyat Güncelleme: ileri tarihli zam veritabanında (pg_cron) uygulanınca hiçbir cihaz broadcast
+      // göndermez — paketin durumu değişince menü tazelenir (nadir olay, tek satır).
+      channel = channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'fiyat_paketleri' }, (payload) => {
+        const id = payload.new?.id;
+        const durum = payload.new?.durum;
+        if (fiyatPaketDurumRef.current.get(id) === durum) return; // sadece özet (platform işaretleri) değişti
+        fiyatPaketDurumRef.current.set(id, durum);
+        if (durum === 'uygulandi' || durum === 'geri_alindi') refetchMenuData();
       });
     }
     if (wants.ekmek_stok) {
@@ -2572,6 +2582,8 @@ export default function useHipposData(scope = 'full') {
 
   return {
     products,
+    refetchMenuData,
+    broadcastMenuChanged,
     toggleProductStatus,
     bulkSetCategoryStatus,
     applyMutfakMenusu,

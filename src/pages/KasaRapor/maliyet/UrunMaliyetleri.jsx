@@ -1,7 +1,8 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw, Search, X } from 'lucide-react';
-import { bugunIso, kisaFirma, malzemeDetayi, maliyetSatirlari } from './maliyetHesap';
+import { bugunIso, kisaFirma, malzemeDetayi, maliyetSatirlari, tarihGeriIso } from './maliyetHesap';
+import { supabase } from '../../../services/supabase';
 import { FaturaAsliPenceresi } from '../../Receteler/FaturaAsli';
 import './UrunMaliyetleri.css';
 
@@ -12,8 +13,21 @@ const KIYASLAR = [
   ['30', '30 gün önce'],
   ['90', '90 gün önce'],
   ['365', '1 yıl önce'],
+  ['zam', 'Son zamdan beri'],
   ['tarih', 'Tarih seç'],
 ];
+// Satış fiyatı değişikliklerinin günleri (Toplu Fiyat Güncelleme + tek ürün değişiklikleri): fiyat_gecmisi'nden
+function zamGunleri(kayitlar) {
+  const m = new Map();
+  (kayitlar || []).forEach((r) => {
+    const g = new Date(r.zaman).toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
+    const x = m.get(g) || { gun: g, n: 0, toplu: false };
+    x.n += 1;
+    if (r.paket_id) x.toplu = true;
+    m.set(g, x);
+  });
+  return [...m.values()].sort((a, b) => (a.gun < b.gun ? 1 : -1));
+}
 // Firma renkleri: sabit sıra (en çok alım yapılan firma ilk renk)
 const RENKLER = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
 
@@ -62,7 +76,22 @@ export default function UrunMaliyetleri() {
     yukle();
   }, []);
 
-  const { satirlar, alissiz } = useMemo(() => maliyetSatirlari(veri, { kiyas, ozelTarih: ozelTarih || null }), [veri, kiyas, ozelTarih]);
+  // "Son zamdan beri": zam gününden ÖNCEKİ son alışla kıyaslanır. Tarih fatura tarihidir — zamdan sonra girilen
+  // eski tarihli fatura, zam öncesine sayılır, filtreyi bozmaz.
+  const [zamlar, setZamlar] = useState([]);
+  const [zamGun, setZamGun] = useState('');
+  useEffect(() => {
+    supabase.from('fiyat_gecmisi').select('zaman, paket_id').order('zaman', { ascending: false }).limit(3000)
+      .then(({ data }) => {
+        const l = zamGunleri(data);
+        setZamlar(l);
+        const sonToplu = l.find((x) => x.toplu) || l[0];
+        if (sonToplu) setZamGun(sonToplu.gun);
+      });
+  }, []);
+  const kiyasGercek = kiyas === 'zam' ? 'tarih' : kiyas;
+  const tarihGercek = kiyas === 'zam' ? (zamGun ? tarihGeriIso(1, zamGun) : null) : ozelTarih || null;
+  const { satirlar, alissiz } = useMemo(() => maliyetSatirlari(veri, { kiyas: kiyasGercek, ozelTarih: tarihGercek }), [veri, kiyasGercek, tarihGercek]);
 
   const gorunen = useMemo(() => {
     const q = trNorm(arama);
@@ -113,7 +142,7 @@ export default function UrunMaliyetleri() {
     </th>
   );
 
-  const kiyasEtiket = kiyas === 'tarih' ? (ozelTarih ? tarih(ozelTarih) : 'seçilen tarih') : KIYASLAR.find((k) => k[0] === kiyas)[1].toLocaleLowerCase('tr');
+  const kiyasEtiket = kiyas === 'tarih' ? (ozelTarih ? tarih(ozelTarih) : 'seçilen tarih') : kiyas === 'zam' ? (zamGun ? `${tarih(zamGun)} zammı öncesi` : 'zam kaydı yok') : KIYASLAR.find((k) => k[0] === kiyas)[1].toLocaleLowerCase('tr');
 
   return (
     <main className="um-govde">
@@ -150,6 +179,13 @@ export default function UrunMaliyetleri() {
             </button>
           ))}
           {kiyas === 'tarih' && <input type="date" className="um-tarih" value={ozelTarih} max={bugunIso()} onChange={(e) => setOzelTarih(e.target.value)} />}
+          {kiyas === 'zam' && (
+            zamlar.length ? (
+              <select className="um-tarih" value={zamGun} onChange={(e) => setZamGun(e.target.value)} title="Satış fiyatlarının değiştiği günler">
+                {zamlar.map((z) => <option key={z.gun} value={z.gun}>{tarih(z.gun)} · {z.toplu ? 'toplu zam' : 'tek ürün'} ({z.n} ürün)</option>)}
+              </select>
+            ) : <span className="um-etiket">Henüz fiyat değişikliği kaydı yok</span>
+          )}
           <span className="um-bosluk" />
           <label className="um-ara">
             <Search size={16} />

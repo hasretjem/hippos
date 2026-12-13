@@ -53,7 +53,9 @@ export function menuListesi(veri, urunMap, pp = veri.p) {
     ['buyuk', 'normal'].forEach((boy) => {
       const h = boyHesap(s[boy], malzMap, veri.p, 0, urunMap);
       if (h.satirlar.length === 0 || !h.carpanli) return;
-      const musteri = Number(pp.indirim) === Number(veri.p.indirim) ? kurus(h.carpanli.indirimli) : indirimli(h.carpanli.fiyat, pp);
+      // Platforma özel müşteri fiyatı (Toplu Fiyat Güncelleme'de platforma girildi diye işaretlenince yazılır)
+      const ozel = Number(s[boy]?.pf?.[pp?.platform?.anahtar]);
+      const musteri = ozel > 0 ? kurus(ozel) : Number(pp.indirim) === Number(veri.p.indirim) ? kurus(h.carpanli.indirimli) : indirimli(h.carpanli.fiyat, pp);
       liste[boy].push({ sandvic: s, boy, h, liste: h.carpanli.fiyat, musteri, fiyat: yatanTutar(musteri, pp) });
     });
   });

@@ -11,8 +11,10 @@ import {
   Banknote, CreditCard, UtensilsCrossed, BookOpen, ExternalLink, ChevronRight, ChevronDown,
   Undo2, Wifi, WifiOff, Printer, Database, FileSpreadsheet, Triangle, Image as ImageIcon, RefreshCw,
   Wheat, Copy, Check, Receipt, AlertTriangle, ClipboardList, ArrowUpDown, Users, ShoppingBag, FileUp,
-  Globe,
+  Globe, Tags,
 } from 'lucide-react';
+import ZamRozet from '../TopluFiyat/ZamRozet';
+import '../TopluFiyat/TopluFiyat.css';
 
 // Türkçe karakter duyarsız arama (İ/I/ı/i, ş/s, ğ/g, ü/u, ö/o, ç/c)
 function normalizeTr(s) {
@@ -474,6 +476,11 @@ export default function Settings({ data, onNavigate }) {
               <span className="st-action-ico"><ShoppingBag size={22} /></span>
               <span className="st-action-title">Online Sipariş</span>
               <span className="st-action-sub">Yemeksepeti sandviç maliyeti, platform fiyatı ve kâr oranı</span>
+            </button>
+            <button className="st-action-card st-action-stok" onClick={() => onNavigate('toplufiyat')}>
+              <span className="st-action-ico"><Tags size={22} /></span>
+              <span className="st-action-title">Toplu Fiyat Güncelleme <ZamRozet /></span>
+              <span className="st-action-sub">Kategori kategori zam, platform fiyatları ve fiyat geçmişi</span>
             </button>
             <button className="st-action-card st-action-stok" onClick={() => onNavigate('webmenu')}>
               <span className="st-action-ico"><Globe size={22} /></span>

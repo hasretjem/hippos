@@ -26,6 +26,7 @@ import { useGeriTusu } from './hooks/useGeriTusu';
 import { supabase } from './services/supabase';
 import useWebSiparis from './web/useWebSiparis';
 import WebMenu from './web/WebMenu';
+import TopluFiyat from './pages/TopluFiyat/TopluFiyat';
 
 export default function App() {
   // Paketçi kendi telefonundan /paketci adresine girer — ana panelden tamamen ayrı,
@@ -97,7 +98,7 @@ export default function App() {
   }
 
   function handleNavigate(page, opts) {
-    if (page === 'tables' || page === 'pos' || page === 'settings' || page === 'products' || page === 'cariler' || page === 'endofday' || page === 'muhasebe2' || page === 'muhasebe3' || page === 'personelklasoru' || page === 'stoksiparis' || page === 'veri' || page === 'receteler' || page === 'faturagirisi' || page === 'onlinesiparis' || page === 'reports' || page === 'webmenu') {
+    if (page === 'tables' || page === 'pos' || page === 'settings' || page === 'products' || page === 'cariler' || page === 'endofday' || page === 'muhasebe2' || page === 'muhasebe3' || page === 'personelklasoru' || page === 'stoksiparis' || page === 'veri' || page === 'receteler' || page === 'faturagirisi' || page === 'onlinesiparis' || page === 'reports' || page === 'webmenu' || page === 'toplufiyat') {
       // Sadece alt menüden "Hızlı Satış"a bilerek tıklanınca seçili masa sıfırlanır.
       // Masalar sayfasından bir masaya girerken (opts.resetTable verilmez) buna dokunulmaz.
       if (page === 'pos' && opts?.resetTable) setSelectedTable(QUICK_SALE);
@@ -170,10 +171,13 @@ export default function App() {
       {activePage === 'webmenu' && (
         <WebMenu data={data} onNavigate={handleNavigate} />
       )}
+      {activePage === 'toplufiyat' && (
+        <TopluFiyat data={data} onNavigate={handleNavigate} />
+      )}
       {activePage === 'onlinesiparis' && (
         <OnlineSiparis data={data} onNavigate={handleNavigate} />
       )}
-      {activePage !== 'products' && activePage !== 'pos' && activePage !== 'endofday' && activePage !== 'muhasebe2' && activePage !== 'muhasebe3' && activePage !== 'personelklasoru' && activePage !== 'stoksiparis' && activePage !== 'veri' && activePage !== 'receteler' && activePage !== 'faturagirisi' && activePage !== 'onlinesiparis' && activePage !== 'webmenu' && <BottomNav activePage={activePage} onNavigate={handleNavigate} paketciBekleyenSayisi={(data.cariTeslimatBildirimleri || []).filter((b) => b.durum === 'bekliyor').length} stokOkunmadi={stok.toplamOkunmadi} />}
+      {activePage !== 'products' && activePage !== 'pos' && activePage !== 'endofday' && activePage !== 'muhasebe2' && activePage !== 'muhasebe3' && activePage !== 'personelklasoru' && activePage !== 'stoksiparis' && activePage !== 'veri' && activePage !== 'receteler' && activePage !== 'faturagirisi' && activePage !== 'onlinesiparis' && activePage !== 'webmenu' && activePage !== 'toplufiyat' && <BottomNav activePage={activePage} onNavigate={handleNavigate} paketciBekleyenSayisi={(data.cariTeslimatBildirimleri || []).filter((b) => b.durum === 'bekliyor').length} stokOkunmadi={stok.toplamOkunmadi} />}
     </>
   );
 }
