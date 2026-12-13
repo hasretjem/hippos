@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import YapVideoDuzenle from './YapVideoDuzenle';
 import { AlertTriangle, ArrowLeft, ArrowUpNarrowWide, ListTree, Eye, EyeOff, Image as ImageIcon, Plus, Settings2, Upload, X } from 'lucide-react';
 import '../pages/Muhasebe2/Muhasebe2.css';
 import './webMenu.css';
@@ -369,6 +370,16 @@ export default function WebMenu({ data, onNavigate }) {
           </section>
         );
       })}
+
+      <section className="wm-bolum">
+        <h2>Kendi Yap Kartları</h2>
+        <p className="wm-aciklama">Sandviç ve Kahvaltı menüsündeki "Kendi … yap" kartlarının üstündeki kısa video. Yükle, baştan ve sondan kısalt, çerçevenin içinde sürükleyip büyüt/küçült. Video değişmez; sadece ayar kaydedilir, istediğin zaman geri alırsın.</p>
+        <div className="yv-izgara">
+          {['sandvic', 'tabak'].map((t) => (
+            <YapVideoDuzenle key={t} tur={t} ayar={ayarlar[`yap:${t}`]} adres={fotoAdres} kaydet={kaydet} />
+          ))}
+        </div>
+      </section>
 
       <section className="wm-bolum">
         <div className="wm-grup-ust">

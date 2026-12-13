@@ -142,3 +142,15 @@ export async function fotoYukle(dosya, enUzun) {
   if (!r.ok || !v?.yol) throw new Error(v?.hata || (r.status === 404 ? 'Fotoğraf deposu henüz kurulmadı' : `Yüklenemedi (${r.status})`));
   return v.yol;
 }
+
+// Kısa video (Kendi … yap kartları): olduğu gibi yüklenir, ses sitede zaten kapalı oynar
+export async function videoYukle(dosya) {
+  const tur = dosya.type === 'video/webm' ? 'video/webm' : dosya.type === 'video/mp4' ? 'video/mp4' : null;
+  if (!tur) throw new Error('Sadece MP4 ya da WebM video yüklenebilir');
+  if (dosya.size > 25 * 1024 * 1024) throw new Error('Video çok büyük (en çok 25 MB)');
+  const r = await fetch(`${FOTO_SITE}/api/foto`, { method: 'POST', headers: { 'Content-Type': tur, 'x-kasa-anahtari': KASA_ANAHTARI }, body: dosya });
+  let v = null;
+  try { v = await r.json(); } catch { /* */ }
+  if (!r.ok || !v?.yol) throw new Error(v?.hata || `Yüklenemedi (${r.status})`);
+  return v.yol;
+}

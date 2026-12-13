@@ -639,7 +639,7 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
     if (k && k.altlar.length === 0) u.alt = null;
   });
   (tabak?.malzemeler || []).forEach((m) => { const t = tkTarih(String(m.key).replace(/^t:/, '')); if (t) m.tukendi = t; });
-  return { surum: MENU_SURUMU, kategoriler, urunler, byo, ekmekKartlari: ekmekKartlariOlustur(byo, ayarlar), tabak, site: siteAyari(ayarlar), mutfakTarihi: ayarlar.mutfak?.tarih || null };
+  return { surum: MENU_SURUMU, kategoriler, urunler, byo, ekmekKartlari: ekmekKartlariOlustur(byo, ayarlar), tabak, site: siteAyari(ayarlar), mutfakTarihi: ayarlar.mutfak?.tarih || null, yapKartlari: yapKartlari(ayarlar) };
 }
 
 // ---- Onaylanan web siparişini kasa kalemlerine çevirir (fiyatlar kasadaki güncel fiyattan) ----
@@ -846,4 +846,19 @@ export function urunSiteDurumu(p, ayarlar = {}, kategoriler, esler, ol) {
   }
   const otoKapali = !ay.kat && ayarlar[`kat:${yer[0]}`]?.otomatik === false;
   return { key, p: ana, kat: yer[0], alt: yer[1], durum: ay.gizli || otoKapali ? 'gizli' : 'gorunur', ad, foto: !!ay.foto };
+}
+
+// "Kendi … yap" kartlarının videosu (Site Ayarları › Kendi Yap Kartları). bas/bit saniye, olcek 1 = kart genişliği,
+// x/y kartın ortasından kayma (% olarak). Video sitede bir kez oynar ve son karede durur.
+export const YAP_VIDEO_VARSAYILAN = {
+  sandvic: { video: '/video/sandvic-yap.mp4', bas: 1, bit: 8, olcek: 1, x: 0, y: 0 },
+  tabak: { video: '', bas: 0, bit: 0, olcek: 1, x: 0, y: 0 },
+};
+export function yapKartlari(ayarlar = {}) {
+  const sonuc = {};
+  Object.keys(YAP_VIDEO_VARSAYILAN).forEach((t) => {
+    const a = { ...YAP_VIDEO_VARSAYILAN[t], ...(ayarlar[`yap:${t}`] || {}) };
+    sonuc[t] = a.video ? a : null;
+  });
+  return sonuc;
 }
