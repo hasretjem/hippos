@@ -324,6 +324,9 @@ export function carpanOner(g, malzeme, bilinenFiyat) {
   return null;
 }
 
+// Tek başına malzemeyi anlatmayan sıfatlar (sadeleştirilmiş: ı→i, ş→s…)
+const SIFATLAR = new Set(['siyah', 'yesil', 'beyaz', 'kirmizi', 'sari', 'mor', 'taze', 'eski', 'yeni', 'buyuk', 'kucuk', 'sade', 'tam', 'yarim', 'yagli', 'yagsiz', 'light', 'dilimli', 'kesik', 'cekirdekli', 'dondurulmus', 'kuru', 'organik']);
+
 // Fatura kalemi için malzeme önerisi: önce sözlükte aynı ürün adı (başka tedarikçi), sonra kelime benzerliği.
 // Dönen { id, carpan?, neden, tam } — tam: malzeme adının bütün kelimeleri tuttu.
 export function malzemeOner(urunAdi, malzemeler, sozluk) {
@@ -338,9 +341,15 @@ export function malzemeOner(urunAdi, malzemeler, sozluk) {
   for (const m of malzemeler) {
     const mk = kelimeler(m.ad);
     if (!mk.length) continue;
-    // Malzeme adının ilk harfli (ana) kelimesi mutlaka geçmeli: "Ezine Peynir" → "Kaşar Peyniri" önerilmesin
-    const ana = mk.find((k) => !/\d/.test(k));
-    if (ana && !tutar(ana)) continue;
+    // Malzeme adının ilk harfli (ana) kelimesi mutlaka geçmeli: "Ezine Peynir" → "Kaşar Peyniri" önerilmesin.
+    // Ana kelime renk/sıfat ise (siyah, yeşil, taze…) arkasındaki isim de geçmeli: "Siyah Eldiven" → "Siyah Zeytin" önerilmesin
+    const harfli = mk.filter((k) => !/\d/.test(k));
+    const zorunlu = [];
+    for (const k of harfli) {
+      zorunlu.push(k);
+      if (!SIFATLAR.has(k)) break;
+    }
+    if (zorunlu.length && !zorunlu.every(tutar)) continue;
     // Kesir/gramaj çelişkisi: malzemede "1/1" var, üründe başka bir kesir varsa bu malzeme değil
     const kesirM = mk.filter((k) => k.includes('/'));
     const kesirU = urunK.filter((k) => k.includes('/'));
