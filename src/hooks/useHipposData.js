@@ -2435,8 +2435,26 @@ export default function useHipposData(scope = 'full') {
     return created;
   }
 
+  // Mükerrer ödeme bildirimi koruması (14 Aralık Gemo: paketçi 3 sn arayla iki kez gönderdi, ikisi de onaylandı).
+  // 1) Aynı bildirim gönderilirken ikinci basış hiç işlenmez. 2) Aynı cariye aynı tip+tutarda 10 dk içinde
+  // bekleyen bildirim varsa (başka telefondan bile) yenisi yazılmaz, { mukerrer: true } döner.
+  const gonderilenCariBildirimleri = useRef(new Set());
   async function submitCariTeslimatBildirim({ cariId, tip, tutar, odemeYontemi, notMetni, fotoUrl, paketciAdi }) {
+    const anahtar = `${cariId}|${tip}|${Number(tutar)}`;
+    if (gonderilenCariBildirimleri.current.has(anahtar)) return { mukerrer: true };
+    gonderilenCariBildirimleri.current.add(anahtar);
+    try {
+      return await cariBildirimYaz({ cariId, tip, tutar, odemeYontemi, notMetni, fotoUrl, paketciAdi });
+    } finally {
+      gonderilenCariBildirimleri.current.delete(anahtar);
+    }
+  }
+  async function cariBildirimYaz({ cariId, tip, tutar, odemeYontemi, notMetni, fotoUrl, paketciAdi }) {
     const ts = Date.now();
+    const { data: ayni, error: kontrolHata } = await supabase.from('cari_teslimat_bildirimleri').select('id')
+      .eq('cari_id', cariId).eq('tip', tip).eq('tutar', tutar).eq('durum', 'bekliyor')
+      .gte('ts', ts - 10 * 60 * 1000).limit(1);
+    if (!kontrolHata && (ayni || []).length > 0) return { mukerrer: true, id: ayni[0].id };
     const row = {
       cari_id: cariId, tip, tutar, odeme_yontemi: odemeYontemi,
       not_metni: notMetni || null, foto_url: fotoUrl || null, paketci_adi: paketciAdi, durum: 'bekliyor', ts,
@@ -2555,9 +2573,13 @@ export default function useHipposData(scope = 'full') {
   }
   // Onaylama: SADECE burada gerçek bir cari ödemesi oluşur ve bakiye düşer. Paketçinin
   // bildirimi kendi başına ASLA cari verisini etkilemez — onay bu ayrımın tek geçidi.
+  const onaylanmaktaOlanBildirimler = useRef(new Set());
   async function onaylaCariTeslimatBildirim(id, odemeTur) {
     const bildirim = cariTeslimatBildirimleri.find((c) => c.id === id);
     if (!bildirim || !odemeTur) return;
+    // Aynı bildirim iki kez onaylanamaz (çift tıklama / iki kasa).
+    if (onaylanmaktaOlanBildirimler.current.has(id)) return;
+    onaylanmaktaOlanBildirimler.current.add(id);
     setCariTeslimatBildirimleri((prev) => prev.filter((c) => c.id !== id));
     supabase.from('cari_teslimat_bildirimleri').delete().eq('id', id).then(({ error }) => {
       if (error) console.error(error.message);

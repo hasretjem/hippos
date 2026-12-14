@@ -1280,3 +1280,17 @@
 .cr-pa-kaldir { min-height: 40px; padding: 0 12px; border-radius: var(--r-btn); border: 1px solid var(--border); background: var(--panel); color: var(--ink-muted) !important; font-size: 12px; font-weight: 700; cursor: pointer; }
 .cr-pa-kaldir.onay { border-color: #c0392b; color: #c0392b !important; background: #fdecea; }
 .cr-pa-ok { font-size: 12px; font-weight: 700; color: #1e6b3a !important; margin-top: 6px; }
+
+/* Mükerrer / fazla tahsilat uyarısı (paketçi bildirimi onayı) */
+.cr-pending-uyari {
+  margin: 8px 0 4px; padding: 8px 10px; border-radius: 8px;
+  background: #fdecea; border: 1px solid #e9a39a;
+  color: #a3261b !important; font-size: 12.5px; font-weight: 700; line-height: 1.35;
+}
+.cr-pending-yinede {
+  display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 2px; padding: 8px 10px;
+  border-radius: 8px; background: #fdecea; border: 1px solid #e9a39a;
+  color: #a3261b !important; font-size: 12.5px; font-weight: 700; line-height: 1.35; cursor: pointer;
+}
+.cr-pending-yinede input { margin-top: 2px; flex-shrink: 0; }
+.cr-pending-approve:disabled { opacity: 0.6; cursor: not-allowed; }

@@ -7,6 +7,7 @@
 }
 .bs-serit.yok { background: #e94f37; color: #fff !important; }
 .bs-serit.aktariliyor { background: #2f7d4f; color: #fff !important; }
+.bs-serit.gec { background: #c77700; color: #fff !important; border-radius: 14px; }
 .bs-serit span, .bs-serit svg { color: #fff !important; }
 .bs-serit button {
   margin-left: 4px; border: 1px solid rgba(255, 255, 255, 0.7); background: transparent; color: #fff !important;

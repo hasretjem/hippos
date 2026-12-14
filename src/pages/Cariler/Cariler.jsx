@@ -1267,7 +1267,13 @@ export default function Cariler({ data, onNavigate }) {
               )}
               {bekleyenBildirim(selectedCari.id) && (
                 <CariBekleyenKart
+                  key={bekleyenBildirim(selectedCari.id).id}
                   bildirim={bekleyenBildirim(selectedCari.id)}
+                  bakiye={getCariBakiye(selectedCari.id)}
+                  ayniBildirimSayisi={cariTeslimatBildirimleri.filter((b) => {
+                    const ilk = bekleyenBildirim(selectedCari.id);
+                    return b.id !== ilk.id && b.cariId === ilk.cariId && b.durum === 'bekliyor' && b.tip === ilk.tip && Number(b.tutar) === Number(ilk.tutar);
+                  }).length}
                   onOnayla={(odemeTur) => onaylaCariTeslimatBildirim(bekleyenBildirim(selectedCari.id).id, odemeTur)}
                   onReddet={(sebep) => reddetCariTeslimatBildirim(bekleyenBildirim(selectedCari.id).id, sebep)}
                 />
@@ -2406,7 +2412,13 @@ function HareketDuzenleModal({ hareket, cari, products, onClose, onKaydet, onSil
 
 // ---- Paketçiden gelen, henüz onaylanmamış ödeme bildirimi kartı ----
 // Onaylamadan önce cari bakiyesine ASLA dokunulmaz — sadece bu bildirim gösterilir.
-function CariBekleyenKart({ bildirim, onOnayla, onReddet }) {
+function CariBekleyenKart({ bildirim, bakiye, ayniBildirimSayisi = 0, onOnayla, onReddet }) {
+  // Onaydan sonra bakiye 0'ın altına düşecekse (cari zaten kapanmış / tutar borçtan fazla) mükerrer olabilir:
+  // kasiyer ayrıca "yine de onayla" kutusunu işaretlemeden onaylayamaz.
+  const kalanSonra = Math.round(((Number(bakiye) || 0) - (Number(bildirim.tutar) || 0)) * 100) / 100;
+  const fazlaTahsilat = kalanSonra < 0;
+  const [yineDeOnay, setYineDeOnay] = useState(false);
+  const [onaylaniyor, setOnaylaniyor] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectText, setRejectText] = useState('');
   const [photoOpen, setPhotoOpen] = useState(false);
@@ -2425,6 +2437,12 @@ function CariBekleyenKart({ bildirim, onOnayla, onReddet }) {
         <div><span>Ödeme Yöntemi</span><strong>{bildirim.odemeYontemi}</strong></div>
         <div><span>Tarih</span><strong>{fmtDateTime(bildirim.ts)}</strong></div>
       </div>
+      {ayniBildirimSayisi > 0 && (
+        <div className="cr-pending-uyari">⚠ Mükerrer olabilir: bu cari için aynı tutarda {ayniBildirimSayisi} bildirim daha bekliyor. Birini onaylayıp diğerini reddet.</div>
+      )}
+      {fazlaTahsilat && (
+        <div className="cr-pending-uyari">⚠ Carinin güncel bakiyesi {TL(bakiye)}. Bu onayla cari {TL(-kalanSonra)} alacaklı olur — bildirim mükerrer olabilir.</div>
+      )}
       {bildirim.notMetni && (
         <div className="cr-pending-note"><StickyNote size={12} /> "{bildirim.notMetni}"</div>
       )}
@@ -2435,7 +2453,7 @@ function CariBekleyenKart({ bildirim, onOnayla, onReddet }) {
       {!rejectOpen ? (
         <div className="cr-pending-actions">
           <button className="cr-pending-reject" onClick={() => setRejectOpen(true)}><X size={14} /> Reddet</button>
-          <button className="cr-pending-approve" onClick={() => { setSecilenYontem(null); setOdemeYontemModal(true); }}><Check size={14} /> Onayla</button>
+          <button className="cr-pending-approve" disabled={onaylaniyor} onClick={() => { setSecilenYontem(null); setYineDeOnay(false); setOdemeYontemModal(true); }}><Check size={14} /> {onaylaniyor ? 'Onaylanıyor…' : 'Onayla'}</button>
         </div>
       ) : (
         <div className="cr-pending-reject-form">
@@ -2486,12 +2504,23 @@ function CariBekleyenKart({ bildirim, onOnayla, onReddet }) {
                 </button>
               ))}
             </div>
+            {fazlaTahsilat && (
+              <label className="cr-pending-yinede">
+                <input type="checkbox" checked={yineDeOnay} onChange={(e) => setYineDeOnay(e.target.checked)} />
+                Bakiye {TL(bakiye)} — cari {TL(-kalanSonra)} alacaklı olacak. Mükerrer olmadığından eminim, yine de onayla.
+              </label>
+            )}
             <div className="cr-modal-footer">
               <button className="cr-secondary" onClick={() => setOdemeYontemModal(false)}>İptal</button>
               <button
                 className="cr-primary"
-                disabled={!secilenYontem}
-                onClick={() => { onOnayla(secilenYontem); setOdemeYontemModal(false); }}
+                disabled={!secilenYontem || onaylaniyor || (fazlaTahsilat && !yineDeOnay)}
+                onClick={async () => {
+                  if (onaylaniyor) return;
+                  setOnaylaniyor(true);
+                  setOdemeYontemModal(false);
+                  try { await onOnayla(secilenYontem); } finally { setOnaylaniyor(false); }
+                }}
               >
                 Onayla
               </button>

@@ -1,13 +1,27 @@
 import { useEffect, useState } from 'react';
-import { CloudOff, RefreshCw } from 'lucide-react';
-import { aktarimiTetikle, baglantiAbone } from '../services/baglanti';
+import { AlertTriangle, CloudOff, RefreshCw } from 'lucide-react';
+import { aktarimiTetikle, baglantiAbone, gecGelenTemizle } from '../services/baglanti';
 import './BaglantiSeridi.css';
 
 // Supabase'e ulaşılamadığında ve gönderilmeyi bekleyen kayıt olduğunda ekranın üstünde çıkan küçük şerit.
 export default function BaglantiSeridi() {
-  const [d, setD] = useState({ sunucuYok: false, bekleyen: 0, aktariliyor: false });
+  const [d, setD] = useState({ sunucuYok: false, bekleyen: 0, aktariliyor: false, gecGelen: [] });
   useEffect(() => baglantiAbone(setD), []);
-  if (!d.sunucuYok && d.bekleyen === 0) return null;
+  const gecGelen = d.gecGelen || [];
+  if (!d.sunucuYok && d.bekleyen === 0) {
+    if (gecGelen.length === 0) return null;
+    const enEski = Math.min(...gecGelen.map((g) => Number(g.kayitTs) || Date.now()));
+    const tarih = new Date(enEski).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
+    return (
+      <div className="bs-serit gec" role="alert">
+        <AlertTriangle size={16} />
+        <span>
+          Bu bilgisayarda bekleyen {gecGelen.length} eski cari kaydı ({tarih} tarihli) şimdi gönderildi. Kapanmış bir cari yeniden açılmış olabilir, Cariler'de bakiyeleri kontrol et.
+        </span>
+        <button type="button" onClick={gecGelenTemizle}>Tamam</button>
+      </div>
+    );
+  }
   const yok = d.sunucuYok;
   return (
     <div className={`bs-serit ${yok ? 'yok' : 'aktariliyor'}`} role="status">

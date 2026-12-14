@@ -4,7 +4,7 @@
 // Supabase gelince sırasıyla aktarılır. Okuma (GET) istekleri kuyruğa girmez; onlar yerel kopyadan karşılanır.
 import { basarisizaEkle, kuyrugaEkle, kuyrukGuncelle, kuyrukIlk, kuyrukSayisi, kuyrukSil } from './yerelDepo';
 
-const durum = { sunucuYok: false, bekleyen: 0, aktariliyor: false };
+const durum = { sunucuYok: false, bekleyen: 0, aktariliyor: false, gecGelen: [] };
 const aboneler = new Set();
 const aktarimSonrasi = new Set();
 function yay() {
@@ -22,6 +22,28 @@ export function aktarimBitinceAbone(fn) {
   return () => aktarimSonrasi.delete(fn);
 }
 export const baglantiDurumu = () => ({ ...durum });
+
+// Kuyrukta uzun süre (30 dk+) bekleyip sonradan aktarılan CARİ kayıtları (hareket/ödeme) — kasa kapanmış
+// bir cariyi sessizce yeniden açabilir (14 Aralık Gemo: 11 Aralık'ın 60 TL'si 3 gün sonra geldi). Kasiyere gösterilir.
+const GEC_GELEN_ESIK_MS = 30 * 60 * 1000;
+function gecGelenKontrol(k) {
+  try {
+    if (Date.now() - (k.eklenme || Date.now()) < GEC_GELEN_ESIK_MS) return;
+    const m = /\/rest\/v1\/(cari_hareketler|cari_odemeler)(\?|$)/.exec(k.url);
+    if (!m || k.method !== 'POST') return;
+    let satirlar = [];
+    try { const j = JSON.parse(k.body || 'null'); satirlar = Array.isArray(j) ? j : j ? [j] : []; } catch { /* gövde okunamadı */ }
+    if (satirlar.length === 0) satirlar = [{}];
+    satirlar.forEach((r) => {
+      durum.gecGelen = [...durum.gecGelen, { tablo: m[1], cariId: r.cari_id ?? null, tutar: r.toplam ?? r.tutar ?? null, kayitTs: r.ts ?? k.eklenme }];
+    });
+    yay();
+  } catch { /* uyarı için — aktarımı asla bozmasın */ }
+}
+export function gecGelenTemizle() {
+  durum.gecGelen = [];
+  yay();
+}
 
 function sunucuYokIsaretle() {
   if (!durum.sunucuYok) { durum.sunucuYok = true; yay(); }
@@ -153,6 +175,7 @@ export async function kuyruguAktar() {
         }
         if (st >= 200 && st < 300) {
           await kuyrukSil(k.sira);
+          gecGelenKontrol(k);
         } else if (st === 409) {
           // Kayıt zaten yazılmış (istek aslında gitmiş, cevabı gelmemişti) — çift kayıt olmasın.
           await kuyrukSil(k.sira);

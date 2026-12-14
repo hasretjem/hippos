@@ -286,6 +286,11 @@ export default function Paketci({ data }) {
           onClose={() => setActionModal(null)}
           onSubmitted={async (result, label) => {
             if (!result) return;
+            if (result.mukerrer) {
+              setActionModal(null);
+              showToast('Bu ödeme zaten gönderildi — yönetici onayı bekleniyor');
+              return;
+            }
             pushRecent(actionModal.hedefTip, result.id, label);
             setActionModal(null);
             showToast('Gönderildi — yönetici onayı bekleniyor');
@@ -510,8 +515,11 @@ function ActionModal({ modal, paketciAdi, uploadTeslimatFoto, onClose, onSubmitt
     && odemeTarihiTamam
     && !uploading;
 
+  // State güncellenmeden gelen ikinci dokunuş (çift tıklama) ikinci kaydı açmasın.
+  const gonderiliyorRef = useRef(false);
   async function handleSubmit() {
-    if (!canSubmit) return;
+    if (!canSubmit || gonderiliyorRef.current) return;
+    gonderiliyorRef.current = true;
     setUploading(true);
     let fotoUrl = null;
     if (fotoFile) {
@@ -545,6 +553,7 @@ function ActionModal({ modal, paketciAdi, uploadTeslimatFoto, onClose, onSubmitt
       label = `Cari — ${isKismi ? 'Kısmi Öd.' : 'Ödeme'}`;
     }
     setUploading(false);
+    gonderiliyorRef.current = false;
     onSubmitted(result, label);
   }
 
