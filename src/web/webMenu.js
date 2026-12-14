@@ -590,7 +590,9 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
     if (fiyat <= 0) return;
     urunler.push({
       key,
-      ad: ay.ad || (es ? es.ad : noktaTemizle(p.satisAdi || p.ad)),
+      // Kasadaki adın sonundaki "ADET" sitede yazmaz; o ürün adetle satılır sayılır (Site Ayarları'ndan değiştirilebilir)
+      ad: ay.ad || (es ? es.ad : noktaTemizle(p.satisAdi || p.ad).replace(/\s+ADET$/i, '')),
+      adet: ay.adet != null ? !!ay.adet : /\sADET$/i.test(String(p.satisAdi || p.ad || '').trim()),
       fiyat,
       ...(es ? { porsiyonlar: [
         { key: 'kucuk', ad: 'Küçük boy', fiyat: Number(es.kucuk.fiyat) || 0 },

@@ -721,6 +721,11 @@ function Duzenle({ secili, ayar, tumUrunler, products, byId, sablonlar = [], kat
           </label>
         )}
         {secili.tur !== 'kat' && (
+          <label className="wm-onay" title="Sitede fiyatın üstünde 'Porsiyon' yerine 'Adet' yazar">
+            <input type="checkbox" checked={a.adet != null ? !!a.adet : /\sADET$/i.test(String(secili.p?.satisAdi || secili.p?.ad || '').trim())} onChange={(e) => set('adet', e.target.checked)} /> Adet olarak satılır <span className="etk etk-site">Sadece site</span>
+          </label>
+        )}
+        {secili.tur !== 'kat' && (
           <label>Sitedeki adı<input value={a.ad || ''} placeholder={secili.varsayilanAd || secili.ad} onChange={(e) => set('ad', e.target.value)} /></label>
         )}
         <div className="wm-foto-alan">
