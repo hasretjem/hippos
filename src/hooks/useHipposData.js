@@ -1400,7 +1400,12 @@ export default function useHipposData(scope = 'full') {
   // Ekleme/silme/güncelleme için KULLANILMAZ — o işlemler yukarıdaki atomik fonksiyonlardan gider.
   function setOrderItemsRemote(table, items, opts = {}) {
     const patch = { table_name: table, items, updated_at: new Date().toISOString() };
-    if ('note' in opts) patch.note = opts.note;
+    if ('note' in opts) {
+      patch.note = opts.note;
+      // Notu yerelde de hemen güncelle: canlı bildirim gecikirse satış ekranı boş notu görüp
+      // yazdır/kaydet sırasında asıl notun (ör. web siparişinin müşteri bilgisi) üstüne yazmasın
+      setTableNotes((prev) => ({ ...prev, [table]: opts.note || '' }));
+    }
     if ('openedAt' in opts) {
       patch.opened_at = opts.openedAt ? new Date(opts.openedAt).toISOString() : null;
     } else if (items.length > 0 && !tableOpenedAt[table]) {

@@ -188,7 +188,10 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
   async function pakeDok(siparis) {
     const { items, eksikler } = siparisiKalemlereCevir(siparis, products, menuRef.current, { ol, ayarlar });
     const ad = openPackage();
-    await setOrderItemsRemote(ad, items, { note: siparisNotu(siparis) });
+    const not = siparisNotu(siparis);
+    // Müşteri bilgisi kalemlerde de dursun: paket notu silinse/üstüne yazılsa bile fişte çıkar
+    items.forEach((i) => { if (i.web) i.web.m = not; });
+    await setOrderItemsRemote(ad, items, { note: not });
     return { ad, eksikler };
   }
 

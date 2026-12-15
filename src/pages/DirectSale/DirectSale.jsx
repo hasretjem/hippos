@@ -931,7 +931,8 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   const fisOnline = currentOrder.some((i) => i.online);
   // Siteden gelen sipariş: kutulu fiş, telefon numarası basılmaz, sipariş notu ayrı kutuda
   const fisWeb = !fisOnline && webFisMi(currentOrder);
-  const webNot = fisWeb ? webNotunuAyir(tableNoteDraft) : null;
+  // Paket notu boşalmış/değişmişse müşteri bilgisi kalemlerde saklanan nottan alınır
+  const webNot = fisWeb ? (webNotunuAyir(tableNoteDraft) || webNotunuAyir(currentOrder.find((i) => i.web?.m)?.web.m)) : null;
 
   const printRef = useRef(null);
   const orderListRef = useRef(null);
@@ -945,7 +946,10 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   async function handlePrint() {
     if (currentOrder.length === 0) return;
     if (selectedTable !== QUICK_SALE) {
-      const result = await saveTableNoteNow(selectedTable, tableNoteDraft);
+      // Web paketinde not boş görünüyorsa (bilgi henüz gelmediyse) boş notu kaydedip müşteri bilgisini silme
+      const webMusteri = currentOrder.find((i) => i.web?.m)?.web.m;
+      const kaydedilecek = !tableNoteDraft.trim() && webMusteri ? webMusteri : tableNoteDraft;
+      const result = await saveTableNoteNow(selectedTable, kaydedilecek);
       if (!result.success) {
         showToast('Not kaydedilemedi, tekrar deneyin');
         return;
