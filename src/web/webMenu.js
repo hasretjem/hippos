@@ -683,7 +683,19 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
   const byId = new Map(products.map((p) => [String(p.id), p]));
   const items = [];
   const eksikler = [];
-  (siparis.kalemler || []).forEach((k) => {
+  // Fiş için: her kasa kalemine hangi web kalemine (s: sıra), hangi adede (n) ait olduğu ve başlığı yazılır.
+  // Böylece fişte sandviçler ayrı kutuda, yemekler müşterinin girdiği sırayla, notlar ait olduğu ürünün yanında basılır.
+  let isaretli = 0;
+  const etiketle = (k, s, n) => {
+    const t = k.tip === 'sandvic' || k.tip === 'byo' || k.tip === 'tabak' ? k.tip : 'urun';
+    const ekmek = k.ekmek?.ad && !String(k.ad || '').includes(k.ekmek.ad) ? ` · ${k.ekmek.ad}` : '';
+    const b = t === 'tabak' ? (k.ad || 'Kendi Tabağın') : `${k.ad || (t === 'byo' ? 'Kendi Sandviçin' : '')}${t === 'urun' ? '' : ekmek}`;
+    for (; isaretli < items.length; isaretli++) items[isaretli].web = { s, n, t, b };
+  };
+  (siparis.kalemler || []).forEach((k, sira) => { donustur(k, sira); etiketle(k, sira, 0); });
+  return { items, eksikler };
+
+  function donustur(k, sira) {
     const adet = Math.max(1, Math.min(50, Number(k.adet) || 1));
     if (k.tip === 'sandvic') {
       // Online Sipariş sandviçi: dükkanda tuşlar gibi ürün ürün girer
@@ -735,6 +747,7 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
         });
         (k.secimler || []).forEach((x) => items.push(notKalemi(`${x.soru}: ${x.ad}`)));
         if (k.not) items.push(notKalemi(`Not: ${k.not}`));
+        etiketle(k, sira, n);
       }
       return;
     }
@@ -751,6 +764,7 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
           }
         });
         if (k.not) items.push(notKalemi(`Not: ${k.not}`));
+        etiketle(k, sira, n);
       }
       return;
     }
@@ -771,6 +785,7 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
           }
         });
         if (k.not) items.push(notKalemi(`Not: ${k.not}`));
+        etiketle(k, sira, n);
       }
       return;
     }
@@ -803,8 +818,7 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
       });
     }
     if (k.not) items.push(notKalemi(`Not: ${k.not}`));
-  });
-  return { items, eksikler };
+  }
 }
 
 export function siparisNotu(s) {
@@ -814,6 +828,16 @@ export function siparisNotu(s) {
 
 const ODEME_AD = { nakit: 'Nakit', kart: 'Kredi kartı', pluxee: 'Pluxee', multinet: 'Multinet', edenred: 'Edenred', setcard: 'Setcard', metropol: 'Metropol', tokenflex: 'Tokenflex' };
 export const odemeAdi = (id) => ODEME_AD[id] || id || '';
+// Kasadaki "WEB #.. · ad · adres · telefon · ödeme · not" paket notunu fiş için ayırır: üst satır (telefonsuz) ve sipariş notu
+export function webNotunuAyir(not) {
+  const parcalar = String(not || '').split(' · ');
+  if (!/^WEB #/.test(parcalar[0] || '')) return null;
+  const odemeler = Object.values(ODEME_AD);
+  const oi = parcalar.findIndex((x, i) => i > 0 && odemeler.includes(x));
+  const telMi = (x) => /^[\d\s()+-]{10,}$/.test(x.trim());
+  const ust = (oi >= 0 ? parcalar.slice(0, oi + 1) : parcalar).filter((x) => !telMi(x));
+  return { ust: ust.join(' · '), not: oi >= 0 ? parcalar.slice(oi + 1).join(' · ').trim() : '' };
+}
 
 
 // Kahvaltı gruplarını bir kez fiyata göre artan dizer (Web Menü'deki düğmeyle aynı iş).

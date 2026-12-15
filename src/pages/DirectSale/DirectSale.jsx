@@ -19,6 +19,8 @@ import '../../components/bosvar/bosvar.css';
 import OnlineSatis from '../OnlineSiparis/OnlineSatis';
 import { ekmekUrunuMu } from '../../web/webMenu';
 import OnlineFis from '../OnlineSiparis/OnlineFis';
+import WebFis, { webFisMi } from '../../web/WebFis';
+import { webNotunuAyir } from '../../web/webMenu';
 import { ONLINE_KATEGORI, ONLINE_ETIKET, kurus, netDagit, notaSiparisNoEkle, onlineFiyatla, onlineOzet, siparisNoBul } from '../OnlineSiparis/olSatis';
 
 export default function DirectSale({ data, selectedTable, setSelectedTable, onNavigate }) {
@@ -927,6 +929,9 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   const sepetOnline = useMemo(() => onlineOzet(currentOrder), [currentOrder]);
   const fisSiparisNo = siparisNoBul(currentOrder);
   const fisOnline = currentOrder.some((i) => i.online);
+  // Siteden gelen sipariş: kutulu fiş, telefon numarası basılmaz, sipariş notu ayrı kutuda
+  const fisWeb = !fisOnline && webFisMi(currentOrder);
+  const webNot = fisWeb ? webNotunuAyir(tableNoteDraft) : null;
 
   const printRef = useRef(null);
   const orderListRef = useRef(null);
@@ -2209,12 +2214,13 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
       {/* YAZDIRMA ŞABLONU */}
       <div id="print-receipt" ref={printRef}>
         <h2>{selectedTable}{fisSiparisNo ? ` · ${fisSiparisNo}` : ''}</h2>
-        {tableNoteDraft && tableNoteDraft.trim() !== fisSiparisNo && <div className="print-note">{tableNoteDraft}</div>}
+        {webNot ? <div className="print-note">{webNot.ust}</div>
+          : tableNoteDraft && tableNoteDraft.trim() !== fisSiparisNo && <div className="print-note">{tableNoteDraft}</div>}
         <div className="print-meta">
           <span>{new Date().toLocaleDateString('tr-TR')}</span>
           <span>{new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</span>
         </div>
-        {fisOnline ? <OnlineFis items={currentOrder} /> : (
+        {fisOnline ? <OnlineFis items={currentOrder} /> : fisWeb ? <WebFis items={currentOrder} genelNot={webNot?.not} /> : (
         <div className="print-items">
           {currentOrder.map((item) => (
             <div key={item.id} className={`print-row${item.note ? ' note-row' : ''}`}>
