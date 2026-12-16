@@ -45,10 +45,15 @@ export function useSvgIcon(fileName) {
   return svg;
 }
 
-// Basılı tutma (0,6 sn) / sağ tık → onUzun. Basılı tutulduysa ardından gelen tık satış yapmaz.
-// Telefonda uzun basış hem zamanlayıcıyı hem contextmenu'yü tetikleyebilir: 800 ms içinde ikinci tetik yok sayılır.
+// Basılı tutulduysa ardından gelen tık satış yapmaz.
+// Aynı basış hem bırakma hem iptal olarak gelebilir: 800 ms içinde ikinci tetik yok sayılır.
+// Basılı tutma (tükendi): sol tuş/parmak 1 sn basılı tutulup bırakılınca tetiklenir.
+// Süre zamanlayıcıyla değil, olayların kendi zaman damgalarıyla (basma → bırakma) ölçülür:
+// PC takılsa bile hızlı bir dokunuş basılı tutma sayılmaz. Sağ tık tükendi yapmaz.
+const BASILI_SURE = 1000;
 function useBasiliTut(onUzun) {
   const zaman = useRef(null);
+  const basmaAni = useRef(null);
   const oldu = useRef(false);
   const son = useRef(0);
   const [basili, setBasili] = useState(false);
@@ -59,7 +64,7 @@ function useBasiliTut(onUzun) {
     son.current = simdi;
     onUzun();
   };
-  const birak = () => { clearTimeout(zaman.current); zaman.current = null; setBasili(false); };
+  const temizle = () => { clearTimeout(zaman.current); zaman.current = null; basmaAni.current = null; setBasili(false); };
   if (!onUzun) return { basili: false, ozellikler: {}, tiklamayiYut: () => false };
   return {
     basili,
@@ -67,13 +72,25 @@ function useBasiliTut(onUzun) {
       onPointerDown: (e) => {
         if (e.button !== 0) return;
         oldu.current = false;
+        basmaAni.current = e.timeStamp;
         setBasili(true);
-        zaman.current = setTimeout(() => { zaman.current = null; setBasili(false); tetikle(); }, 600);
+        // Sadece görsel: süre dolunca dolum bitti, artık bırakılabilir
+        clearTimeout(zaman.current);
+        zaman.current = setTimeout(() => { zaman.current = null; setBasili(false); }, BASILI_SURE);
       },
-      onPointerUp: birak,
-      onPointerLeave: birak,
-      onPointerCancel: birak,
-      onContextMenu: (e) => { e.preventDefault(); birak(); tetikle(); },
+      onPointerUp: (e) => {
+        const bas = basmaAni.current;
+        temizle();
+        if (bas != null && e.timeStamp - bas >= BASILI_SURE) tetikle();
+      },
+      onPointerLeave: temizle,
+      // Dokunmatikte uzun basışta tarayıcı dokunuşu iptal edebilir: süre dolmuşsa yine tükendi sayılır
+      onPointerCancel: (e) => {
+        const bas = basmaAni.current;
+        temizle();
+        if (bas != null && e.timeStamp - bas >= BASILI_SURE) tetikle();
+      },
+      onContextMenu: (e) => { e.preventDefault(); },
     },
     tiklamayiYut: () => { if (oldu.current) { oldu.current = false; return true; } return false; },
   };

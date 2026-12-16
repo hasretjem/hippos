@@ -126,7 +126,7 @@ export default function HizliMenu({ data, kapat }) {
             <button key={k} className={suzgec === k ? 'on' : ''} onClick={() => { setSuzgec(k); inputRef.current?.focus(); }}>{ad} <b>{sayilar[k]}</b></button>
           ))}
         </div>
-        {webAcik && <p className="hm-not">Tükendi yalnızca Perpa Sandviç sitesinde geçerli, kasada satış serbest. Sabah kendiliğinden kalkar. Satış ekranında ürün düğmesine basılı tutarak (fareyle sağ tık) da tükendi yapabilirsin.</p>}
+        {webAcik && <p className="hm-not">Tükendi yalnızca Perpa Sandviç sitesinde geçerli, kasada satış serbest. Sabah kendiliğinden kalkar. Satış ekranında ürün düğmesine 1 saniye basılı tutup bırakarak da tükendi yapabilirsin.</p>}
 
         <div className="hm-liste">
           {!liste.length && <p className="hm-bos">Sonuç yok.</p>}

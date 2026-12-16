@@ -24,7 +24,7 @@ import { webNotunuAyir } from '../../web/webMenu';
 import { ONLINE_KATEGORI, ONLINE_ETIKET, kurus, netDagit, notaSiparisNoEkle, onlineFiyatla, onlineOzet, siparisNoBul } from '../OnlineSiparis/olSatis';
 
 export default function DirectSale({ data, selectedTable, setSelectedTable, onNavigate }) {
-  // Perpa Sandviç sitesi: ürün düğmesine basılı tut / sağ tık → tükendi (kasada satış serbest)
+  // Perpa Sandviç sitesi: ürün düğmesine 1 sn basılı tut → tükendi (kasada satış serbest)
   const webTk = (p) => (data.web?.aktif ? data.web.tukendi(p) : false);
   const webTkDegis = data.web?.aktif ? data.web.tukendiDegis : null;
   // Ekmeklerde süreli tükendi (⏱ 5/10/15/20 dk)
