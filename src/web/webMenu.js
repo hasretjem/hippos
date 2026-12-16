@@ -327,6 +327,9 @@ export function tukendiKalan(ayarlar, p) {
   const b = (ayarlar?.tukendiSure || {})[tukendiId(p)];
   return b ? Math.max(0, b - Date.now()) : null;
 }
+// Soğuk Sandviç malzemesi (Büyük/Küçük Sandviç içinde, ekmek değil): Büyük ve Küçük taraf aynı adla eşleşir
+export const sandvicMalzemesiMi = (p) => !!p && p.kategori === 'SOĞUK SANDVİÇ' && /^(BÜYÜK|Küçük) Sandviç$/i.test(p.altKategori || '') && !/ekmek/i.test(p.ad || '');
+export const sandvicMalzemeAdi = (p) => String(p?.satisAdi || p?.ad || '').trim().toLocaleLowerCase('tr');
 // Kasadaki ekmek ürünleri (Soğuk Sandviç › Büyük/Küçük Sandviç içindeki "… Ekmek"): süreli tükendi verilebilir
 export const ekmekUrunuMu = (p) => !!p && p.kategori === 'SOĞUK SANDVİÇ' && /^(BÜYÜK|Küçük) Sandviç$/i.test(p.altKategori || '') && /ekmek/i.test(p.ad || '') && !/menü/i.test(p.ad || '');
 
@@ -456,6 +459,8 @@ export function olSandvicleri(ol, products, ayarlar = {}) {
       malzemeler: haplar,
       // 2× malzemeler ekmek boyuna göre: { normal: { 'Kaşar peynir': 2 }, buyuk: {...} }
       haplarBoy: { normal: hapTekrarlari(haplar, boyUrunleri.normal, byId), buyuk: hapTekrarlari(haplar, boyUrunleri.buyuk, byId) },
+      // İçindeki malzemelerin kasa ürünleri (ekmek hariç) — tükendi kontrolü için, menüde silinir
+      __tkIdler: [...new Set([...(boyUrunleri.normal || []), ...(boyUrunleri.buyuk || [])])].filter((id) => !/ekmek/i.test(byId.get(String(id))?.ad || '')),
       iyiGider: Array.isArray(ay.iyiGider) ? ay.iyiGider : [],
     };
   }).filter(Boolean);
@@ -625,7 +630,12 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
     });
   }
   if (ol && ayarlar['kat:sandvic']?.olSandvic !== false) {
-    olSandvicleri(ol, products, ayarlar).forEach((u, i) => urunler.push({ ...u, sira: -1000 + i }));
+    olSandvicleri(ol, products, ayarlar).forEach((u, i) => {
+      const { __tkIdler, ...rest } = u;
+      // İçindeki bir malzeme tükendiyse hazır sandviç de tükendi
+      const t = tkTarih(...(__tkIdler || []));
+      urunler.push({ ...rest, ...(t ? { tukendi: t } : {}), sira: -1000 + i });
+    });
   }
   // Web Menü'de sürükleyerek verilen sıra; sıralanmamışlar Hippos menü sırasıyla sona
   const sr = ayarlar.siralama || {};
@@ -659,6 +669,8 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null) {
     if (k && k.altlar.length === 0) u.alt = null;
   });
   (tabak?.malzemeler || []).forEach((m) => { const t = tkTarih(String(m.key).replace(/^t:/, '')); if (t) m.tukendi = t; });
+  // Kendi Sandviçini Yap malzemeleri: Büyük ya da Küçük taraftaki ürün tükendiyse malzeme tükendi
+  (byo?.malzemeler || []).forEach((m) => { const t = tkTarih(...Object.values(m.id || {})); if (t) m.tukendi = t; });
   return { surum: MENU_SURUMU, kategoriler, urunler, byo, ekmekKartlari: ekmekKartlariOlustur(byo, ayarlar), tabak, site: siteAyari(ayarlar), mutfakTarihi: ayarlar.mutfak?.tarih || null, yapKartlari: yapKartlari(ayarlar) };
 }
 
@@ -877,6 +889,7 @@ export function siparisTukenenler(siparis, menu) {
   const tk = new Map();
   (menu.urunler || []).forEach((u) => { if (tkAktif(u.tukendi, u.tukendiBitis)) tk.set(u.key, u.ad); });
   (menu.tabak?.malzemeler || []).forEach((m) => { if (tkAktif(m.tukendi, m.tukendiBitis)) tk.set(m.key, m.ad); });
+  (menu.byo?.malzemeler || []).forEach((m) => { if (tkAktif(m.tukendi, m.tukendiBitis)) tk.set(m.key, m.ad); });
   // Tükenen ekmek (süresiz): online sandviçte ekmek kodu, kendi sandviçinde ekmek + boy. Süreli olan "fırında" sayılır.
   const adlar = new Set();
   siparisEkmekleri(siparis, menu).forEach(({ e }) => { if (tkAktif(e.tukendi, e.tukendiBitis) && !e.tukendiBitis) adlar.add(`${e.kisa} ekmek`); });

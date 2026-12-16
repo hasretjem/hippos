@@ -2,7 +2,7 @@
 // Ayrıca kasadaki ürünler değişince web menüsünü (birkaç saniye bekleyip) yeniden yayınlar.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { webAktif, webAyarKaydet, webAyarlar, webBekleyenler, webKarar, webMenuOku, webMenuYayinla, webPaketAc, webSustur } from './webApi';
-import { bugunTarih, kahvaltiFiyatSirasi, siparisFirindakiEkmekler, siparisiKalemlereCevir, siparisNotu, siparisTukenenler, tukendiId, tukendiKalan, tukendiMi, webMenuOlustur } from './webMenu';
+import { bugunTarih, kahvaltiFiyatSirasi, siparisFirindakiEkmekler, siparisiKalemlereCevir, siparisNotu, sandvicMalzemesiMi, sandvicMalzemeAdi, siparisTukenenler, tukendiId, tukendiKalan, tukendiMi, webMenuOlustur } from './webMenu';
 import { olYukle } from '../pages/OnlineSiparis/olVeri';
 
 const SORMA_ARALIGI = 8000;
@@ -101,7 +101,21 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
 
   // ---- Tükendi (sadece Perpa Sandviç sitesi; kasada satış serbest). Sabah kendiliğinden açılır. ----
   // dk verilirse süreli tükendi (ekmekler): o kadar dakika sonra sitede kendiliğinden açılır. dk === 0: süreyi kaldır.
-  const tkKaydet = (a, id, durum, dk) => {
+  // Soğuk Sandviç malzemesi Büyük/Küçük tarafta ayrı ürün: birinde tükendi yapınca eşi de aynı olur (ekmekler hariç)
+  const urunlerRef = useRef(products);
+  urunlerRef.current = products;
+  const esIdleri = (p) => {
+    const id = tukendiId(p);
+    if (!sandvicMalzemesiMi(p)) return [id];
+    const ad = sandvicMalzemeAdi(p);
+    const esler = (urunlerRef.current || []).filter((x) => x.id !== p.id && sandvicMalzemesiMi(x) && x.altKategori !== p.altKategori && sandvicMalzemeAdi(x) === ad);
+    return [id, ...esler.map(tukendiId)];
+  };
+  const tkKaydet = (a, idler, durum, dk) => {
+    if (Array.isArray(idler)) { let s = a; idler.forEach((i) => { s = tkKaydetTek(s, i, durum, dk); }); return s; }
+    return tkKaydetTek(a, idler, durum, dk);
+  };
+  const tkKaydetTek = (a, id, durum, dk) => {
     const bugun = bugunTarih();
     const simdi = Date.now();
     const tk = {};
@@ -119,7 +133,7 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
   };
   const tukendiDegis = useCallback((p) => {
     if (!p) return;
-    setAyarlar((a) => tkKaydet(a, tukendiId(p), !tukendiMi(a, p)));
+    setAyarlar((a) => tkKaydet(a, esIdleri(p), !tukendiMi(a, p)));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const tukendiSureVer = useCallback((p, dk) => {
     if (!p) return;
