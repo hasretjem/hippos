@@ -83,7 +83,7 @@ export function getColorTier(openedAt) {
 }
 
 // ---- Supabase satırı <-> uygulama nesnesi dönüşümleri ----
-function rowToProduct(r) {
+export function rowToProduct(r) {
   return {
     id: r.id,
     kategori: r.kategori,

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { webAktif, webAyarKaydet, webAyarlar, webBekleyenler, webKarar, webMenuOku, webMenuYayinla, webPaketAc, webSustur } from './webApi';
 import { bugunTarih, kahvaltiFiyatSirasi, siparisFirindakiEkmekler, siparisiKalemlereCevir, siparisNotu, sandvicMalzemesiMi, sandvicMalzemeAdi, siparisTukenenler, tukendiId, tukendiKalan, tukendiMi, webMenuOlustur } from './webMenu';
 import { olYukle } from '../pages/OnlineSiparis/olVeri';
+import { supabase } from '../services/supabase';
+import { rowToProduct } from '../hooks/useHipposData';
 
 const SORMA_ARALIGI = 8000;
 const ZIL_ARALIGI = 10000;
@@ -158,6 +160,10 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
 
   const menu = useMemo(() => (ayarlar && products?.length ? webMenuOlustur(products, ayarlar, ol) : null), [products, ayarlar, ol]);
   menuRef.current = menu;
+  const ayarlarRef = useRef(ayarlar);
+  ayarlarRef.current = ayarlar;
+  const olRef = useRef(ol);
+  olRef.current = ol;
   // Tek seferlik: kahvaltı ürünlerini fiyata göre artan sırala (9 Aralık isteği)
   const kahvaltiSiraYapildi = useRef(false);
   useEffect(() => {
@@ -170,7 +176,17 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
   useEffect(() => {
     if (!calis || !menu) return undefined;
     const t = setTimeout(async () => {
-      const metin = JSON.stringify(menu);
+      // Ürünler veritabanından taze okunur: bu kasa uzun süre açık kalıp ürün değişikliklerini
+      // (ör. mutfağın günün menüsü) kaçırmış olsa bile siteye eski yemekler gitmez.
+      // Okunamazsa hiç yayınlanmaz (eski listeyle doğru menünün üstüne yazmamak için).
+      let tazeMenu = null;
+      try {
+        const { data, error } = await supabase.from('products').select('*');
+        if (error) throw error;
+        if (data?.length) tazeMenu = webMenuOlustur(data.map(rowToProduct), ayarlarRef.current || {}, olRef.current);
+      } catch (e) { console.error('web menü: ürünler okunamadı, yayın atlandı:', e.message); }
+      if (!tazeMenu) return;
+      const metin = JSON.stringify(tazeMenu);
       const iz = ozet(metin);
       let son = null;
       try { son = localStorage.getItem(SON_YAYIN); } catch { /* */ }
@@ -178,7 +194,7 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
       try {
         // Sitedeki menü daha yeni bir Hippos sürümünden geldiyse bu sekme eski koddadır: yazma, sayfayı yenile
         const uzak = await webMenuOku().catch(() => null);
-        if (Number(uzak?.surum) > Number(menu.surum)) {
+        if (Number(uzak?.surum) > Number(tazeMenu.surum)) {
           let yenilendi = 0;
           try { yenilendi = Number(sessionStorage.getItem('hippos_menu_yenile')) || 0; } catch { /* */ }
           if (Date.now() - yenilendi > 10 * 60 * 1000) {
@@ -187,7 +203,7 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
           }
           return;
         }
-        await webMenuYayinla(menu);
+        await webMenuYayinla(tazeMenu);
         try { localStorage.setItem(SON_YAYIN, iz); } catch { /* */ }
       } catch (e) { console.error('web menü yayınlanamadı:', e.message); }
     }, 4000);
