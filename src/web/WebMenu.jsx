@@ -241,7 +241,7 @@ export default function WebMenu({ data, onNavigate }) {
 
       <div className="wm-ust-satir">
         <input className="wm-ara" placeholder="Ürün ara…" value={filtre} onChange={(e) => setFiltre(e.target.value)} />
-        <button className="wm-kucuk-btn" onClick={() => setSiteAcik(true)}><Settings2 size={16} /> Site ayarları</button>
+        <button className="wm-kucuk-btn" onClick={async () => { await web.ayarlariYenile(); setSiteAcik(true); }}><Settings2 size={16} /> Site ayarları</button>
         {!site.siparisAcik && <span className="wm-rozet-kirmizi">Sipariş alımı KAPALI</span>}
       </div>
 
@@ -554,11 +554,12 @@ function SiteAyarlari({ site, kapat, kaydet }) {
       <div className="wm-pencere" onClick={(e) => e.stopPropagation()}>
         <h3>Site ayarları</h3>
         <label className="wm-onay"><input type="checkbox" checked={a.siparisAcik} onChange={(e) => set('siparisAcik', e.target.checked)} /> Sipariş alımı açık</label>
-        {!a.siparisAcik && <label>Kapalıyken müşteriye gösterilecek yazı<input value={a.kapaliMesaj} onChange={(e) => set('kapaliMesaj', e.target.value)} placeholder="Bugün yoğunluk nedeniyle sipariş alamıyoruz 🙏" /></label>}
+        <small className="wm-aciklama">Açıkken site, aşağıdaki açılış–kapanış saatleri dışında (İstanbul saatiyle) siparişi kendiliğinden kapatır. Bu kutuyu sadece gün içinde elle kapatmak için kaldır.</small>
         <div className="wm-iki">
           <label>Açılış saati<input type="time" value={a.acilis} onChange={(e) => set('acilis', e.target.value)} /></label>
           <label>Kapanış saati<input type="time" value={a.kapanis} onChange={(e) => set('kapanis', e.target.value)} /></label>
         </div>
+        <label>Kapanış saatinden sonra ya da elle kapatınca müşteriye gösterilecek yazı<input value={a.kapaliMesaj} onChange={(e) => set('kapaliMesaj', e.target.value)} placeholder="Bugünlük siparişlerimiz kapandı, yarın bekleriz 🙏" /></label>
         <label>Sıcak yemekler kaçta hazır olur? (mutfak menüyü gönderene kadar sitede “saat … gibi tekrar bakın” yazar)<input type="time" value={a.yemekSaati || '10:00'} onChange={(e) => set('yemekSaati', e.target.value)} /></label>
         <span className="wm-etiket">Ana sayfada saate göre öne çıkan kategori (büyük kart)</span>
         {(a.oneCikan || []).map((d, i) => (

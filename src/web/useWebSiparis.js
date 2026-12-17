@@ -89,17 +89,23 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
     try { setAyarlar((await webAyarlar()) || {}); } catch { setAyarlar((a) => a || {}); }
   }, []);
   useEffect(() => { if (calis) ayarlariYenile(); }, [calis, ayarlariYenile]);
-  // Diğer kasada işaretlenen tükendiler / mutfak günü 30 sn'de bir gelir
+  // Diğer kasada değişen site ayarları (sipariş açık/kapalı, saatler, tükendiler, mutfak günü, ürün ayarları…)
+  // 15 sn'de bir ve pencereye dönülünce gelir: her PC sayfa yenilemeden aynı ayarı görür.
+  const ayarlariEsitle = useCallback(async () => {
+    try {
+      const y = await webAyarlar();
+      if (!y || typeof y !== 'object') return;
+      setAyarlar((a) => (a && JSON.stringify(a) === JSON.stringify(y) ? a : y));
+    } catch { /* ağ yoksa sonra */ }
+  }, []);
   useEffect(() => {
     if (!calis) return undefined;
-    const t = setInterval(async () => {
-      try {
-        const y = (await webAyarlar()) || {};
-        setAyarlar((a) => (a && JSON.stringify(a.tukendi || {}) === JSON.stringify(y.tukendi || {}) && JSON.stringify(a.tukendiSure || {}) === JSON.stringify(y.tukendiSure || {}) && JSON.stringify(a.mutfak || {}) === JSON.stringify(y.mutfak || {}) ? a : { ...(a || {}), tukendi: y.tukendi, tukendiSure: y.tukendiSure, mutfak: y.mutfak }));
-      } catch { /* ağ yoksa sonra */ }
-    }, 30000);
-    return () => clearInterval(t);
-  }, [calis]);
+    const t = setInterval(ayarlariEsitle, 15000);
+    const gorunur = () => { if (document.visibilityState === 'visible') ayarlariEsitle(); };
+    document.addEventListener('visibilitychange', gorunur);
+    window.addEventListener('focus', gorunur);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', gorunur); window.removeEventListener('focus', gorunur); };
+  }, [calis, ayarlariEsitle]);
 
   // ---- Tükendi (sadece Perpa Sandviç sitesi; kasada satış serbest). Sabah kendiliğinden açılır. ----
   // dk verilirse süreli tükendi (ekmekler): o kadar dakika sonra sitede kendiliğinden açılır. dk === 0: süreyi kaldır.
@@ -179,12 +185,16 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
       // Ürünler veritabanından taze okunur: bu kasa uzun süre açık kalıp ürün değişikliklerini
       // (ör. mutfağın günün menüsü) kaçırmış olsa bile siteye eski yemekler gitmez.
       // Okunamazsa hiç yayınlanmaz (eski listeyle doğru menünün üstüne yazmamak için).
+      // Site ayarları da yayından hemen önce sunucudan taze okunur: bu kasa eski ayarla (ör. "sipariş alımı kapalı")
+      // açık kalmış olsa bile başka PC'de/telefonda yapılan değişikliği ezmez. Okunamazsa yayın atlanır.
       let tazeMenu = null;
       try {
-        const { data, error } = await supabase.from('products').select('*');
+        const [{ data, error }, tazeAyar] = await Promise.all([supabase.from('products').select('*'), webAyarlar()]);
         if (error) throw error;
-        if (data?.length) tazeMenu = webMenuOlustur(data.map(rowToProduct), ayarlarRef.current || {}, olRef.current);
-      } catch (e) { console.error('web menü: ürünler okunamadı, yayın atlandı:', e.message); }
+        if (!tazeAyar || typeof tazeAyar !== 'object') throw new Error('site ayarları okunamadı');
+        if (JSON.stringify(tazeAyar) !== JSON.stringify(ayarlarRef.current || {})) setAyarlar(tazeAyar);
+        if (data?.length) tazeMenu = webMenuOlustur(data.map(rowToProduct), tazeAyar, olRef.current);
+      } catch (e) { console.error('web menü: ürünler/ayarlar okunamadı, yayın atlandı:', e.message); }
       if (!tazeMenu) return;
       const metin = JSON.stringify(tazeMenu);
       const iz = ozet(metin);

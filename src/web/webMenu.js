@@ -49,7 +49,7 @@ export function varsayilanYer(p) {
 }
 
 // Menü yapısı değişince artır: eski kodla açık kalmış kasa sekmeleri yeni menünün üstüne yazmaz, kendini yeniler.
-export const MENU_SURUMU = 7; // 7: Kendi Yap videoları, ekmek tükendi + süre
+export const MENU_SURUMU = 8; // 7: Kendi Yap videoları, ekmek tükendi + süre · 8: site ayarları yayından önce taze okunur (eski sekmeler yenilensin)
 
 // ---- Malzeme grupları: arka planı silinmiş (dekupe) malzeme fotoğrafı sitede bu renkte dairede durur ----
 export const MALZEME_GRUPLARI = [
