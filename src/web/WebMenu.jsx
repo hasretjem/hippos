@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import YapVideoDuzenle from './YapVideoDuzenle';
 import EkmekKartlari from './EkmekKartlari';
 import { AlertTriangle, ArrowLeft, ArrowUpNarrowWide, ListTree, Eye, EyeOff, Image as ImageIcon, Plus, Settings2, Upload, X } from 'lucide-react';
@@ -544,22 +544,61 @@ function UrunSec({ urunler, kat, baslik, kapat, sec }) {
   );
 }
 
+const GUN_ADLARI = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
+const KAPANIS_EMOJILERI = ['🙏', '😊', '🙂', '😔', '❤️', '👋', '⏰', '🕒', '🛵', '🚶', '🥪', '🍲', '☕', '🌙', '🎉', '✨'];
+// Kayıtlı gün listesi yoksa her gün eski tek açılış–kapanış saatiyle başlar
+function gunListesi(a) {
+  return GUN_ADLARI.map((_, i) => {
+    const g = Array.isArray(a.gunler) ? a.gunler[i] : null;
+    return { acik: g ? g.acik !== false : true, acilis: g?.acilis || a.acilis || '08:00', kapanis: g?.kapanis || a.kapanis || '17:00' };
+  });
+}
+
 function SiteAyarlari({ site, kapat, kaydet }) {
-  const [a, setA] = useState({ ...SITE_VARSAYILAN, ...site });
+  const [a, setA] = useState(() => { const b = { ...SITE_VARSAYILAN, ...site }; return { ...b, gunler: gunListesi(b) }; });
   const [kayitta, setKayitta] = useState(false);
+  const mesajRef = useRef(null);
   const set = (k, v) => setA((x) => ({ ...x, [k]: v }));
+  const gunSet = (i, k, v) => setA((x) => ({ ...x, gunler: x.gunler.map((g, j) => (j === i ? { ...g, [k]: v } : g)) }));
+  const herGuneUygula = (i) => setA((x) => ({ ...x, gunler: x.gunler.map((g) => ({ ...g, acilis: x.gunler[i].acilis, kapanis: x.gunler[i].kapanis })) }));
+  const emojiEkle = (em) => {
+    const el = mesajRef.current;
+    const metin = a.kapaliMesaj || '';
+    const bas = el && typeof el.selectionStart === 'number' ? el.selectionStart : metin.length;
+    const son = el && typeof el.selectionEnd === 'number' ? el.selectionEnd : metin.length;
+    set('kapaliMesaj', metin.slice(0, bas) + em + metin.slice(son));
+    requestAnimationFrame(() => { if (el) { el.focus(); el.setSelectionRange(bas + em.length, bas + em.length); } });
+  };
+  // Eski site sürümleri gün listesini bilmez: tek saat olarak ilk açık günün saatleri gider
+  const kayitHali = () => { const ilk = a.gunler.find((g) => g.acik) || a.gunler[0]; return { ...a, acilis: ilk.acilis, kapanis: ilk.kapanis }; };
   const odemeDegis = (id, acik) => set('odemeler', acik ? [...new Set([...a.odemeler, id])] : a.odemeler.filter((x) => x !== id));
   return (
     <div className="wm-ort" onClick={kapat}>
       <div className="wm-pencere" onClick={(e) => e.stopPropagation()}>
         <h3>Site ayarları</h3>
         <label className="wm-onay"><input type="checkbox" checked={a.siparisAcik} onChange={(e) => set('siparisAcik', e.target.checked)} /> Sipariş alımı açık</label>
-        <small className="wm-aciklama">Açıkken site, aşağıdaki açılış–kapanış saatleri dışında (İstanbul saatiyle) siparişi kendiliğinden kapatır. Bu kutuyu sadece gün içinde elle kapatmak için kaldır.</small>
-        <div className="wm-iki">
-          <label>Açılış saati<input type="time" value={a.acilis} onChange={(e) => set('acilis', e.target.value)} /></label>
-          <label>Kapanış saati<input type="time" value={a.kapanis} onChange={(e) => set('kapanis', e.target.value)} /></label>
+        <small className="wm-aciklama">Açıkken site, aşağıdaki gün ve saatler dışında (İstanbul saatiyle) siparişi kendiliğinden kapatır. Bu kutuyu sadece gün içinde elle kapatmak için kaldır.</small>
+        <span className="wm-etiket">Sipariş saatleri</span>
+        <div className="wm-gunler">
+          {a.gunler.map((g, i) => (
+            <div key={i} className={`wm-gun ${g.acik ? '' : 'kapali'}`}>
+              <label className="wm-onay wm-gun-ad"><input type="checkbox" checked={g.acik} onChange={(e) => gunSet(i, 'acik', e.target.checked)} /> {GUN_ADLARI[i]}</label>
+              {g.acik ? (
+                <>
+                  <input type="time" value={g.acilis} onChange={(e) => gunSet(i, 'acilis', e.target.value)} aria-label={`${GUN_ADLARI[i]} açılış`} />
+                  <span>–</span>
+                  <input type="time" value={g.kapanis} onChange={(e) => gunSet(i, 'kapanis', e.target.value)} aria-label={`${GUN_ADLARI[i]} kapanış`} />
+                  <button type="button" className="wm-gun-hepsi" title="Bu saatleri bütün günlere uygula" onClick={() => herGuneUygula(i)}>Hepsine</button>
+                </>
+              ) : <em>Kapalı · sipariş alınmaz</em>}
+            </div>
+          ))}
         </div>
-        <label>Kapanış saatinden sonra ya da elle kapatınca müşteriye gösterilecek yazı<input value={a.kapaliMesaj} onChange={(e) => set('kapaliMesaj', e.target.value)} placeholder="Bugünlük siparişlerimiz kapandı, yarın bekleriz 🙏" /></label>
+        <label>Kapanış saatinden sonra ya da elle kapatınca müşteriye gösterilecek yazı<input ref={mesajRef} value={a.kapaliMesaj} onChange={(e) => set('kapaliMesaj', e.target.value)} placeholder="Bugünlük siparişlerimiz kapandı, yarın bekleriz 🙏" /></label>
+        <div className="wm-emojiler">
+          {KAPANIS_EMOJILERI.map((em) => <button key={em} type="button" onClick={() => emojiEkle(em)}>{em}</button>)}
+        </div>
+        <small className="wm-aciklama">Emojiye basınca yazının imlecin olduğu yerine eklenir. Bilgisayarda Windows tuşu + nokta ile bütün emojiler açılır. Boş bırakırsan site “Bugünlük siparişlerimiz kapandı, yarın 08:00'de bekleriz 🙏” gibi bir yazı gösterir. Kapalı günlerde site “Bugün sipariş almıyoruz” yazar.</small>
         <label>Sıcak yemekler kaçta hazır olur? (mutfak menüyü gönderene kadar sitede “saat … gibi tekrar bakın” yazar)<input type="time" value={a.yemekSaati || '10:00'} onChange={(e) => set('yemekSaati', e.target.value)} /></label>
         <span className="wm-etiket">Ana sayfada saate göre öne çıkan kategori (büyük kart)</span>
         {(a.oneCikan || []).map((d, i) => (
@@ -597,7 +636,7 @@ function SiteAyarlari({ site, kapat, kaydet }) {
         <label>Duyuru bannerı (boş bırakırsan görünmez)<input value={a.bannerMetin} onChange={(e) => set('bannerMetin', e.target.value)} placeholder="Bugün tatlı ikramımızdır 🎁" /></label>
         <div className="wm-alt">
           <button onClick={kapat}>Vazgeç</button>
-          <button className="wm-kaydet" disabled={kayitta || !a.odemeler.length} onClick={async () => { setKayitta(true); try { await kaydet(a); kapat(); } finally { setKayitta(false); } }}>{kayitta ? 'Kaydediliyor…' : 'Kaydet'}</button>
+          <button className="wm-kaydet" disabled={kayitta || !a.odemeler.length} onClick={async () => { setKayitta(true); try { await kaydet(kayitHali()); kapat(); } finally { setKayitta(false); } }}>{kayitta ? 'Kaydediliyor…' : 'Kaydet'}</button>
         </div>
       </div>
     </div>

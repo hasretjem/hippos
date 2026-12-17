@@ -176,3 +176,16 @@
 .wm-adyeri-ornek.yazi { background: linear-gradient(135deg, #fff, #F1E6D8); border: 1px solid #E3DAD0; }
 .wm-adyeri-ornek.yazi i { left: 4px; bottom: 4px; color: #8A2324 !important; }
 .wm-pencere .wm-adyeri-yazi { display: flex; flex-direction: column; gap: 1px; }
+
+/* Site ayarları: gün gün sipariş saatleri ve kapanış yazısı emojileri */
+.wm-gunler { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 10px; }
+.wm-gun { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 8px; border: 1px solid #E5DED5; border-radius: 10px; background: #fff; }
+.wm-gun.kapali { background: #F6F3EF; }
+.wm-gun .wm-gun-ad { width: 120px; margin: 0; font-weight: 700; color: #2B2B2B !important; }
+.wm-gun input[type=time] { width: 110px; margin: 0; color: #2B2B2B !important; }
+.wm-gun span { color: #6b7280 !important; }
+.wm-gun em { color: #9E2A2B !important; font-size: 13px; font-style: normal; }
+.wm-gun-hepsi { margin-left: auto; height: 30px; padding: 0 10px; border-radius: 8px; border: 1.5px solid #D8CFC4; background: #fff; font-size: 12px; font-weight: 700; cursor: pointer; color: #393E41 !important; }
+.wm-emojiler { display: flex; flex-wrap: wrap; gap: 4px; margin: -2px 0 4px; }
+.wm-emojiler button { width: 36px; height: 36px; border-radius: 8px; border: 1.5px solid #E5DED5; background: #fff; font-size: 18px; line-height: 1; cursor: pointer; color: #2B2B2B !important; }
+.wm-emojiler button:hover { background: #FDF2F2; border-color: #9E2A2B; }
