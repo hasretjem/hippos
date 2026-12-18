@@ -67,7 +67,18 @@ export default function Products({ data, onNavigate }) {
     }
     onNavigate('receteler');
   };
-  const satirEk = (p) => ({ siteBilgi: siteBilgi(p), onSite: () => siteAc(p), onRecete: () => receteAc(p) });
+  const satirEk = (p) => ({ siteBilgi: siteBilgi(p), onSite: () => siteAc(p), onRecete: () => receteAc(p), onKategori: () => setKategoriSecili(p) });
+
+  // ---- Kategori değiştir: var olan ürünü satış sayfalarında başka kategori / alt kategoriye taşır ----
+  // Az porsiyon eşi (ayrı satır, parentId = ürün) de aynı yere taşınır.
+  const [kategoriSecili, setKategoriSecili] = useState(null);
+  function urunuTasi(p, kategori, altKategori) {
+    const patch = { kategori, altKategori: altKategori || '' };
+    data.updateProduct(p.id, patch);
+    (data.products || []).filter((x) => x.parentId === p.id).forEach((x) => data.updateProduct(x.id, patch));
+    setKategoriSecili(null);
+    showToast(`${p.ad} → ${kategori}${altKategori ? ' › ' + altKategori : ''}`);
+  }
 
   // İsimler render bölümüyle uyumlu kalsın diye aynı bırakıldı, artık doğrudan canlı veriye yazıyor.
   const localToggleProductStatus = data.toggleProductStatus;
@@ -367,6 +378,7 @@ matches.sort((a, b) => {
                   <li><span className="etk etk-platform">Platformlar</span> Online sandviçlerin reçete ve gramajları <b>Online Sipariş</b> sayfasında; Yemeksepeti ve diğer platformlar da onu kullanıyor.</li>
                   <li><b>🎨 Görünüm:</b> kasadaki düğmenin rengi, ikonu ve satış ekranında görünen adı (sadece kasa). <b>📌 Sabit:</b> “Hepsini Pasife Al” ile kapanmaz. <b>🔪 / 🥖:</b> fişte bıçak / ekmek işareti.</li>
                   <li><b>Reçete / maliyet:</b> her ürünün altındaki <b>“Reçete / maliyet”</b> düğmesi o ürünün reçetesini açar: içindeki malzemeler ve miktarları (gram ya da “1 dilim”, “1 ölçek” gibi ölçülerle). Malzeme fiyatları yüklediğin faturalardan (son alış) gelir; faturası olmayanların (domates, yumurta…) fiyatını orada elle yazarsın. Maliyet, kâr ve Toplu Fiyat Güncelleme'deki maliyet sütunu buradan hesaplanır. Tüm ürünler için <button type="button" className="pr-link" onClick={() => { try { sessionStorage.setItem('rc_geri', 'products'); } catch { /* */ } onNavigate('receteler'); }}>Reçeteler</button> sayfası.</li>
+                  <li><span className="etk etk-kasa">Kasa + site</span> Her ürünün altındaki <b>“Kategori”</b> düğmesi: ürünü satış sayfalarında başka bir kategoriye / alt kategoriye taşır (az porsiyonu da birlikte taşınır).</li>
                   <li><b>Kaydet:</b> her değişiklik zaten anında kaydolur; bu düğme sadece Google Sheets yedeğini günceller.</li>
                   <li>Sitenin genel görünümü (ana sayfa, banner, kategori kartları, seçenek şablonları, sitedeki sıra) <button type="button" className="pr-link" onClick={() => onNavigate('webmenu')}>Site Ayarları</button> sayfasında.</li>
                 </ul>
@@ -488,6 +500,16 @@ matches.sort((a, b) => {
             </div>
           </div>
         </div>
+      )}
+
+      {kategoriSecili && (
+        <KategoriDegistirModal
+          urun={kategoriSecili}
+          kategoriler={sortedCategories}
+          altKategoriler={data.subcategories}
+          onKaydet={urunuTasi}
+          onClose={() => setKategoriSecili(null)}
+        />
       )}
 
       {/* YENİ ÜRÜN */}
@@ -961,7 +983,60 @@ function CategoryBlock({
   );
 }
 
-function ProductRow({ product: p, onToggle, onUpdate, onDelete, onSetAz, tag, siteBilgi, onSite, onRecete }) {
+// Ürünün satış sayfalarındaki kategori / alt kategorisini değiştirme penceresi
+function KategoriDegistirModal({ urun, kategoriler, altKategoriler, onKaydet, onClose }) {
+  const altlariGetir = (kat) => (altKategoriler || [])
+    .filter((s) => s.kategori === kat)
+    .sort((a, b) => a.menuSirasi - b.menuSirasi || a.name.localeCompare(b.name, 'tr'));
+  const [kat, setKat] = useState(urun.kategori);
+  const [alt, setAlt] = useState(urun.altKategori || '');
+  const altlar = altlariGetir(kat);
+
+  function kategoriSec(yeni) {
+    setKat(yeni);
+    const yeniAltlar = altlariGetir(yeni);
+    setAlt(yeni === urun.kategori ? (urun.altKategori || '') : (yeniAltlar[0]?.name || ''));
+  }
+
+  const altGecerli = altlar.length === 0 || altlar.some((s) => s.name === alt);
+  const degisti = kat !== urun.kategori || (alt || '') !== (urun.altKategori || '');
+
+  return (
+    <div className="pr-modal-overlay" onClick={onClose}>
+      <div className="pr-modal pr-kat-modal" onClick={(e) => e.stopPropagation()}>
+        <h3>Kategori Değiştir — {urun.ad}</h3>
+        <p className="pr-modal-hint">
+          Ürünün kasadaki satış sayfalarında hangi kategori ve alt kategoride görüneceğini seçersin.
+          Az porsiyonu varsa o da birlikte taşınır. Geçmiş satışlar raporlarda eski kategoride kalır.
+          Sitede bu ürün için ayrı bir kategori seçmediysen sitedeki yeri de buna göre değişir.
+        </p>
+        <label className="pr-kat-label">Kategori</label>
+        <select className="pr-modal-input" value={kat} onChange={(e) => kategoriSec(e.target.value)}>
+          {kategoriler.map((c) => (
+            <option key={c.name} value={c.name}>{c.name}</option>
+          ))}
+        </select>
+        <label className="pr-kat-label">Alt kategori</label>
+        {altlar.length > 0 ? (
+          <select className="pr-modal-input" value={alt} onChange={(e) => setAlt(e.target.value)}>
+            {!altGecerli && <option value={alt}>— Alt kategori seç —</option>}
+            {altlar.map((s) => (
+              <option key={s.name} value={s.name}>{s.name}</option>
+            ))}
+          </select>
+        ) : (
+          <p className="pr-kat-yok">Bu kategoride alt kategori yok.</p>
+        )}
+        <div className="pr-modal-footer">
+          <button className="pr-secondary" onClick={onClose}>Vazgeç</button>
+          <button className="pr-primary" disabled={!degisti || !altGecerli} onClick={() => onKaydet(urun, kat, altlar.length > 0 ? alt : '')}>Kaydet</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ProductRow({ product: p, onToggle, onUpdate, onDelete, onSetAz, tag, siteBilgi, onSite, onRecete, onKategori }) {
   const [editingAd, setEditingAd] = useState(false);
   const [adDraft, setAdDraft] = useState(p.ad);
   const [azFiyatDraft, setAzFiyatDraft] = useState(p.azFiyat ?? '');
@@ -1129,6 +1204,11 @@ function ProductRow({ product: p, onToggle, onUpdate, onDelete, onSetAz, tag, si
             {siteBilgi.durum === 'gorunur' ? 'Sitede görünüyor' : siteBilgi.durum === 'gizli' ? 'Sitede gizli' : siteBilgi.durum === 'platform' ? 'Sitede platform adıyla' : 'Sitede yok'}
             {siteBilgi.durum === 'gorunur' && !siteBilgi.foto && <em>· fotoğraf yok</em>}
             <span className="etk etk-site">Sadece site</span>
+          </button>
+        )}
+        {onKategori && (
+          <button type="button" className="pr-recete-btn pr-kat-btn" onClick={onKategori} title="Satış sayfalarındaki kategori / alt kategoriyi değiştir">
+            <Tag size={13} /> Kategori: {p.kategori}{p.altKategori ? ` › ${p.altKategori}` : ''}
           </button>
         )}
         {onRecete && (
