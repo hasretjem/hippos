@@ -2,7 +2,7 @@
 // Ayrıca kasadaki ürünler değişince web menüsünü (birkaç saniye bekleyip) yeniden yayınlar.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { webAktif, webAyarKaydet, webAyarlar, webBekleyenler, webKarar, webMenuOku, webMenuYayinla, webPaketAc, webSustur } from './webApi';
-import { bugunTarih, kahvaltiFiyatSirasi, siparisFirindakiEkmekler, siparisiKalemlereCevir, siparisNotu, sandvicMalzemesiMi, sandvicMalzemeAdi, siparisTukenenler, tukendiId, tukendiKalan, tukendiMi, webMenuOlustur } from './webMenu';
+import { bugunTarih, kahvaltiFiyatSirasi, siparisFirindakiEkmekler, siparisiKalemlereCevir, siparisNotu, sandvicMalzemesiMi, sandvicMalzemeAdi, siparisTukenenler, stokAnahtari, tukendiId, tukendiKalan, tukendiMi, webMenuOlustur } from './webMenu';
 import { olYukle } from '../pages/OnlineSiparis/olVeri';
 import { supabase } from '../services/supabase';
 import { rowToProduct } from '../hooks/useHipposData';
@@ -155,7 +155,104 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
     const t = setInterval(() => setTik((x) => x + 1), 15000);
     return () => clearInterval(t);
   }, [sureVar]);
-  const tukendi = useCallback((p) => tukendiMi(ayarlar, p), [ayarlar, tik]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Az porsiyon tükenince tam porsiyon da tükendi görünür
+  const azlar = useMemo(() => new Map((products || []).filter((x) => x.isAzVariant && x.parentId != null).map((x) => [String(x.parentId), x])), [products]);
+  const tukendi = useCallback((p) => {
+    if (tukendiMi(ayarlar, p)) return true;
+    const az = p && !p.isAzVariant ? azlar.get(String(p.id)) : null;
+    return !!az && tukendiMi(ayarlar, az);
+  }, [ayarlar, tik, azlar]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---- Hızlı stok: tükendi rozetine dokun → 2–7 adet. Kasada her satışta düşer, adisyondan silinince geri artar,
+  // web siparişi onaylanınca düşer. 0 olunca ürün kasada ve sitede tükendi olur. Sadece o gün geçerli (Hippos: hizli_stok).
+  const [stok, setStok] = useState({});
+  const stokRef = useRef({});
+  const stokYaz = (yeni) => { stokRef.current = yeni; setStok(yeni); };
+  const stokOku = useCallback(async () => {
+    const { data, error } = await supabase.from('hizli_stok').select('urun_id, kalan, tarih').eq('tarih', bugunTarih());
+    if (error) throw error;
+    const m = {};
+    (data || []).forEach((r) => { m[String(r.urun_id)] = Number(r.kalan) || 0; });
+    return m;
+  }, []);
+  useEffect(() => {
+    if (!calis) return undefined;
+    let iptal = false;
+    const yukle = () => stokOku().then((m) => { if (!iptal) stokYaz(m); }).catch((e) => console.error('hızlı stok okunamadı:', e.message));
+    yukle();
+    const kanal = supabase.channel('hizli_stok_degisim')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'hizli_stok' }, (ev) => {
+        const y = { ...stokRef.current };
+        if (ev.eventType === 'DELETE') delete y[String(ev.old?.urun_id)];
+        else if (ev.new?.tarih === bugunTarih()) y[String(ev.new.urun_id)] = Number(ev.new.kalan) || 0;
+        else delete y[String(ev.new?.urun_id)];
+        stokYaz(y);
+      })
+      .subscribe();
+    const gorunur = () => { if (document.visibilityState === 'visible') yukle(); };
+    document.addEventListener('visibilitychange', gorunur);
+    return () => { iptal = true; supabase.removeChannel(kanal); document.removeEventListener('visibilitychange', gorunur); };
+  }, [calis, stokOku]);
+  const anahtarOf = (p) => stokAnahtari(p, urunlerRef.current || []);
+  const urunOf = (anahtar) => (urunlerRef.current || []).find((x) => String(x.id) === String(anahtar)) || null;
+  // Tükendi durumunu sadece gerekiyorsa değiştirir (ürün ve eşleri)
+  const tkAyarla = (p, durum) => {
+    if (!p) return;
+    setAyarlar((a) => (tukendiMi(a, p) === durum ? a : tkKaydet(a, esIdleri(p), durum)));
+  };
+  const stokKalan = useCallback((p) => {
+    const v = p ? stok[anahtarOf(p)] : undefined;
+    return Number.isFinite(v) ? v : null;
+  }, [stok]); // eslint-disable-line react-hooks/exhaustive-deps
+  // n: adet (ürün yeniden satışa açılır) · null: limiti kaldır (ürün normal satışa döner)
+  const stokSec = useCallback(async (p, n) => {
+    if (!p) return;
+    const k = anahtarOf(p);
+    const y = { ...stokRef.current };
+    if (n == null) delete y[k]; else y[k] = n;
+    stokYaz(y);
+    tkAyarla(p, false);
+    const sorgu = n == null
+      ? supabase.from('hizli_stok').delete().eq('urun_id', k)
+      : supabase.from('hizli_stok').upsert({ urun_id: k, kalan: n, tarih: bugunTarih(), guncelleme: new Date().toISOString() });
+    const { error } = await sorgu;
+    if (error) console.error('hızlı stok kaydedilemedi:', error.message);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Bir adet düşer; düştüyse true (kalan zaten 0 ya da stok yoksa false). 0'a inince tükendi.
+  const stokDus = useCallback((anahtar, adet = 1) => {
+    const k = anahtar == null ? null : String(anahtar);
+    const v = k != null ? stokRef.current[k] : undefined;
+    if (!Number.isFinite(v) || v <= 0) return false;
+    const yeni = Math.max(0, v - adet);
+    stokYaz({ ...stokRef.current, [k]: yeni });
+    if (yeni === 0) tkAyarla(urunOf(k), true);
+    supabase.rpc('hizli_stok_degis', { p_id: k, p_fark: -adet }).then(({ data, error }) => {
+      if (error) { console.error('hızlı stok düşülemedi:', error.message); return; }
+      if (Number.isFinite(data) && stokRef.current[k] !== data) {
+        stokYaz({ ...stokRef.current, [k]: data });
+        if (data === 0) tkAyarla(urunOf(k), true);
+      }
+    });
+    return true;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Adisyondan silinen ürün: stok geri artar; 0'dan çıkınca tükendi kalkar
+  const stokArtir = useCallback((anahtar, adet = 1) => {
+    const k = anahtar == null ? null : String(anahtar);
+    const v = k != null ? stokRef.current[k] : undefined;
+    if (!Number.isFinite(v)) return;
+    stokYaz({ ...stokRef.current, [k]: v + adet });
+    if (v === 0) tkAyarla(urunOf(k), false);
+    supabase.rpc('hizli_stok_degis', { p_id: k, p_fark: adet }).then(({ error }) => { if (error) console.error('hızlı stok artırılamadı:', error.message); });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Web siparişi kalemleri (pid taşır): stoklu ürünler birer birer düşer; isaretle ise kaleme hs yazılır (silinince geri artsın)
+  const stokDusKalemler = (items, isaretle) => {
+    (items || []).forEach((i) => {
+      if (i.note || i.pid == null) return;
+      const p = urunOf(i.pid);
+      const k = p ? anahtarOf(p) : String(i.pid);
+      if (stokDus(k) && isaretle) i.hs = k;
+    });
+  };
   const tukendiKalanDk = useCallback((p) => { const ms = tukendiKalan(ayarlar, p); return ms == null ? null : Math.max(1, Math.ceil(ms / 60000)); }, [ayarlar, tik]); // eslint-disable-line react-hooks/exhaustive-deps
   // Mutfak menüyü gönderdi: site o günün sıcak yemeklerini gösterir
   const mutfakGonderildi = useCallback(() => {
@@ -164,7 +261,7 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
     webAyarKaydet('mutfak', m).catch((e) => console.error('mutfak günü kaydedilemedi:', e.message));
   }, []);
 
-  const menu = useMemo(() => (ayarlar && products?.length ? webMenuOlustur(products, ayarlar, ol) : null), [products, ayarlar, ol]);
+  const menu = useMemo(() => (ayarlar && products?.length ? webMenuOlustur(products, ayarlar, ol, stok) : null), [products, ayarlar, ol, stok]);
   menuRef.current = menu;
   const ayarlarRef = useRef(ayarlar);
   ayarlarRef.current = ayarlar;
@@ -189,11 +286,11 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
       // açık kalmış olsa bile başka PC'de/telefonda yapılan değişikliği ezmez. Okunamazsa yayın atlanır.
       let tazeMenu = null;
       try {
-        const [{ data, error }, tazeAyar] = await Promise.all([supabase.from('products').select('*'), webAyarlar()]);
+        const [{ data, error }, tazeAyar, tazeStok] = await Promise.all([supabase.from('products').select('*'), webAyarlar(), stokOku().catch(() => stokRef.current)]);
         if (error) throw error;
         if (!tazeAyar || typeof tazeAyar !== 'object') throw new Error('site ayarları okunamadı');
         if (JSON.stringify(tazeAyar) !== JSON.stringify(ayarlarRef.current || {})) setAyarlar(tazeAyar);
-        if (data?.length) tazeMenu = webMenuOlustur(data.map(rowToProduct), tazeAyar, olRef.current);
+        if (data?.length) tazeMenu = webMenuOlustur(data.map(rowToProduct), tazeAyar, olRef.current, tazeStok);
       } catch (e) { console.error('web menü: ürünler/ayarlar okunamadı, yayın atlandı:', e.message); }
       if (!tazeMenu) return;
       const metin = JSON.stringify(tazeMenu);
@@ -225,8 +322,9 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
   // sunucuya yazılır, böylece diğer kasa ikinci bir paket açmaz, aynı pakete girer.
   const paketVarMi = (ad) => !!ad && (packages || []).some((p) => p.name === ad);
 
-  async function pakeDok(siparis) {
+  async function pakeDok(siparis, stokDusur = false) {
     const { items, eksikler } = siparisiKalemlereCevir(siparis, products, menuRef.current, { ol, ayarlar });
+    if (stokDusur) stokDusKalemler(items, true);
     const ad = openPackage();
     const not = siparisNotu(siparis);
     // Müşteri bilgisi kalemlerde de dursun: paket notu silinse/üstüne yazılsa bile fişte çıkar
@@ -267,7 +365,8 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
       }
       let ad = siparis.acik_paket;
       let eksikler = [];
-      if (!paketVarMi(ad)) ({ ad, eksikler } = await pakeDok(siparis));
+      if (!paketVarMi(ad)) ({ ad, eksikler } = await pakeDok(siparis, true));
+      else stokDusKalemler(siparisiKalemlereCevir(siparis, products, menuRef.current, { ol, ayarlar }).items, false);
       setBekleyenler((l) => l.filter((x) => x.id !== siparis.id));
       return { ok: true, paket: ad, eksikler };
     } catch (e) {
@@ -314,6 +413,11 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
     tukendiDegis,
     tukendiSureVer,
     tukendiKalanDk,
+    stokKalan,
+    stokSec,
+    stokDus,
+    stokArtir,
+    stokAnahtari: anahtarOf,
     tukenenler: (siparis) => siparisTukenenler(siparis, menu),
     firindakiEkmekler: (siparis) => siparisFirindakiEkmekler(siparis, menu),
     mutfakGonderildi,

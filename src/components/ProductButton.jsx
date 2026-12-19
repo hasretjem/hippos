@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Star } from 'lucide-react';
+import { Star, Trash2 } from 'lucide-react';
 import { resolveButtonStyle } from '../constants/themeDefaults';
 import './ProductButton.css';
 
@@ -118,8 +118,45 @@ function SurePenceresi({ ad, tukendi, kalanDk, sec, suresiz, ac, kapat }) {
   );
 }
 
-function ProductButton({ product, category, isFav, onAdd, pairPosition, pairColor, tukendi = false, onTukendi = null, onSure = null, kalanDk = null }) {
+// Hızlı stok: tükendi / "N kaldı" rozetine dokununca 2–7 adet ya da çöp kutusu (limiti kaldır)
+const STOK_ADETLERI = [2, 3, 4, 5, 6, 7];
+function StokPenceresi({ ad, tukendi, kalan, sec, kapat }) {
+  return createPortal(
+    <div className="pb-sure-perde" onClick={kapat}>
+      <div className="pb-sure-kutu" onClick={(e) => e.stopPropagation()}>
+        <h4>{ad}</h4>
+        <p>{kalan != null ? `Şu an ${kalan} adet kaldı.` : tukendi ? 'Tükendi.' : ''} Kaç adet kaldı? Bu kadar satılınca ürün kasada ve sitede kendiliğinden tükendi olur.</p>
+        <div className="pb-sure-secenek pb-stok-secenek">
+          {STOK_ADETLERI.map((n) => <button key={n} type="button" className={kalan === n ? 'on' : ''} onClick={() => { sec(n); kapat(); }}>{n}</button>)}
+        </div>
+        <div className="pb-sure-alt">
+          {(kalan != null || tukendi) && (
+            <button type="button" className="ikincil kirmizi pb-stok-sil" title="Limiti ve tükendiyi kaldır" aria-label="Limiti ve tükendiyi kaldır" onClick={() => { sec(null); kapat(); }}>
+              <Trash2 size={20} />
+            </button>
+          )}
+          <button type="button" className="ikincil" onClick={kapat}>Kapat</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+// Rozete dokunmak satış yapmaz, basılı tutmayı da başlatmaz
+const rozetOlay = (ac) => (ac ? {
+  onClick: (e) => { e.stopPropagation(); e.preventDefault(); ac(); },
+  onPointerDown: (e) => e.stopPropagation(),
+  onPointerUp: (e) => e.stopPropagation(),
+  role: 'button',
+} : {});
+
+function ProductButton({ product, category, isFav, onAdd, pairPosition, pairColor, tukendi = false, onTukendi = null, onSure = null, kalanDk = null, stokKalan = null, onStokSec = null }) {
   const [sureAcik, setSureAcik] = useState(false);
+  const [stokAcik, setStokAcik] = useState(false);
+  const stokAc = onStokSec ? () => setStokAcik(true) : null;
+  const stokPenceresi = stokAcik && (
+    <StokPenceresi ad={getDisplayName(product)} tukendi={tukendi} kalan={stokKalan} sec={(n) => onStokSec(product, n)} kapat={() => setStokAcik(false)} />
+  );
   // Ekmeklerde basılı tutunca seçenek penceresi (süre / süresiz / kaldır), diğerlerinde doğrudan tükendi
   const bt = useBasiliTut(onSure ? () => setSureAcik(true) : onTukendi ? () => onTukendi(product) : null);
   const tikla = () => { if (bt.tiklamayiYut()) return; onAdd(product); };
@@ -155,6 +192,9 @@ function ProductButton({ product, category, isFav, onAdd, pairPosition, pairColo
         {...bt.ozellikler}
       >
         {tukendi && <span className="pb-tk-perde" aria-hidden="true" />}
+        {tukendi && <span className={`pb-tk-rozet pb-az-rozet ${stokAc ? 'pb-rozet-tik' : ''}`} {...rozetOlay(stokAc)}>Tükendi</span>}
+        {!tukendi && stokKalan != null && <span className={`pb-tk-rozet pb-stok-rozet pb-az-rozet ${stokAc ? 'pb-rozet-tik' : ''}`} {...rozetOlay(stokAc)}>{stokKalan} kaldı</span>}
+        {stokPenceresi}
         <div className="pb-az-content">
           <span className="pb-az-label">AZ</span>
         </div>
@@ -174,7 +214,9 @@ function ProductButton({ product, category, isFav, onAdd, pairPosition, pairColo
       {...bt.ozellikler}
     >
       {tukendi && <span className="pb-tk-perde" aria-hidden="true" />}
-      {tukendi && <span className="pb-tk-rozet">{kalanDk != null ? `⏱ ${kalanDk} dk` : 'Tükendi'}</span>}
+      {tukendi && <span className={`pb-tk-rozet ${stokAc ? 'pb-rozet-tik' : ''}`} {...rozetOlay(stokAc)}>{kalanDk != null ? `⏱ ${kalanDk} dk` : 'Tükendi'}</span>}
+      {!tukendi && stokKalan != null && <span className={`pb-tk-rozet pb-stok-rozet ${stokAc ? 'pb-rozet-tik' : ''}`} {...rozetOlay(stokAc)}>{stokKalan} kaldı</span>}
+      {stokPenceresi}
       {sureAcik && (
         <SurePenceresi
           ad={getDisplayName(product)} tukendi={tukendi} kalanDk={kalanDk}

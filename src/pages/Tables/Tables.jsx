@@ -467,6 +467,20 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
     2: { fill: 100, cssVar: '--tier3' },
   };
 
+  // Paket kartındaki isim kopyalama: web siparişinde müşterinin adı, diğerlerinde notun tamamı
+  const [kopyalanan, setKopyalanan] = useState(null);
+  function isimKopyala(e, table, note) {
+    e.stopPropagation();
+    const parca = String(note || '').split(' · ');
+    const metin = (/^WEB #/.test(parca[0] || '') && parca[1] ? parca[1] : note).trim();
+    if (!metin) return;
+    panoyaKopyala(metin).then((ok) => {
+      if (!ok) return;
+      setKopyalanan(table);
+      setTimeout(() => setKopyalanan((t) => (t === table ? null : t)), 1500);
+    });
+  }
+
   function renderTableCard(table, key, compact, extraClass = '') {
     const items = orders[table] || [];
     const isEmpty = items.length === 0;
@@ -584,7 +598,12 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
           ) : (
             !isEmpty && (
               <div className="tb-card-subline" onClick={(e) => startEditNote(e, table)}>
-                {elapsed} dk{note ? ` · ${note}` : ' · not ekle'}
+                <span className="tb-subline-txt">{elapsed} dk{note ? ` · ${note}` : ' · not ekle'}</span>
+                {note && (
+                  <button className="tb-subline-kopyala" onClick={(e) => isimKopyala(e, table, note)} title="İsmi kopyala" aria-label="İsmi kopyala">
+                    {kopyalanan === table ? <Check size={16} /> : <Copy size={16} />}
+                  </button>
+                )}
               </div>
             )
           )}

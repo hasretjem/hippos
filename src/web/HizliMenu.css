@@ -89,6 +89,13 @@
 .pb-sure-alt .ikincil.kirmizi { border-color: #C8102E; color: #C8102E !important; }
 .pb-sure-alt .ikincil.yesil { border-color: #1B5238; color: #1B5238 !important; background: #E9F5EE; }
 .pb-sure-alt .ikincil { min-height: 42px; padding: 0 12px; border-radius: 8px; border: 1px solid #D1D5DB; background: #F9FAFB; color: #374151 !important; font-size: 13px; font-weight: 700; cursor: pointer; }
+.pb-stok-rozet { background: #B45309; }
+.pb-rozet-tik { pointer-events: auto; cursor: pointer; }
+.pb-az-rozet { top: 2px; left: 2px; right: 2px; font-size: 9px !important; padding: 1px 0; border-radius: 4px; }
+.pb-stok-secenek { grid-template-columns: repeat(3, 1fr); }
+.pb-stok-secenek button { min-height: 58px; font-size: 22px; }
+.pb-stok-secenek button.on { background: #C8102E; color: #fff !important; }
+.pb-sure-alt .pb-stok-sil { display: inline-flex; align-items: center; justify-content: center; min-width: 52px; }
 .tb-hm { align-self: stretch; height: auto; min-height: 40px; padding: 0 14px; font-size: 15px; }
 @media (max-width: 700px) { .tb-hm span, .ds-hm span { display: none; } .tb-hm { padding: 0 10px; } }
 .hm-sure { height: 34px; padding: 0 6px; border-radius: 8px; border: 1.5px solid #C8102E; background: #fff; color: #C8102E !important; font-weight: 700; font-size: 13px; }

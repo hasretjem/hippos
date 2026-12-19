@@ -30,6 +30,12 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   // Ekmeklerde süreli tükendi (⏱ 5/10/15/20 dk)
   const webSure = (p) => (data.web?.aktif && data.web.tukendiSureVer && ekmekUrunuMu(p) ? data.web.tukendiSureVer : null);
   const webKalan = (p) => (data.web?.aktif && data.web.tukendiKalanDk ? data.web.tukendiKalanDk(p) : null);
+  // Hızlı stok: rozete dokun → 2–7 adet; satışta düşer, adisyondan silinince geri artar
+  const webStok = (p) => (data.web?.aktif && data.web.stokKalan ? data.web.stokKalan(p) : null);
+  const webStokSec = data.web?.aktif && data.web.stokSec ? data.web.stokSec : null;
+  const webRef = useRef(data.web);
+  webRef.current = data.web;
+  const stokGeriVer = (items) => { (items || []).forEach((i) => { if (i?.hs != null) webRef.current?.stokArtir?.(i.hs); }); };
   const {
     products,
     favorites,
@@ -314,10 +320,15 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
       bicakGerekli: !!product.bicakGerekli,
       ekmekGerekli: !!product.ekmekGerekli,
     };
+    // Hızlı stoklu ürün: bir adet düşer, kalem işaretlenir (silinirse geri artar)
+    const w = webRef.current;
+    const sk = w?.aktif && w.stokAnahtari ? w.stokAnahtari(product) : null;
+    if (sk != null && w.stokDus(sk)) newItem.hs = sk;
     setDraftItems((prev) => [...prev, newItem]);
   }, []);
 
   function removeItem(id) {
+    stokGeriVer(draftItemsRef.current.filter((i) => i.id === id || i.online?.ustId === id));
     // "Kendi Sandviçini Oluştur" kalemi silinince ona bağlı ekstralar da silinir.
     setDraftItems((prev) => onlineFiyatla(prev.filter((i) => i.id !== id && i.online?.ustId !== id)));
   }
@@ -337,6 +348,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   }
 
   function handleUndoLastItem() {
+    stokGeriVer(draftItemsRef.current.slice(-1));
     setDraftItems((prev) => prev.slice(0, -1));
   }
 
@@ -900,11 +912,13 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
       title: `${selectedTable} masasındaki tüm siparişleri silmek istiyor musunuz?`,
       showInput: false,
       onConfirm: async () => {
+        const silinenler = draftItemsRef.current;
         const result = await setOrderItemsRemote(selectedTable, [], { discount: { type: null, value: 0 } });
         if (!result.success) {
           showToast('Boşaltma kaydedilemedi, tekrar deneyin');
           return;
         }
+        stokGeriVer(silinenler);
         if (selectedTable !== QUICK_SALE) clearViewingTable();
         setDraftItems([]);
         setTableDiscounts((prev) => ({ ...prev, [selectedTable]: { type: null, value: 0 } }));
@@ -1271,6 +1285,8 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                                   onTukendi={webTkDegis}
                                   onSure={webSure(product)}
                                   kalanDk={webKalan(product)}
+                                  stokKalan={webStok(product)}
+                                  onStokSec={webStokSec}
                                   category={getCategoryFor(product)}
                                   isFav={favorites.includes(product.id)}
                                   onAdd={addProductToOrder}
@@ -1322,6 +1338,8 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                               onTukendi={webTkDegis}
                               onSure={webSure(product)}
                               kalanDk={webKalan(product)}
+                                  stokKalan={webStok(product)}
+                                  onStokSec={webStokSec}
                               category={getCategoryFor(product)}
                               isFav={favorites.includes(product.id)}
                               onAdd={addProductToOrder}
@@ -1331,6 +1349,8 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                               product={azProduct}
                               tukendi={webTk(azProduct)}
                               onTukendi={webTkDegis}
+                              stokKalan={webStok(azProduct)}
+                              onStokSec={webStokSec}
                               category={getCategoryFor(azProduct)}
                               isFav={favorites.includes(azProduct.id)}
                               onAdd={addProductToOrder}
@@ -1349,6 +1369,8 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                                   onTukendi={webTkDegis}
                                   onSure={webSure(product)}
                                   kalanDk={webKalan(product)}
+                                  stokKalan={webStok(product)}
+                                  onStokSec={webStokSec}
                           category={getCategoryFor(product)}
                           isFav={favorites.includes(product.id)}
                           onAdd={addProductToOrder}

@@ -797,9 +797,10 @@
 .tb-card-compact.tier-2 .tb-card-total-inline { color: #fff; }
 .tb-card-subline {
   position: relative; z-index: 3;
-  font-size: 11px; color: var(--panel); font-weight: 700;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: text;
-  background: rgba(57, 62, 65, 0.72);
+  display: flex; align-items: center; gap: 8px;
+  font-size: 15px; color: #FFFFFF !important; font-weight: 800; line-height: 1.25;
+  overflow: hidden; white-space: nowrap; cursor: text;
+  background: #2B2F33;
   border-radius: 8px;
   padding: 5px 9px;
   margin-top: 2px;
@@ -807,12 +808,21 @@
   max-width: 100%;
 }
 .tb-card-compact .tb-note-edit { margin: 2px 0 0; }
+/* Paket bilgisi: kalın, büyük, koyu zemin üstünde beyaz; sağda isim kopyala */
+.tb-subline-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #FFFFFF !important; }
+.tb-subline-kopyala {
+  flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 26px; margin: -3px -5px -3px 0; padding: 0;
+  border: none; border-radius: 6px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.18); color: #FFFFFF !important;
+}
+.tb-subline-kopyala:active { background: rgba(255, 255, 255, 0.35); }
 .tb-card-compact .tb-delivery-tag { margin: 4px 0 0; }
 
 .tb-package-list.compact .tb-card-compact { min-height: 58px; padding: 10px 13px; }
 .tb-package-list.compact .tb-card-name { font-size: 14px; }
 .tb-package-list.compact .tb-card-total-inline { font-size: 13px; }
-.tb-package-list.compact .tb-card-subline { font-size: 10.5px; }
+.tb-package-list.compact .tb-card-subline { font-size: 14px; }
 
 .tb-package-list.ultra-compact .tb-card-compact { min-height: 50px; padding: 8px 12px; }
 .tb-package-list.ultra-compact .tb-card-subline { display: none; }
