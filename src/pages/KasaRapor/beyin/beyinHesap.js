@@ -414,6 +414,7 @@ export function tespitUret(model, ek) {
   for (const u of urunListe) {
     if (!u.eslesti || u.adet < 5 || u.birimKar === null || u.birimKar >= 0) continue;
     if (u.grup === 'malzeme') continue;
+    if (Math.abs(u.kar * AYLIK) < 150) continue; // ayda 150 ₺'den küçük etkiler kalabalık yapmasın
     const hedefFiyat = Math.ceil(u.birim / 0.6);
     t.push({
       anahtar: `zarar:${u.ad}`,

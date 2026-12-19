@@ -228,11 +228,13 @@ export default function Beyin() {
   const tespitler = useMemo(() => (model ? tespitUret(model, d) : []), [model, d]);
   const gs = useMemo(() => {
     if (!gsVeri) return null;
-    const tahmin = gunSonuTahmin(Number(gsVeri.bugun) || 0, gsVeri.gunler || []);
+    // Bugünkü ciro: ekrandaki "Bugün ciro" ile aynı olsun diye ikisinin büyüğü (iskontolar küçük fark yaratır)
+    const bugunCiro = Math.max(Number(gsVeri.bugun) || 0, model ? model.nabiz.ciro : 0);
+    const tahmin = gunSonuTahmin(bugunCiro, gsVeri.gunler || []);
     const g = (gsVeri.gunler || [])[0];
     const gunAdi = g ? GUN_ADLARI[new Date(`${g[0]}T12:00:00Z`).getUTCDay()] : 'gün';
     return { tahmin, gunAdi };
-  }, [gsVeri]);
+  }, [gsVeri, model]);
   const ozet = useMemo(() => (model ? ozetCumleler(model, tespitler) : []), [model, tespitler]);
   const harita = useMemo(() => (model ? urunHaritasi(model) : null), [model]);
   const kiyas = useMemo(() => (model ? kategoriKiyas(model) : []), [model]);
