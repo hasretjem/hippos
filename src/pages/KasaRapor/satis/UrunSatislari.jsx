@@ -401,8 +401,10 @@ export default function UrunSatislari() {
                     <Fragment key={b.k}>
                       <tr className="us-bolum">
                         <td colSpan={4}>
-                          <b>{katAdi(b.k)} — en çok satılanlar</b>
-                          <small>{adetY(b.adet)} adet · {tl(b.ciro)}</small>
+                          <div className="us-bolum-ic">
+                            <b>{katAdi(b.k)} — en çok satılanlar</b>
+                            <small>{adetY(b.adet)} adet · {tl(b.ciro)}</small>
+                          </div>
                         </td>
                       </tr>
                       {b.liste.map((x, i) => {

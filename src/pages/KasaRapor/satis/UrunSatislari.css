@@ -139,3 +139,4 @@
 .us-sira { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%; background: #ebfbee; color: #2b8a3e !important; font-weight: 900; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; }
 .us-kategoriler button small { font-size: 12px; font-weight: 800; opacity: .7; }
 .us-kategoriler button.us-sifir { color: #adb5bd !important; border-style: dashed; }
+.us-bolum-ic { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
