@@ -219,6 +219,16 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Masa/paket ödemeyle tamamen kapanınca Masalar'a dön (Hızlı Satış hariç). Bir sonraki çizimde
+  // yapılır: taslak/not ref'leri güncellenmiş olsun, ayrılırken eski ürünler geri yazılmasın.
+  const [masayaDon, setMasayaDon] = useState(false);
+  useEffect(() => {
+    if (!masayaDon) return;
+    setMasayaDon(false);
+    onNavigate('tables');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [masayaDon]);
+
   useEffect(() => {
     if (numpadOpen) {
       const t = setTimeout(() => numpadInputRef.current?.focus(), 50);
@@ -587,6 +597,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
       updateTableNote(selectedTable, '');
       setTableNoteDraft('');
       if (selectedTable.startsWith('Paket ')) data.removePackageRecord(selectedTable);
+      if (selectedTable !== QUICK_SALE) setMasayaDon(true);
     }
     showToast(`${method} ile ödeme alındı`);
     setPayMode(false);
@@ -621,6 +632,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
       updateTableNote(selectedTable, '');
       setTableNoteDraft('');
       if (selectedTable.startsWith('Paket ')) data.removePackageRecord(selectedTable);
+      if (selectedTable !== QUICK_SALE) setMasayaDon(true);
     }
     setOnOdemeKalan(null);
     showToast(`${TL(cariPay)} cariye + ${TL(tutar)} ${method} ile alındı`);
@@ -770,6 +782,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
         updateTableNote(selectedTable, '');
         setTableNoteDraft('');
         if (selectedTable.startsWith('Paket ')) data.removePackageRecord(selectedTable);
+        if (selectedTable !== QUICK_SALE) setMasayaDon(true);
       }
       showToast(onl.adet > 0 ? `${cariAdi} carisine ${TL(cariPay)} yazıldı` : 'Cariye gönderildi');
     }
