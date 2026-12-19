@@ -579,7 +579,7 @@ export function tespitUret(model, ek) {
       seviye: model.kapsama.oran < 0.6 ? 'turuncu' : 'mavi',
       tur: 'Kâr hesabı eksik',
       baslik: `Cironun %${Math.round((1 - model.kapsama.oran) * 100)} kadarının maliyeti bilinmiyor`,
-      cumle: `Son 4 haftada ${tl(model.kapsama.bilinmeyen)} ciro kâra katılamadı: ${ks.map((x) => `${x.k} (${tl(x.ciro)})`).join(', ')}. Kâr, hedef ve başabaş rakamları bu yüzden olduğundan düşük görünür.`,
+      cumle: `Son 4 haftada ${tl(model.kapsama.bilinmeyen)} ciro kâra katılamadı: ${ks.map((x) => `${x.k} (${tl(x.ciro)})`).join(', ')}. Kâr bu yüzden olduğundan düşük görünür.`,
       etki: 0,
       etkiMetni: `${tl(model.kapsama.bilinmeyen)} ciro`,
       aksiyon: 'Hızlı çözüm: Ayarlar\'da bu kategoriler için tahmini marj gir (ör. yemekler %55). Kesin çözüm: ürünleri eşleştir.',

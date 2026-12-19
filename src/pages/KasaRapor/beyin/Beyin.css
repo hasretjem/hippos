@@ -265,7 +265,7 @@
 .by-ozet-iyi { background: #ebfbee; border-color: #b2f2bb; }
 .by-ozet-kotu { background: #fff4e6; border-color: #ffd8a8; }
 .by-ozet-notr { background: #f8f9fa; border-color: #dee2e6; }
-.by-kartlar { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px; align-items: start; }
+.by-kartlar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: start; }
 .by-kirmizi-btn { border-color: #e03131 !important; color: #c92a2a !important; background: #fff5f5 !important; }
 .by-iki-btn { display: flex; gap: 6px; flex-wrap: wrap; }
 .by-harita-blok .by-harita { gap: 12px; }
@@ -280,3 +280,5 @@
 .by-grup > summary h2::before { content: '▸ '; color: #e94f37 !important; }
 .by-grup[open] > summary h2::before { content: '▾ '; }
 @media (max-width: 760px) { .by-ozet-kartlar { grid-template-columns: 1fr; } .by-kartlar { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .by-kartlar { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 760px) { .by-kartlar { grid-template-columns: 1fr; } }
