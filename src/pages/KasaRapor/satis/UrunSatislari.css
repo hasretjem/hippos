@@ -124,3 +124,6 @@
 /* Pencere içindeki bölümler sıkışmasın (tablo ve grafik tam boy görünsün) */
 .us-pencere-govde > * { flex-shrink: 0; }
 .us-rapor > *, .us-govde > * { flex-shrink: 0; }
+.us-anahtar { display: inline-flex; border: 2px solid #1f2326; border-radius: 12px; overflow: hidden; }
+.us-anahtar button { border: 0; background: #fff; color: #1f2326 !important; font-weight: 800; font-size: 15px; padding: 8px 14px; min-height: 42px; cursor: pointer; }
+.us-anahtar button.on { background: #1f2326; color: #fff !important; }

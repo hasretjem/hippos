@@ -254,3 +254,29 @@
 .by-araclar-ana .by-arac b { font-size: 17px; }
 .by-diger { display: inline-flex; align-items: center; gap: 6px; margin: 10px 0 8px; border: 0; background: transparent; font-size: 15px; font-weight: 800; color: #495057 !important; cursor: pointer; padding: 6px 0; }
 @media (max-width: 760px) { .by-araclar-ana { grid-template-columns: 1fr; } }
+/* Tek sütun düzen (19 Ara, 2. tur) */
+.by-govde { padding-bottom: 130px !important; }
+.by-govde > * { flex-shrink: 0; }
+.by-ozet-kartlar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.by-ozet-kart { display: flex; align-items: center; gap: 12px; border-radius: 16px; padding: 14px 16px; border: 2px solid #e9ecef; background: #fff; }
+.by-ozet-kart .by-ozet-ikon { font-size: 34px; line-height: 1; }
+.by-ozet-kart b { display: block; font-size: 19px; font-weight: 900; line-height: 1.25; color: #1f2326 !important; }
+.by-ozet-kart small { display: block; margin-top: 3px; font-size: 14px; font-weight: 700; color: #495057 !important; }
+.by-ozet-iyi { background: #ebfbee; border-color: #b2f2bb; }
+.by-ozet-kotu { background: #fff4e6; border-color: #ffd8a8; }
+.by-ozet-notr { background: #f8f9fa; border-color: #dee2e6; }
+.by-kartlar { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px; align-items: start; }
+.by-kirmizi-btn { border-color: #e03131 !important; color: #c92a2a !important; background: #fff5f5 !important; }
+.by-iki-btn { display: flex; gap: 6px; flex-wrap: wrap; }
+.by-harita-blok .by-harita { gap: 12px; }
+.by-harita-blok .by-hkutu { padding: 12px 14px; gap: 4px; }
+.by-harita-blok .by-hkutu > b { font-size: 20px; }
+.by-harita-blok .by-hkutu > small { font-size: 14px; }
+.by-harita-blok .by-hkutu li button { padding: 7px 10px; }
+.by-harita-blok .by-hkutu li button span { font-size: 16px; }
+.by-harita-blok .by-hkutu li button em { font-size: 14px; }
+.by-grup > summary { cursor: pointer; list-style: none; }
+.by-grup > summary::-webkit-details-marker { display: none; }
+.by-grup > summary h2::before { content: '▸ '; color: #e94f37 !important; }
+.by-grup[open] > summary h2::before { content: '▾ '; }
+@media (max-width: 760px) { .by-ozet-kartlar { grid-template-columns: 1fr; } .by-kartlar { grid-template-columns: 1fr; } }

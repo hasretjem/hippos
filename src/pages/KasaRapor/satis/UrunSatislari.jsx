@@ -184,6 +184,22 @@ export default function UrunSatislari() {
   const [hata, setHata] = useState('');
   const [yukleniyor, setYukleniyor] = useState(false);
   const [arama, setArama] = useState('');
+  // Varsayılan: bütün ürünler kasadaki adıyla tek tek. "Gruplu": küçük/büyük ve kahvaltı/sandviç aynı satırda.
+  const [gruplu, setGruplu] = useState(() => {
+    try {
+      return localStorage.getItem('hippos-us-gruplu') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const grupluDegistir = (v) => {
+    setGruplu(v);
+    try {
+      localStorage.setItem('hippos-us-gruplu', v ? '1' : '0');
+    } catch {
+      // önemli değil
+    }
+  };
   const [acikAile, setAcikAile] = useState(null);
   const [ekAcik, setEkAcik] = useState(false);
   const [olmayanAcik, setOlmayanAcik] = useState(false);
@@ -227,10 +243,10 @@ export default function UrunSatislari() {
   const kullanim = useMemo(() => (seri ? kullanimHaritasi(seri) : new Map()), [seri]);
   const veriHazir = satirlar && yuklenenAralik === `${cekBas}|${ar.bit}`;
   const s = satirlar || [];
-  const oz = useMemo(() => satisOzeti(s, motor, { bas: ar.bas, bit: ar.bit, secili }), [s, motor, ar, secili]);
-  const onc = useMemo(() => satisOzeti(s, motor, { bas: ar.oBas, bit: ar.oBit, secili }), [s, motor, ar, secili]);
+  const oz = useMemo(() => satisOzeti(s, motor, { bas: ar.bas, bit: ar.bit, secili, gruplu }), [s, motor, ar, secili, gruplu]);
+  const onc = useMemo(() => satisOzeti(s, motor, { bas: ar.oBas, bit: ar.oBit, secili, gruplu }), [s, motor, ar, secili, gruplu]);
   const oncMap = useMemo(() => new Map(onc.aileler.map((x) => [x.key, x])), [onc]);
-  const olmayanlar = useMemo(() => satilmayanlar(oz, motor, secili), [oz, motor, secili]);
+  const olmayanlar = useMemo(() => satilmayanlar(oz, motor, secili, gruplu), [oz, motor, secili, gruplu]);
   const malz = useMemo(() => malzemeTuketimi(s, kullanim, { bas: ar.bas, bit: ar.bit, secili }), [s, kullanim, ar, secili]);
 
   const kategoriler = useMemo(() => {
@@ -347,6 +363,10 @@ export default function UrunSatislari() {
           <section className="us-blok">
             <div className="us-liste-bas">
               <h2>Ürünler <small>{anaListe.length} ürün · en çok ciro yapan üstte · dokun: ayrıntı</small></h2>
+              <div className="us-anahtar us-png-yok" role="group" aria-label="Görünüm">
+                <button type="button" className={!gruplu ? 'on' : ''} onClick={() => grupluDegistir(false)}>Tek tek</button>
+                <button type="button" className={gruplu ? 'on' : ''} onClick={() => grupluDegistir(true)}>Gruplu</button>
+              </div>
               <label className="us-ara us-png-yok">
                 <Search size={17} />
                 <input type="search" placeholder="Ürün ara…" value={arama} onChange={(e) => setArama(e.target.value)} />
@@ -367,7 +387,7 @@ export default function UrunSatislari() {
                       <tr key={x.key} className={`${x.azSatan ? 'us-az' : ''}`} onClick={() => setAcikAile(x.key)}>
                         <td>
                           <b>{x.cokSatan && <i className="us-nokta" title="Cironun %80'ini getiren ürünlerden" />}{x.ad}</b>
-                          <small>{x.kategoriler.map(katAdi).join(', ')}{x.uyeler.length > 1 ? ` · ${x.uyeler.length} çeşit` : ''}</small>
+                          <small>{x.kategoriler.map(katAdi).join(', ')}{x.uyeler.length > 1 ? ` · ${x.uyeler.length} çeşit` : ''}{!gruplu && x.uyeler[0]?.ak ? ` · ${x.uyeler[0].ak}` : ''}</small>
                         </td>
                         <td className="sag"><b>{adetY(x.adet)}</b><Fark simdi={x.adet} once={o ? o.adet : 0} /></td>
                         <td className="sag">{tl(x.ciro)}</td>

@@ -456,8 +456,9 @@ export function tespitUret(model, ek) {
   }
 
   // 3) Şüpheli (yanlış girilmiş olabilecek) satışlar — tek kartta
-  const dogru = new Set((isaretler || []).filter((i) => i.anahtar.startsWith('dogru:')).map((i) => i.anahtar.slice(6)));
-  const supheli = (veri.supheli || []).filter((s) => !dogru.has(s.id));
+  // Karara bağlanmış satışlar ("Doğru giriş" / "Yanlış giriş") uyarıda tekrar çıkmaz
+  const karar = new Set((isaretler || []).filter((i) => /^(dogru|yanlis):/.test(i.anahtar)).map((i) => i.anahtar.replace(/^(dogru|yanlis):/, '')));
+  const supheli = (veri.supheli || []).filter((s) => !karar.has(s.id));
   if (supheli.length) {
     const yeni = supheli.filter((s) => s.ts.slice(0, 10) >= gunEkle(model.bugun, -7));
     const fazla = supheli.reduce((x, s) => x + (Number(s.fiyat) - Number(s.medyan)), 0);
@@ -472,7 +473,7 @@ export function tespitUret(model, ek) {
       etki: fazla,
       etkiMetni: `${tl(fazla)} fazla görünüyor`,
       etkiEksi: true,
-      aksiyon: 'Bu satışlar hesaplara katılmıyor. Doğruysa "Doğru giriş" de; yanlışsa Veri sayfasından düzelt.',
+      aksiyon: 'Detay\'a bas: her satış için "Doğru giriş" ya da "Yanlış giriş — raporlara katma" seç.',
       kural: '"Normal fiyat" = o ürünün son 17 haftadaki satış fiyatlarının medyanı (ortanca değeri). Satış, medyanın 4 katından fazla VE medyandan en az 150 ₺ yüksekse şüpheli sayılır.',
       kaynak: 'Son 90 günün satış kayıtları. Bu satırlar ciro, kâr ve tüm tespit hesaplarından çıkarılır; "Doğru giriş" denirse geri eklenir.',
       hesap: `Fazla görünen = Σ (girilen fiyat − medyan) = ${tl(fazla)}.`,
@@ -810,6 +811,43 @@ export function ozetCumleler(model, tespitler) {
   if (ilk) c.push(`Öncelik: ${ilk.baslik} — ${ilk.aksiyon}`);
   else c.push('Acil bir sorun görünmüyor.');
   return c;
+}
+
+// ---------- haftanın özeti: 3 sade kart (tek cümle, en fazla bir rakam) ----------
+const binTl = (n) => (Math.abs(n) >= 1000 ? `${Math.round(n / 1000).toLocaleString('tr-TR')} bin ₺` : tl(n));
+const katGuzel = (k) => String(k || '').toLocaleLowerCase('tr').replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toLocaleUpperCase('tr'));
+export function ozetKartlari(model, tespitler) {
+  const kartlar = [];
+  const ht = model.haftaToplam.filter((h) => h.h < model.buHafta);
+  const son = ht[ht.length - 1];
+  const onceki = ht[ht.length - 2];
+  if (son && onceki && onceki.c > 0) {
+    const d = (son.c - onceki.c) / onceki.c;
+    const ayni = Math.abs(d) < 0.03;
+    kartlar.push({
+      renk: ayni ? 'notr' : d > 0 ? 'iyi' : 'kotu',
+      ikon: ayni ? '➖' : d > 0 ? '📈' : '📉',
+      baslik: ayni ? 'Geçen hafta önceki haftayla aynı gitti' : d > 0 ? `Geçen hafta %${Math.round(d * 100)} daha iyi gitti` : `Geçen hafta %${Math.round(-d * 100)} daha az sattık`,
+      alt: `Ciro ${binTl(son.c)} (${tarihKisa(son.h)}–${tarihKisa(gunEkle(son.h, 6))})`,
+    });
+  }
+  if (son) {
+    const enKarli = model.menuListe
+      .filter((u) => u.eslesti)
+      .map((u) => { const x = u.seri.get(son.h); if (!x) return null; return { ad: u.ad, kar: u.sanal ? x.kar : x.c - x.a * model.birimH(u.ad, son.h) }; })
+      .filter(Boolean)
+      .sort((a, b) => b.kar - a.kar)[0];
+    if (enKarli) kartlar.push({ renk: 'iyi', ikon: '⭐', baslik: `En çok kazandıran: ${enKarli.ad}`, alt: `Geçen hafta yaklaşık ${binTl(enKarli.kar)} kâr bıraktı` });
+  }
+  const trendler = tespitler.filter((x) => x.anahtar.startsWith('trend:'));
+  const dusen = trendler.find((x) => x.seviye === 'turuncu');
+  const yukselen = trendler.find((x) => x.seviye === 'yesil');
+  const kat = (x) => katGuzel(x.kategori || x.anahtar.slice(6));
+  const oran = (x) => { const m = /([−+-]?%\d+)/.exec(x.baslik || ''); return m ? m[1].replace('−', '').replace('-', '').replace('+', '') : ''; };
+  if (dusen) kartlar.push({ renk: 'kotu', ikon: '⚠️', baslik: `Dikkat: ${kat(dusen)} düşüşte`, alt: `Son 4 haftada önceki haftalara göre ${oran(dusen) || 'belirgin şekilde'} az` });
+  else if (yukselen) kartlar.push({ renk: 'iyi', ikon: '🚀', baslik: `${kat(yukselen)} yükselişte`, alt: `Son 4 haftada önceki haftalara göre ${oran(yukselen) || 'belirgin şekilde'} fazla` });
+  else kartlar.push({ renk: 'notr', ikon: '👌', baslik: 'Kategorilerde büyük değişiklik yok', alt: 'Son 4 hafta önceki haftalara benziyor' });
+  return kartlar.slice(0, 3);
 }
 
 // ---------- ürün haritası ----------

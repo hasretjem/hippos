@@ -115,15 +115,27 @@ function UrunDetay({ model, urun, onAc }) {
 // ---------------- Şüpheli satışlar ----------------
 function Supheli({ d, setD }) {
   const menuFiyat = new Map((d.urunler || []).map((u) => [u.ad, Number(u.fiyat)]));
-  const dogru = new Set(d.isaretler.filter((i) => i.anahtar.startsWith('dogru:')).map((i) => i.anahtar.slice(6)));
-  const liste = (d.veri.supheli || []).filter((s) => !dogru.has(s.id));
-  const isaretle = async (s) => {
-    await isaretKoy(`dogru:${s.id}`, null);
-    setD((o) => ({ ...o, isaretler: [...o.isaretler, { anahtar: `dogru:${s.id}` }] }));
+  const karar = new Set(d.isaretler.filter((i) => /^(dogru|yanlis):/.test(i.anahtar)).map((i) => i.anahtar.replace(/^(dogru|yanlis):/, '')));
+  const liste = (d.veri.supheli || []).filter((s) => !karar.has(s.id));
+  const [bekle, setBekle] = useState(false);
+  // tur: 'dogru' → hesaplara eklenir; 'yanlis' → raporlara hiç katılmaz (kasa kaydına dokunulmaz)
+  const isaretle = async (satirlar, tur) => {
+    setBekle(true);
+    try {
+      for (const s of satirlar) await isaretKoy(`${tur}:${s.id}`, null);
+      setD((o) => ({ ...o, isaretler: [...o.isaretler, ...satirlar.map((s) => ({ anahtar: `${tur}:${s.id}` }))] }));
+    } finally {
+      setBekle(false);
+    }
   };
   return (
     <div className="by-arac-ic">
-      <p className="by-aciklama"><b>Normal fiyat</b> = o ürünün son 17 haftadaki satış fiyatlarının medyanı (ortanca). Ölçüt: girilen fiyat medyanın 4 katından fazla ve medyandan en az 150 ₺ yüksek. Menüdeki güncel fiyat da karşılaştırma için yanında. Bu satışlar hesaplara katılmıyor. Gerçekten doğruysa "Doğru giriş" de, hesaplara eklensin (Yenile'ye bas). Yanlışsa Veri sayfasından düzelt — bu sayfa satışlara dokunmaz.</p>
+      <p className="by-aciklama"><b>Normal fiyat</b> = o ürünün son 17 haftadaki satış fiyatlarının medyanı (ortanca). Ölçüt: girilen fiyat medyanın 4 katından fazla ve medyandan en az 150 ₺ yüksek. Menüdeki güncel fiyat da karşılaştırma için yanında. <b>Doğru giriş</b>: satış hesaplara eklenir. <b>Yanlış giriş</b>: satış Beyin'de ve Ürün Satışları'nda hiç sayılmaz; kasa kaydı ve gün sonu değişmez.</p>
+      {liste.length > 1 && (
+        <div className="by-satir-btn">
+          <button type="button" className="by-btn" disabled={bekle} onClick={() => isaretle(liste, 'yanlis')}>Hepsi yanlış giriş — raporlara katma</button>
+        </div>
+      )}
       {liste.length === 0 && <div className="by-bos">Şüpheli satış yok.</div>}
       <table className="by-tablo">
         <thead><tr><th>Zaman</th><th>Masa</th><th>Ürün</th><th className="sag">Girilen</th><th className="sag">Medyan</th><th className="sag">Menüde</th><th /></tr></thead>
@@ -136,7 +148,10 @@ function Supheli({ d, setD }) {
               <td className="sag by-kotu-y">{tl2(s.fiyat)}</td>
               <td className="sag">{tl2(s.medyan)}</td>
               <td className="sag">{menuFiyat.has(s.ad) ? tl2(menuFiyat.get(s.ad)) : '—'}</td>
-              <td><button type="button" className="by-btn by-hafif" onClick={() => isaretle(s)}>Doğru giriş</button></td>
+              <td className="by-iki-btn">
+                <button type="button" className="by-btn by-hafif" disabled={bekle} onClick={() => isaretle([s], 'dogru')}>Doğru giriş</button>
+                <button type="button" className="by-btn by-kirmizi-btn" disabled={bekle} onClick={() => isaretle([s], 'yanlis')}>Yanlış giriş</button>
+              </td>
             </tr>
           ))}
         </tbody>

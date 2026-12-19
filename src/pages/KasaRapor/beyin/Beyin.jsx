@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Check, ChevronRight, ChevronDown, Calculator, FlaskConical, ShoppingBasket, Store, Tags, Scale, Link2, StickyNote, Settings2, Eye, EyeOff } from 'lucide-react';
 import { beyinYukle, isaretKoy, sonBeyinVerisi, gunSonuVeriGetir } from './beyinVeri';
-import { modelKur, tespitUret, ozetCumleler, urunHaritasi, grupPerformansi, gordumImza, tl, yuzde, isaretli } from './beyinHesap';
+import { modelKur, tespitUret, ozetKartlari, urunHaritasi, grupPerformansi, gordumImza, tl, yuzde, isaretli } from './beyinHesap';
 import { gunSonuTahmin } from './gunSonu';
 import BeyinArac from './BeyinAraclar';
 import { kategoriKiyas } from './beyinKategori';
@@ -70,7 +70,7 @@ function Nabiz({ n, kapsama, gs }) {
   );
 }
 
-function Kart({ t, onGordum, onAc }) {
+function Kart({ t, onGordum, onAc, onYanlis }) {
   return (
     <article className={`by-kart ${SEVIYE_RENK[t.seviye]}`}>
       <header>
@@ -88,7 +88,12 @@ function Kart({ t, onGordum, onAc }) {
         <button type="button" className="by-btn" onClick={() => onAc(t)}>
           Detay <ChevronRight size={16} />
         </button>
-        {!t.gizli && (
+        {t.anahtar === 'supheli' && t.detay?.liste?.length > 0 && onYanlis && (
+          <button type="button" className="by-btn by-kirmizi-btn" onClick={() => onYanlis(t.detay.liste)} title="Bu satışlar Beyin'de ve Ürün Satışları'nda sayılmaz; kasa kaydı değişmez">
+            Yanlış giriş — raporlara katma
+          </button>
+        )}
+        {!t.gizli && t.anahtar !== 'supheli' && (
           <button type="button" className="by-btn by-hafif" onClick={() => onGordum(t)}>
             <Check size={16} /> Gördüm
           </button>
@@ -107,7 +112,7 @@ function Harita({ harita, onUrun }) {
     { id: 'tas', ad: '🪨 Az satıyor, az kazandırıyor', alt: 'Menüde kalmalı mı?', s: 'by-ht' },
   ];
   return (
-    <section className="by-blok">
+    <section className="by-blok by-harita-blok">
       <h2>Menü haritası <small>son 4 hafta · "çok satıyor" = 4 haftada {Math.round(harita.adetSinir)}+ adet · "iyi kazandırıyor" = kâr oranı {yuzde(harita.marjSinir)}+</small></h2>
       <p className="by-ipucu">Reçetesi olmayan ürünler (çoğu yemek) bu haritada yok.</p>
       <div className="by-harita">
@@ -116,7 +121,7 @@ function Harita({ harita, onUrun }) {
             <b>{k.ad}</b>
             <small>{k.alt}</small>
             <ul>
-              {harita.kutu[k.id].slice(0, 6).map((u) => (
+              {harita.kutu[k.id].map((u) => (
                 <li key={u.ad}>
                   <button type="button" onClick={() => onUrun(u.ad)}>
                     <span>{u.ad}</span>
@@ -124,7 +129,6 @@ function Harita({ harita, onUrun }) {
                   </button>
                 </li>
               ))}
-              {harita.kutu[k.id].length > 6 && <li className="by-dahasi">+{harita.kutu[k.id].length - 6} ürün daha</li>}
               {!harita.kutu[k.id].length && <li className="by-dahasi">—</li>}
             </ul>
           </div>
@@ -137,8 +141,8 @@ function Harita({ harita, onUrun }) {
 function Kategoriler({ satirlar, onAc }) {
   const yt = (n) => (n === null || !Number.isFinite(n) ? '—' : `${n > 0 ? '+' : n < 0 ? '−' : ''}%${Math.round(Math.abs(n) * 100)}`);
   return (
-    <section className="by-blok">
-      <h2>Kategoriler <small>son 4 hafta · birine dokun: kendi içinde değerlendirme</small></h2>
+    <details className="by-blok by-grup">
+      <summary><h2>Kategoriler <small>son 4 hafta · birine dokun: kendi içinde değerlendirme</small></h2></summary>
       <table className="by-gtablo by-kiyas">
         <thead><tr><th>Kategori</th><th className="sag">Ciro</th><th>Ciro payı</th><th className="sag">Brüt kâr</th><th>Kâr payı*</th><th className="sag">Marj</th><th className="sag">Trend</th></tr></thead>
         <tbody>
@@ -156,7 +160,7 @@ function Kategoriler({ satirlar, onAc }) {
         </tbody>
       </table>
       <p className="by-ipucu">* Kâr payı: maliyeti bilinen (ya da tahmini marjı girilen) kategoriler arasındaki pay.</p>
-    </section>
+    </details>
   );
 }
 
@@ -235,7 +239,7 @@ export default function Beyin() {
     const gunAdi = g ? GUN_ADLARI[new Date(`${g[0]}T12:00:00Z`).getUTCDay()] : 'gün';
     return { tahmin, gunAdi };
   }, [gsVeri, model]);
-  const ozet = useMemo(() => (model ? ozetCumleler(model, tespitler) : []), [model, tespitler]);
+  const ozet = useMemo(() => (model ? ozetKartlari(model, tespitler) : []), [model, tespitler]);
   const harita = useMemo(() => (model ? urunHaritasi(model) : null), [model]);
   const kiyas = useMemo(() => (model ? kategoriKiyas(model) : []), [model]);
   const gruplar = useMemo(() => (model ? { menu: grupPerformansi(model, 'menu').sort((a, b) => b.ciro - a.ciro), ek: grupPerformansi(model, 'ek'), malzeme: grupPerformansi(model, 'malzeme') } : null), [model]);
@@ -254,6 +258,15 @@ export default function Beyin() {
     }
   };
   const kartAc = (t) => setArac({ id: 'kart', kart: t });
+  // Şüpheli satışları "yanlış giriş" say: raporlara katılmaz (kasa kaydı ve gün sonu değişmez)
+  const yanlisSay = async (satirlar) => {
+    try {
+      for (const x of satirlar) await isaretKoy(`yanlis:${x.id}`, null);
+      setD((o) => ({ ...o, isaretler: [...o.isaretler, ...satirlar.map((x) => ({ anahtar: `yanlis:${x.id}` }))] }));
+    } catch (e) {
+      setHata(e.message);
+    }
+  };
 
   if (!d) {
     return <div className="by-govde">{hata ? <div className="by-hata">{hata}</div> : <div className="by-bos">İşletmenin beyni düşünüyor…</div>}</div>;
@@ -280,48 +293,47 @@ export default function Beyin() {
 
       <Nabiz n={model.nabiz} kapsama={model.kapsama} gs={gs} />
 
-      <div className="by-iki">
-        <section className="by-blok by-tespitler">
-          <h2>
-            {hepsi ? 'Tüm uyarılar' : 'En önemli uyarılar'} <small>{gorunen.length > ILK_UYARI && !hepsi ? `${ILK_UYARI} / ${gorunen.length}` : gorunen.length}{gizliSayi ? ` · ${gizliSayi} görüldü` : ''}</small>
-          </h2>
-          {liste.length === 0 && <div className="by-bos">Şu an dikkat gerektiren bir şey yok 👌</div>}
-          {liste.map((t) => (
-            <Kart key={t.anahtar} t={t} onGordum={gordum} onAc={kartAc} />
-          ))}
-          <div className="by-alt-btn">
-            {gorunen.length > ILK_UYARI && (
-              <button type="button" className="by-btn" onClick={() => setHepsi((x) => !x)}>
-                {hepsi ? `Sadece ilk ${ILK_UYARI}` : `Tümünü göster (${gorunen.length})`}
-              </button>
-            )}
-            {gizliSayi > 0 && (
-              <button type="button" className="by-btn by-hafif" onClick={() => setGizlileriGoster((x) => !x)}>
-                {gizlileriGoster ? <EyeOff size={16} /> : <Eye size={16} />} {gizlileriGoster ? 'Görülenleri gizle' : 'Görülenleri de göster'}
-              </button>
-            )}
+      <section className="by-ozet-kartlar">
+        {ozet.map((k, i) => (
+          <div key={i} className={`by-ozet-kart by-ozet-${k.renk}`}>
+            <span className="by-ozet-ikon">{k.ikon}</span>
+            <div>
+              <b>{k.baslik}</b>
+              <small>{k.alt}</small>
+            </div>
           </div>
-        </section>
+        ))}
+      </section>
 
-        <div className="by-sag">
-          <section className="by-blok by-ozet">
-            <h2>Haftanın özeti</h2>
-            <ol>
-              {ozet.map((c, i) => (
-                <li key={i}>{c}</li>
-              ))}
-            </ol>
-          </section>
-          <GrupTablo baslik="Menü performansı" alt="ana ürünler · ciroya göre · son 4 hafta" liste={gruplar.menu} onUrun={(u) => setArac({ id: 'urun', urun: u })} acik />
-          <Harita harita={harita} onUrun={(u) => setArac({ id: 'urun', urun: u })} />
+      <section className="by-blok by-tespitler">
+        <h2>
+          {hepsi ? 'Tüm uyarılar' : 'En önemli uyarılar'} <small>{gorunen.length > ILK_UYARI && !hepsi ? `${ILK_UYARI} / ${gorunen.length}` : gorunen.length}{gizliSayi ? ` · ${gizliSayi} görüldü` : ''}</small>
+        </h2>
+        {liste.length === 0 && <div className="by-bos">Şu an dikkat gerektiren bir şey yok 👌</div>}
+        <div className="by-kartlar">
+          {liste.map((t) => (
+            <Kart key={t.anahtar} t={t} onGordum={gordum} onAc={kartAc} onYanlis={yanlisSay} />
+          ))}
         </div>
-      </div>
+        <div className="by-alt-btn">
+          {gorunen.length > ILK_UYARI && (
+            <button type="button" className="by-btn" onClick={() => setHepsi((x) => !x)}>
+              {hepsi ? `Sadece ilk ${ILK_UYARI}` : `Tümünü göster (${gorunen.length})`}
+            </button>
+          )}
+          {gizliSayi > 0 && (
+            <button type="button" className="by-btn by-hafif" onClick={() => setGizlileriGoster((x) => !x)}>
+              {gizlileriGoster ? <EyeOff size={16} /> : <Eye size={16} />} {gizlileriGoster ? 'Görülenleri gizle' : 'Görülenleri de göster'}
+            </button>
+          )}
+        </div>
+      </section>
 
-      <div className="by-iki by-iki-esit">
-        <GrupTablo baslik="Yan ürünler" alt="içecekler, kahvaltılıklar, site ekstraları" liste={gruplar.ek} onUrun={(u) => setArac({ id: 'urun', urun: u })} />
-        <GrupTablo baslik="Sandviç malzemeleri" alt="ekmek ve sandviç içi kalemler" liste={gruplar.malzeme} onUrun={(u) => setArac({ id: 'urun', urun: u })} />
-      </div>
+      <Harita harita={harita} onUrun={(u) => setArac({ id: 'urun', urun: u })} />
 
+      <GrupTablo baslik="Menü performansı" alt="ana ürünler · son 4 hafta" liste={gruplar.menu} onUrun={(u) => setArac({ id: 'urun', urun: u })} />
+      <GrupTablo baslik="Yan ürünler" alt="içecekler, kahvaltılıklar, site ekstraları" liste={gruplar.ek} onUrun={(u) => setArac({ id: 'urun', urun: u })} />
+      <GrupTablo baslik="Sandviç malzemeleri" alt="ekmek ve sandviç içi kalemler" liste={gruplar.malzeme} onUrun={(u) => setArac({ id: 'urun', urun: u })} />
       <Kategoriler satirlar={kiyas} onAc={(k) => setArac({ id: 'kategori', k })} />
 
       <section className="by-blok">

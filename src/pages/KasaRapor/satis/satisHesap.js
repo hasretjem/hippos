@@ -109,6 +109,11 @@ function guzelAd(s) {
   return t.charAt(0).toLocaleUpperCase('tr') + t.slice(1);
 }
 
+// Tek tek görünüm: her ürün kasadaki adıyla kendi satırında
+export function tekBul(ad, kategori) {
+  return { key: `u:${adNorm(ad)}|${kategori || ''}`, ad: String(ad || '').normalize('NFC').replace(/i\u0307/g, 'i').trim(), oncelik: 0 };
+}
+
 export function aileBul(ad, kategori, motor) {
   const k = kategori || '';
   if (k === 'SOĞUK SANDVİÇ' && /ekmek/i.test(ad)) {
@@ -129,7 +134,7 @@ export const ekMi = (ad, ak) => /ekstra/i.test(ad) || ak === 'Ekstralar' || EK_A
 
 // ---------- ana hesap ----------
 // satirlar: sunucu satırları; secili: Set(kategori) (boş = tümü)
-export function satisOzeti(satirlar, motor, { bas, bit, secili }) {
+export function satisOzeti(satirlar, motor, { bas, bit, secili, gruplu = true }) {
   const aileler = new Map();
   const kanallar = new Map();
   const t = { adet: 0, ciro: 0, liste: 0, kar: 0, mc: 0, bayrak: 0 };
@@ -144,7 +149,7 @@ export function satisOzeti(satirlar, motor, { bas, bit, secili }) {
     const paket = kanal === 'paket' || kanal === 'online';
     const mal = b ? a * (b.birim + (paket ? b.paketEk : 0)) : null;
     const kar = mal === null ? 0 : c - mal;
-    const fa = aileBul(ad, k, motor);
+    const fa = gruplu ? aileBul(ad, k, motor) : tekBul(ad, k);
     let x = aileler.get(fa.key);
     if (!x) {
       x = { key: fa.key, ad: fa.ad, oncelik: fa.oncelik, adet: 0, ciro: 0, liste: 0, kar: 0, mc: 0, bayrak: 0, uyeler: new Map(), gunluk: new Map(), kanal: new Map(), ek: true, kategoriler: new Set() };
@@ -224,7 +229,7 @@ export function satisOzeti(satirlar, motor, { bas, bit, secili }) {
 }
 
 // Seçilen dönemde hiç satılmamış, satışta olan menü ürünleri (aile bazında)
-export function satilmayanlar(ozet, motor, secili) {
+export function satilmayanlar(ozet, motor, secili, gruplu = true) {
   if (!motor) return [];
   const satilan = new Set(ozet.aileler.map((x) => x.key));
   const sonuc = new Map();
@@ -233,7 +238,7 @@ export function satilmayanlar(ozet, motor, secili) {
     if (u.k === 'Hazır Notlar') continue;
     if (secili && secili.size && !secili.has(u.k)) continue;
     if (ekMi(u.ad, u.ak)) continue;
-    const fa = aileBul(u.ad, u.k, motor);
+    const fa = gruplu ? aileBul(u.ad, u.k, motor) : tekBul(u.ad, u.k);
     if (satilan.has(fa.key) || sonuc.has(fa.key)) continue;
     sonuc.set(fa.key, { ad: fa.ad, k: u.k });
   }
