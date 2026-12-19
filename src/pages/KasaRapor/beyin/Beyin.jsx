@@ -27,10 +27,17 @@ const ILK_UYARI = 3;
 const SEVIYE_RENK = { kirmizi: 'by-k', turuncu: 'by-t', sari: 'by-s', yesil: 'by-y', mavi: 'by-m' };
 const SEVIYE_IKON = { kirmizi: '🔴', turuncu: '🟠', sari: '🟡', yesil: '🟢', mavi: '🔵' };
 
+// Geçen haftanın aynı günüyle kıyas: ▲/▼ yüzde (yeşil/kırmızı)
+function FarkYuzde({ simdi, once }) {
+  if (!(once > 0)) return null;
+  const f = (simdi - once) / once;
+  const sinif = f >= 0.03 ? 'by-iyi' : f <= -0.03 ? 'by-kotu' : 'by-notr';
+  return <em className={`by-fark ${sinif}`}>{Math.abs(f) < 0.005 ? 'aynı' : `${f >= 0 ? '▲' : '▼'} %${Math.round(Math.abs(f) * 100)}`}</em>;
+}
+
 function Nabiz({ n, kapsama, gs }) {
-  const fark = n.fark;
-  const sinif = fark === null ? 'by-notr' : fark >= 0.03 ? 'by-iyi' : fark <= -0.03 ? 'by-kotu' : 'by-notr';
   const t = gs && gs.tahmin;
+  const gecen = gs && gs.gunAdi ? `geçen ${gs.gunAdi}` : 'geçen hafta';
   return (
     <section className="by-nabiz">
       <div className="by-rakam">
@@ -38,14 +45,15 @@ function Nabiz({ n, kapsama, gs }) {
         <b>{tl(n.ciro)}</b>
         <small>
           saat {n.saat} itibarıyla
-          {fark !== null && <> · <em className={`by-fark ${sinif}`}>{fark >= 0 ? '▲' : '▼'} %{Math.round(Math.abs(fark) * 100)}</em> geçen haftanın aynı saatine göre</>}
+          {n.gecenCiro > 0 && <> · <FarkYuzde simdi={n.ciro} once={n.gecenCiro} /> · {gecen} bu saatte {tl(n.gecenCiro)}</>}
         </small>
       </div>
       <div className="by-rakam">
         <span>BUGÜN TAHMİNİ KÂR</span>
         <b>{tl(n.kar)}</b>
         <small title="Kâr, reçetesi olan ürünlerin satış − malzeme maliyetinden hesaplanır; reçetesi olmayanlar (çoğu yemek) kategori ortalamasıyla tahmin edilir.">
-          satış − malzeme maliyeti · reçetesi olan satışlar %{Math.round(kapsama.hesapOran * 100)}
+          {n.gecenKar > 0 ? <><FarkYuzde simdi={n.kar} once={n.gecenKar} /> · {gecen} bu saatte {tl(n.gecenKar)}</> : 'satış − malzeme maliyeti'}
+          {' · '}reçetesi olan satışlar %{Math.round(kapsama.hesapOran * 100)}
         </small>
       </div>
       <div className="by-rakam by-tahmin">
@@ -58,6 +66,11 @@ function Nabiz({ n, kapsama, gs }) {
                 ? 'Bu saatte normalde gün bitmiş oluyor.'
                 : `büyük ihtimalle ${tl(t.alt)} – ${tl(t.ust)} arası · son ${t.gunSayisi} ${gs.gunAdi}'ye göre`}
             </small>
+            {gs.gecenToplam > 0 && (
+              <small>
+                <FarkYuzde simdi={t.tahmin} once={gs.gecenToplam} /> · {gecen} gün sonu {tl(gs.gecenToplam)}
+              </small>
+            )}
           </>
         ) : (
           <>
@@ -237,7 +250,7 @@ export default function Beyin() {
     const tahmin = gunSonuTahmin(bugunCiro, gsVeri.gunler || []);
     const g = (gsVeri.gunler || [])[0];
     const gunAdi = g ? GUN_ADLARI[new Date(`${g[0]}T12:00:00Z`).getUTCDay()] : 'gün';
-    return { tahmin, gunAdi };
+    return { tahmin, gunAdi, gecenToplam: g ? Number(g[2]) || 0 : 0 };
   }, [gsVeri, model]);
   const ozet = useMemo(() => (model ? ozetKartlari(model, tespitler) : []), [model, tespitler]);
   const harita = useMemo(() => (model ? urunHaritasi(model) : null), [model]);
