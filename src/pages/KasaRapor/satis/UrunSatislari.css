@@ -127,3 +127,6 @@
 .us-anahtar { display: inline-flex; border: 2px solid #1f2326; border-radius: 12px; overflow: hidden; }
 .us-anahtar button { border: 0; background: #fff; color: #1f2326 !important; font-weight: 800; font-size: 15px; padding: 8px 14px; min-height: 42px; cursor: pointer; }
 .us-anahtar button.on { background: #1f2326; color: #fff !important; }
+/* Kasa & Rapor ekrana sabit: bu sekme kendi içinde kayar, liste menü çubuğunun altında kalmaz */
+.us-govde { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-bottom: 40px !important; }
+@media (max-width: 900px) { .us-govde { flex: 0 0 auto; overflow: visible; padding-bottom: 110px !important; } }
