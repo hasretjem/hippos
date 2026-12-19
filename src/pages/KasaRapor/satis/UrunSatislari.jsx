@@ -144,7 +144,7 @@ function UrunPenceresi({ aile, ar, motor, satirlar, degisiklikler, onKapat }) {
                       <td>{tarihKisa(z.gun)}</td>
                       <td>{z.ad}</td>
                       <td className="sag"><b>{tl2(z.eski)} → {tl2(z.yeni)}</b>{z.yuzde !== null && <small className={z.yuzde > 0 ? 'us-kotu' : 'us-iyi'}>{z.yuzde > 0 ? '+' : ''}{Math.round(z.yuzde * 100)}%</small>}</td>
-                      <td className="sag">{z.onceOrt !== null && z.sonraOrt !== null ? `${z.onceOrt.toFixed(1)} → ${z.sonraOrt.toFixed(1)} adet/gün` : <span className="us-soluk">yeterli gün yok</span>}</td>
+                      <td className="sag">{z.onceOrt !== null && z.sonraOrt !== null ? `${z.onceOrt.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} → ${z.sonraOrt.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} adet/gün` : <span className="us-soluk">yeterli gün yok</span>}</td>
                     </tr>
                   ))}
                 </tbody>
