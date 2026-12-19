@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarDays, ChevronDown, ChevronRight, Download, Image as ImageIcon, RefreshCw, Search, X } from 'lucide-react';
 import { maliyetMotoru, maliyetSerisiGetir, bayrakYazi, adNorm } from '../maliyetMotoru';
@@ -249,16 +249,30 @@ export default function UrunSatislari() {
   const olmayanlar = useMemo(() => satilmayanlar(oz, motor, secili, gruplu), [oz, motor, secili, gruplu]);
   const malz = useMemo(() => malzemeTuketimi(s, kullanim, { bas: ar.bas, bit: ar.bit, secili }), [s, kullanim, ar, secili]);
 
-  const kategoriler = useMemo(() => {
-    const set = new Set();
-    for (const r of s) if (r[0] >= ar.bas && r[0] <= ar.bit) set.add(r[2]);
-    return [...set].sort((a, b) => (KATEGORI_SIRA.indexOf(a) + 1 || 99) - (KATEGORI_SIRA.indexOf(b) + 1 || 99));
+  // Kategoriler her zaman görünür (o gün satışı olmasa da); yanında seçilen günlerdeki adet
+  const katAdet = useMemo(() => {
+    const m = new Map(KATEGORI_SIRA.map((k) => [k, 0]));
+    for (const r of s) if (r[0] >= ar.bas && r[0] <= ar.bit && r[2] !== 'Hazır Notlar') m.set(r[2], (m.get(r[2]) || 0) + Number(r[5] || 0));
+    return m;
   }, [s, ar]);
+  const kategoriler = useMemo(() => [...katAdet.keys()].sort((a, b) => (KATEGORI_SIRA.indexOf(a) + 1 || 99) - (KATEGORI_SIRA.indexOf(b) + 1 || 99)), [katAdet]);
   const katDegistir = (k) => setSecili((o) => { const y = new Set(o); if (y.has(k)) y.delete(k); else y.add(k); return y; });
 
   const q = adNorm(arama);
   const eslesir = (x) => !q || adNorm(x.ad).includes(q) || x.uyeler.some((u) => adNorm(u.ad).includes(q));
   const anaListe = oz.aileler.filter((x) => !x.ek && eslesir(x));
+  // Yönetim Paneli'ndeki gibi: kategori kategori, her bölümde en çok satılan üstte, hepsi görünür
+  const bolumler = useMemo(() => {
+    const m = new Map();
+    for (const x of anaListe) {
+      const k = x.kategoriler[0] || 'Diğer';
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push(x);
+    }
+    return [...m.entries()]
+      .sort((a, b) => (KATEGORI_SIRA.indexOf(a[0]) + 1 || 99) - (KATEGORI_SIRA.indexOf(b[0]) + 1 || 99))
+      .map(([k, l]) => ({ k, liste: [...l].sort((p, r) => r.adet - p.adet || r.ciro - p.ciro), adet: l.reduce((t, x) => t + x.adet, 0), ciro: l.reduce((t, x) => t + x.ciro, 0) }));
+  }, [anaListe]);
   const ekListe = oz.aileler.filter((x) => x.ek && eslesir(x));
   const acik = acikAile ? oz.aileler.find((x) => x.key === acikAile) : null;
   const t = oz.toplam;
@@ -318,7 +332,9 @@ export default function UrunSatislari() {
         <div className="us-kategoriler">
           <button type="button" className={secili.size === 0 ? 'on' : ''} onClick={() => setSecili(new Set())}>Tümü</button>
           {kategoriler.map((k) => (
-            <button key={k} type="button" className={secili.has(k) ? 'on' : ''} onClick={() => katDegistir(k)}>{katAdi(k)}</button>
+            <button key={k} type="button" className={`${secili.has(k) ? 'on' : ''} ${katAdet.get(k) ? '' : 'us-sifir'}`} onClick={() => katDegistir(k)}>
+              {katAdi(k)} <small>{adetY(katAdet.get(k) || 0)}</small>
+            </button>
           ))}
         </div>
       </section>
@@ -362,7 +378,7 @@ export default function UrunSatislari() {
 
           <section className="us-blok">
             <div className="us-liste-bas">
-              <h2>Ürünler <small>{anaListe.length} ürün · en çok ciro yapan üstte · dokun: ayrıntı</small></h2>
+              <h2>Satılan ürünler <small>{anaListe.length} ürün · her bölümde en çok satılan üstte · dokun: ayrıntı</small></h2>
               <div className="us-anahtar us-png-yok" role="group" aria-label="Görünüm">
                 <button type="button" className={!gruplu ? 'on' : ''} onClick={() => grupluDegistir(false)}>Tek tek</button>
                 <button type="button" className={gruplu ? 'on' : ''} onClick={() => grupluDegistir(true)}>Gruplu</button>
@@ -381,22 +397,37 @@ export default function UrunSatislari() {
                 </thead>
                 <tbody>
                   {anaListe.length === 0 && <tr><td colSpan={4} className="us-bos">Bu seçimde satış yok</td></tr>}
-                  {anaListe.map((x) => {
-                    const o = oncMap.get(x.key);
-                    return (
-                      <tr key={x.key} className={`${x.azSatan ? 'us-az' : ''}`} onClick={() => setAcikAile(x.key)}>
-                        <td>
-                          <b>{x.cokSatan && <i className="us-nokta" title="Cironun %80'ini getiren ürünlerden" />}{x.ad}</b>
-                          <small>{x.kategoriler.map(katAdi).join(', ')}{x.uyeler.length > 1 ? ` · ${x.uyeler.length} çeşit` : ''}{!gruplu && x.uyeler[0]?.ak ? ` · ${x.uyeler[0].ak}` : ''}</small>
-                        </td>
-                        <td className="sag"><b>{adetY(x.adet)}</b><Fark simdi={x.adet} once={o ? o.adet : 0} /></td>
-                        <td className="sag">{tl(x.ciro)}</td>
-                        <td className="sag">
-                          {x.mc ? <><b>{yuzdeY(x.marj)}</b><small>{tl(x.kar)}{x.kapsam < 0.98 ? ' · kısmi' : ''}</small></> : <span className="us-soluk">reçete yok</span>}
+                  {bolumler.map((b) => (
+                    <Fragment key={b.k}>
+                      <tr className="us-bolum">
+                        <td colSpan={4}>
+                          <b>{katAdi(b.k)} — en çok satılanlar</b>
+                          <small>{adetY(b.adet)} adet · {tl(b.ciro)}</small>
                         </td>
                       </tr>
-                    );
-                  })}
+                      {b.liste.map((x, i) => {
+                        const o = oncMap.get(x.key);
+                        return (
+                          <tr key={x.key} className={`${x.azSatan ? 'us-az' : ''}`} onClick={() => setAcikAile(x.key)}>
+                            <td>
+                              <div className="us-sirali">
+                                <span className="us-sira">{i + 1}</span>
+                                <div>
+                                  <b>{x.cokSatan && <i className="us-nokta" title="Cironun %80'ini getiren ürünlerden" />}{x.ad}</b>
+                                  <small>{x.uyeler.length > 1 ? `${x.uyeler.length} çeşit · ${x.kategoriler.map(katAdi).join(', ')}` : x.uyeler[0]?.ak || ''}</small>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="sag"><b>{adetY(x.adet)} adet</b><Fark simdi={x.adet} once={o ? o.adet : 0} /></td>
+                            <td className="sag">{tl(x.ciro)}</td>
+                            <td className="sag">
+                              {x.mc ? <><b>{yuzdeY(x.marj)}</b><small>{tl(x.kar)}{x.kapsam < 0.98 ? ' · kısmi' : ''}</small></> : <span className="us-soluk">reçete yok</span>}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </Fragment>
+                  ))}
                 </tbody>
               </table>
             </div>

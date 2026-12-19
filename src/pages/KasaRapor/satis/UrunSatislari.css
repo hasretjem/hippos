@@ -130,3 +130,12 @@
 /* Kasa & Rapor ekrana sabit: bu sekme kendi içinde kayar, liste menü çubuğunun altında kalmaz */
 .us-govde { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-bottom: 40px !important; }
 @media (max-width: 900px) { .us-govde { flex: 0 0 auto; overflow: visible; padding-bottom: 110px !important; } }
+/* Yönetim Paneli'ndeki gibi bölümlü liste */
+.us-bolum td { background: #f8f9fa; padding: 12px 8px 8px !important; border-bottom: 2px solid #e9ecef !important; cursor: default; }
+.us-bolum b { font-size: 18px !important; font-weight: 900; color: #e94f37 !important; }
+.us-bolum small { display: inline !important; margin-left: 10px; font-size: 13px !important; color: #868e96 !important; }
+.us-ana tbody tr.us-bolum:hover { background: #f8f9fa; }
+.us-sirali { display: flex; align-items: center; gap: 10px; }
+.us-sira { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%; background: #ebfbee; color: #2b8a3e !important; font-weight: 900; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; }
+.us-kategoriler button small { font-size: 12px; font-weight: 800; opacity: .7; }
+.us-kategoriler button.us-sifir { color: #adb5bd !important; border-style: dashed; }
