@@ -2,7 +2,7 @@
 // Ayrıca kasadaki ürünler değişince web menüsünü (birkaç saniye bekleyip) yeniden yayınlar.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { webAktif, webAyarKaydet, webAyarlar, webBekleyenler, webKarar, webMenuOku, webMenuYayinla, webPaketAc, webSustur } from './webApi';
-import { bugunTarih, kahvaltiFiyatSirasi, siparisFirindakiEkmekler, siparisiKalemlereCevir, siparisNotu, sandvicMalzemesiMi, sandvicMalzemeAdi, siparisTukenenler, stokAnahtari, tukendiId, tukendiKalan, tukendiMi, webMenuOlustur } from './webMenu';
+import { bugunTarih, kahvaltiFiyatSirasi, siparisFirindakiEkmekler, siparisiKalemlereCevir, siparisNotu, malzemeEsleri, siparisTukenenler, stokAnahtari, tukendiId, tukendiKalan, tukendiMi, webMenuOlustur } from './webMenu';
 import { olYukle } from '../pages/OnlineSiparis/olVeri';
 import { supabase } from '../services/supabase';
 import { rowToProduct } from '../hooks/useHipposData';
@@ -114,10 +114,12 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
   urunlerRef.current = products;
   const esIdleri = (p) => {
     const id = tukendiId(p);
-    if (!sandvicMalzemesiMi(p)) return [id];
-    const ad = sandvicMalzemeAdi(p);
-    const esler = (urunlerRef.current || []).filter((x) => x.id !== p.id && sandvicMalzemesiMi(x) && x.altKategori !== p.altKategori && sandvicMalzemeAdi(x) === ad);
-    return [id, ...esler.map(tukendiId)];
+    // Sandviç malzemesi Büyük ↔ Küçük ve kahvaltı (Kendi Tabağını Yap) malzemesiyle birlikte (ekmekler hariç)
+    const liste = urunlerRef.current || [];
+    const grup = new Map();
+    malzemeEsleri(p, liste).forEach((x) => { grup.set(String(x.id), x); malzemeEsleri(x, liste).forEach((y) => grup.set(String(y.id), y)); });
+    grup.delete(String(p.id));
+    return [id, ...[...grup.values()].map(tukendiId)];
   };
   const tkKaydet = (a, idler, durum, dk) => {
     if (Array.isArray(idler)) { let s = a; idler.forEach((i) => { s = tkKaydetTek(s, i, durum, dk); }); return s; }

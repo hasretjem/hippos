@@ -331,6 +331,23 @@ export function tukendiKalan(ayarlar, p) {
 // Soğuk Sandviç malzemesi (Büyük/Küçük Sandviç içinde, ekmek değil): Büyük ve Küçük taraf aynı adla eşleşir
 export const sandvicMalzemesiMi = (p) => !!p && p.kategori === 'SOĞUK SANDVİÇ' && /^(BÜYÜK|Küçük) Sandviç$/i.test(p.altKategori || '') && !/ekmek/i.test(p.ad || '');
 export const sandvicMalzemeAdi = (p) => String(p?.satisAdi || p?.ad || '').trim().toLocaleLowerCase('tr');
+// Kahvaltı › Kahvaltı Çeşitleri malzemesi (Kendi Tabağını Yap) — tabaklar (köpük/porselen) hariç
+export const kahvaltiMalzemesiMi = (p) => !!p && p.kategori === 'KAHVALTI' && p.altKategori === 'Kahvaltı Çeşitleri' && !/tabak/i.test(p.ad || '');
+// Eşleşme adı: parantez içi (Dilim, 1 Tutam…) atılır, küçük harf
+export const ortakMalzemeAdi = (p) => noktaTemizle(String(p?.satisAdi || p?.ad || '').replace(/\(.*?\)/g, ' ')).toLocaleLowerCase('tr');
+// Aynı malzemenin eşleri: sandviçte Büyük ↔ Küçük, ayrıca sandviç ↔ kahvaltı malzemesi (kahvaltıdakiler kendi arasında eşleşmez).
+// Birinde tükendi / hızlı stok olunca hepsi birlikte kapanır, aynı stoktan düşer.
+export function malzemeEsleri(p, products = []) {
+  const sandvic = sandvicMalzemesiMi(p);
+  if (!sandvic && !kahvaltiMalzemesiMi(p)) return [];
+  const ad = ortakMalzemeAdi(p);
+  if (!ad) return [];
+  return products.filter((x) => {
+    if (x.id === p.id || ortakMalzemeAdi(x) !== ad) return false;
+    if (sandvicMalzemesiMi(x)) return !sandvic || x.altKategori !== p.altKategori;
+    return sandvic && kahvaltiMalzemesiMi(x);
+  });
+}
 // Kasadaki ekmek ürünleri (Soğuk Sandviç › Büyük/Küçük Sandviç içindeki "… Ekmek"): süreli tükendi verilebilir
 export const ekmekUrunuMu = (p) => !!p && p.kategori === 'SOĞUK SANDVİÇ' && /^(BÜYÜK|Küçük) Sandviç$/i.test(p.altKategori || '') && /ekmek/i.test(p.ad || '') && !/menü/i.test(p.ad || '');
 
@@ -338,9 +355,12 @@ export const ekmekUrunuMu = (p) => !!p && p.kategori === 'SOĞUK SANDVİÇ' && /
 // Soğuk Sandviç malzemesi Büyük/Küçük tarafta ayrı ürün ama tek stok: anahtar eşlerin en küçük id'si
 export function stokAnahtari(p, products = []) {
   if (!p) return null;
-  if (!sandvicMalzemesiMi(p)) return String(p.id);
-  const ad = sandvicMalzemeAdi(p);
-  const idler = [p, ...products.filter((x) => x.id !== p.id && sandvicMalzemesiMi(x) && x.altKategori !== p.altKategori && sandvicMalzemeAdi(x) === ad)].map((x) => String(x.id));
+  const esler = malzemeEsleri(p, products);
+  if (!esler.length) return String(p.id);
+  // Grup her üründen bakınca aynı olsun: eşlerin eşleri de katılır (kahvaltı → büyük → küçük)
+  const grup = new Map([[String(p.id), p]]);
+  esler.forEach((x) => { grup.set(String(x.id), x); malzemeEsleri(x, products).forEach((y) => grup.set(String(y.id), y)); });
+  const idler = [...grup.keys()];
   return idler.sort((a, b) => (Number(a) - Number(b)) || a.localeCompare(b))[0];
 }
 
