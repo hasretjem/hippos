@@ -1,6 +1,7 @@
 // İşletmenin Beyni — Supabase okuma/yazma. Satış, cari ve muhasebe tablolarına HİÇ yazmaz:
 // yazdığı tek yerler bu sayfanın kendi beyin_* tablolarıdır.
 import { supabase } from '../../../services/supabase';
+import { maliyetSerisiGetir } from '../maliyetMotoru';
 
 // Ana rapor hesabı (beyin_veri, son 17 haftanın tüm satışları) canlı çağrılınca Supabase'in 3 sn sınırına
 // takılabiliyor. Bu yüzden pg_cron her dakika (gece 10 dk'da bir) hesaplayıp beyin_onbellek'e yazar; sayfa onu okur.
@@ -54,7 +55,7 @@ export async function beyinYukle() {
 }
 
 async function beyinYukleHam() {
-  const [veri, malz, sand, par, esl, ayar, isaret, notlar, deney, alim, fiyatGec, sandvic, urunler] = await Promise.all([
+  const [veri, malz, sand, par, esl, ayar, isaret, notlar, deney, alim, fiyatGec, sandvic, urunler, seri] = await Promise.all([
     anaVeriGetir(),
     supabase.from('ol_malzemeler').select('id, ad, birim_adi, birim_gram, fiyat_turu, fiyat, tur').order('sira'),
     supabase.from('ol_sandvicler').select('id, ad, normal, buyuk'),
@@ -68,6 +69,8 @@ async function beyinYukleHam() {
     supabase.from('beyin_fiyat_gecmisi').select('*').order('zaman', { ascending: false }).limit(200),
     supabase.rpc('beyin_sandvic', { p_hafta: 17 }),
     supabase.from('products').select('ad, fiyat, kategori'),
+    // Tek kaynak maliyet (Reçeteler / fatura, tarihli). Gelmezse sayfa eski hesapla açılır.
+    maliyetSerisiGetir().catch(() => null),
   ]);
   return {
     veri: kontrol(veri),
@@ -83,7 +86,13 @@ async function beyinYukleHam() {
     fiyatGecmisi: kontrol(fiyatGec) || [],
     sandvic: kontrol(sandvic) || { fis: [], kalem: [] },
     urunler: kontrol(urunler) || [],
+    maliyetSerisi: seri,
   };
+}
+
+// Gün sonu tahmini için son aynı günlerin saatlik toplamları (hafif sorgu, dakikada bir çağrılabilir)
+export async function gunSonuVeriGetir() {
+  return kontrol(await supabase.rpc('gun_sonu_veri'));
 }
 
 export async function isaretKoy(anahtar, imza) {

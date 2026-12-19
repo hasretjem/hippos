@@ -1,5 +1,8 @@
+import { maliyetMotoru } from '../maliyetMotoru';
 // İşletmenin Beyni — saf hesaplar (ekrandan bağımsız, Node'da test edilebilir).
-// Maliyetler Online Sipariş malzeme listesindeki kg fiyatı ve gramajlardan gelir; ürün → malzeme eşleştirmesi beyin_eslestirme'de.
+// Maliyetler TEK KAYNAKTAN gelir: Reçeteler (fatura fiyatları). Her satış, satış haftasının sonundaki (bu hafta için
+// bugünkü) fatura fiyatıyla hesaplanır — bkz. ../maliyetMotoru.js. Online Sipariş eşleştirmesi yalnızca kalem
+// açıklaması ve araçlar için tutulur; o malzemelerin fiyatları da artık faturadan beslenir.
 // "Son 4 hafta" = son 4 TAMAMLANMIŞ hafta (Pazartesi–Pazar). Aylık rakamlar = son 4 hafta × 30/28.
 
 export const AYLIK = 30 / 28;
@@ -89,8 +92,36 @@ export function modelKur(d) {
   const simdi = String(v.simdi || new Date().toISOString()).slice(0, 19);
   const bugun = simdi.slice(0, 10);
   const buHafta = haftaBasi(bugun);
-  const maliyet = maliyetHaritasi(d.eslestirme, d.malzemeler, d.sandvicler);
+  const olMaliyet = maliyetHaritasi(d.eslestirme, d.malzemeler, d.sandvicler);
   const malzMap = new Map(d.malzemeler.map((m) => [Number(m.id), m]));
+  // Tek kaynak: Reçeteler / fatura fiyatları (tarihli). Seri yüklenemezse eski eşleştirme hesabı kullanılır.
+  const motor = d.maliyetSerisi ? maliyetMotoru(d.maliyetSerisi) : null;
+  const maliyet = new Map();
+  if (motor) {
+    const adlar = new Set();
+    for (const r of v.haftalik || []) adlar.add(r.u);
+    for (const r of v.bugun || []) adlar.add(r.u);
+    for (const r of v.kanal || []) adlar.add(r.u);
+    for (const k of (d.sandvic && d.sandvic.kalem) || []) adlar.add(k.u);
+    for (const ad of adlar) {
+      const b = motor.bugunkuBirim(ad);
+      if (!b) continue;
+      const eski = olMaliyet.get(ad);
+      maliyet.set(ad, { birim: b.birim, kalemler: eski ? eski.kalemler : [], kaynak: 'fatura', sabit: null, bayrak: b.bayrak });
+    }
+  } else {
+    olMaliyet.forEach((x, ad) => maliyet.set(ad, x));
+  }
+  // Bir haftanın satışının birim maliyeti: o haftanın son günündeki (bu hafta için bugünkü) fatura fiyatıyla
+  const birimH = (ad, h) => {
+    if (motor && h) {
+      const son = gunEkle(h, 6);
+      const b = motor.birimAt(ad, son < bugun ? son : bugun);
+      if (b) return b.birim;
+    }
+    const m = maliyet.get(ad);
+    return m ? m.birim : 0;
+  };
 
   // Tamamlanmış haftalar (eskiden yeniye)
   const haftaSet = new Set((v.haftalik || []).map((r) => r.h));
@@ -118,7 +149,7 @@ export function modelKur(d) {
     const mal = maliyet.get(u.ad) || null;
     const fiyat = s.a ? s.c / s.a : null;
     const birim = mal ? mal.birim : null;
-    const kar = mal ? s.c - s.a * birim : null;
+    const kar = mal ? son4.reduce((t, h) => { const x = u.hafta.get(h); return x ? t + x.c - x.a * birimH(u.ad, h) : t; }, 0) : null;
     urunListe.push({
       ad: u.ad,
       k: u.k,
@@ -155,7 +186,7 @@ export function modelKur(d) {
       x.c += Number(k.c);
       const mal = maliyet.get(k.u);
       if (mal) {
-        x.mal += Number(k.a) * mal.birim;
+        x.mal += Number(k.a) * birimH(k.u, k.h);
         x.mc += Number(k.c);
       }
       if (son4.includes(k.h)) {
@@ -217,7 +248,7 @@ export function modelKur(d) {
     x.a += Number(r.a);
     if (mal) {
       x.mc += Number(r.c);
-      x.kar += Number(r.c) - Number(r.a) * mal.birim;
+      x.kar += Number(r.c) - Number(r.a) * birimH(r.u, r.h);
     }
     k.hafta.set(r.h, x);
   }
@@ -244,9 +275,9 @@ export function modelKur(d) {
     return x && x.marj !== null && x.kapsama >= 0.3 ? x.marj : null;
   };
   // Bir ciro parçasının tahmini kârı: maliyeti bilinen ürün → gerçek; bilinmeyen → kategorinin marjı (yoksa hesaba katılmaz)
-  const tahminiKar = (u, k, a, c) => {
+  const tahminiKar = (u, k, a, c, h) => {
     const mal = maliyet.get(u);
-    if (mal) return c - a * mal.birim;
+    if (mal) return c - a * (h ? birimH(u, h) : mal.birim);
     const m = katMarj(k);
     return m === null ? 0 : c * m;
   };
@@ -301,7 +332,7 @@ export function modelKur(d) {
   const haftaToplam = haftalar.concat(haftaSet.has(buHafta) ? [buHafta] : []).map((h) => {
     let c = 0;
     let kar = 0;
-    for (const r of v.haftalik || []) if (r.h === h) { c += Number(r.c); kar += tahminiKar(r.u, r.k, Number(r.a), Number(r.c)); }
+    for (const r of v.haftalik || []) if (r.h === h) { c += Number(r.c); kar += tahminiKar(r.u, r.k, Number(r.a), Number(r.c), h); }
     return { h, c, kar };
   });
 
@@ -340,7 +371,7 @@ export function modelKur(d) {
   const ay = { ciro: ayCiro, kar: ayKar, ayGun, gecenGun, kalanGun: ayGun - gecenGun };
 
   const aralik = son4.length ? `${tarihKisa(son4[0])}–${tarihKisa(gunEkle(son4[son4.length - 1], 6))}` : '';
-  return { aralik, grupOf, sandvicler, menuListe, simdi, bugun, buHafta, haftalar, son4, onceki8, maliyet, malzMap, urunListe, urunMap, kategoriler, katMarj, genelMarj, tahminiKar, haftaToplam, nabiz, ay, gunlukKar, kapsama, veri: v, d };
+  return { aralik, grupOf, sandvicler, menuListe, simdi, bugun, buHafta, haftalar, son4, onceki8, maliyet, birimH, motor, malzMap, urunListe, urunMap, kategoriler, katMarj, genelMarj, tahminiKar, haftaToplam, nabiz, ay, gunlukKar, kapsama, veri: v, d };
 }
 
 // ---------- hedef / başabaş ----------
@@ -379,9 +410,10 @@ export function tespitUret(model, ek) {
   const t = [];
   const son4Bit = son4.length ? gunEkle(son4[son4.length - 1], 6) : model.bugun;
 
-  // 1) Zararına satılan ürünler
+  // 1) Zararına satılan ürünler — sandviç içi malzemeler hariç: onlar sandviçin parçası, sandviç toplamı üzerinden değerlendirilir
   for (const u of urunListe) {
     if (!u.eslesti || u.adet < 5 || u.birimKar === null || u.birimKar >= 0) continue;
+    if (u.grup === 'malzeme') continue;
     const hedefFiyat = Math.ceil(u.birim / 0.6);
     t.push({
       anahtar: `zarar:${u.ad}`,
@@ -394,7 +426,7 @@ export function tespitUret(model, ek) {
       aksiyon: `Fiyatı en az ${tl(hedefFiyat)} yap ya da porsiyonu küçült.`,
       not: '%40 brüt marj hedefine göre',
       kural: 'Ortalama satış fiyatı, malzeme maliyetinin altında ve son 4 haftada en az 5 adet satılmış.',
-      kaynak: `Son 4 tam hafta (${model.aralik}) satışları; maliyet: ${kalemMetni(model, u.ad)} (Online Sipariş malzeme fiyatları).`,
+      kaynak: `Son 4 tam hafta (${model.aralik}) satışları; maliyet: ${kalemMetni(model, u.ad)} (fatura fiyatları, satış haftasındaki).`,
       hesap: `Önerilen fiyat = maliyet ÷ (1 − 0,40) = ${tl2(u.birim)} ÷ 0,60 = ${tl2(u.birim / 0.6)} → ${tl(hedefFiyat)} (yukarı yuvarlandı). Aylık etki = (${tl2(u.fiyat)} − ${tl2(u.birim)}) × ${u.adet} adet × 30/28 = ${tl(u.kar * AYLIK)}.`,
       urun: u.ad,
     });
@@ -402,6 +434,7 @@ export function tespitUret(model, ek) {
   // 2) Düşük marj (çok satan ama az kâr bırakan)
   for (const u of urunListe) {
     if (!u.eslesti || u.marj === null || u.marj < 0 || u.marj >= 0.25 || u.ciro < 800) continue;
+    if (u.grup === 'malzeme') continue;
     const hedefFiyat = Math.ceil(u.birim / 0.6);
     t.push({
       anahtar: `dusukmarj:${u.ad}`,
@@ -730,6 +763,7 @@ export function tespitUret(model, ek) {
 export function kalemMetni(model, ad) {
   const mal = model.maliyet.get(ad);
   if (!mal) return 'tanımsız';
+  if (mal.kaynak === 'fatura') return `Reçeteler'deki fatura fiyatlarıyla bugünkü birim maliyet ${tl2(mal.birim)}${mal.bayrak & 1 ? ' (içinde faturasız fiyat var)' : ''}`;
   const p = mal.kalemler.map((k) => { const m = model.malzMap.get(k.m); return `${k.a} × ${m?.ad} (${m?.birim_adi || 'birim'}) ${tl2(k.a * birimMaliyet(m))}`; });
   if (mal.sabit) p.push(`elle ${tl2(mal.sabit)}`);
   return p.join(' + ') + ` = ${tl2(mal.birim)}`;
@@ -760,7 +794,7 @@ export function ozetCumleler(model, tespitler) {
   if (son) {
     const enKarli = model.menuListe
       .filter((u) => u.eslesti)
-      .map((u) => { const x = u.seri.get(son.h); if (!x) return null; return { ad: u.ad, kar: u.sanal ? x.kar : x.c - x.a * model.maliyet.get(u.ad).birim }; })
+      .map((u) => { const x = u.seri.get(son.h); if (!x) return null; return { ad: u.ad, kar: u.sanal ? x.kar : x.c - x.a * model.birimH(u.ad, son.h) }; })
       .filter(Boolean)
       .sort((a, b) => b.kar - a.kar)[0];
     const trendler = tespitler.filter((x) => x.anahtar.startsWith('trend:'));
@@ -860,11 +894,27 @@ export function saatHaritasi(model) {
 }
 
 // ---------- birlikte satılanlar ----------
-export function sepetHesap(model) {
-  const sp = model.veri.sepet || {};
+// Birlikte satılanlarda anlamı olmayan kalemler: ekmek ve sandviç içi malzemeler (zaten "kendi sandviçini yap"),
+// içecekler, yemek yanları (pilav, salata, cacık, yoğurt, çorba…), kahvaltı tabağı kalemleri, ekstralar ve tabaklar.
+const YAN_YEMEK = /pilav|salata|cac[ıi]k|yo[ğg]urt|[çc]orba|meze|tur[şs]u|[şs]ehriye|eri[şs]te|spagett|makarna|ha[şs]lanm|k[ıi]s[ıi]r|ezme|helva|sos$|ekstra|tabak|zeytinya[ğg]l|pancar/i;
+export function sepetteAnlamsiz(model, ad) {
+  ad = String(ad || '').replace(/\u0307/g, '');
+  const u = model.urunMap.get(ad);
+  const k = u ? u.k : (model.d.urunler || []).find((x) => x.ad === ad)?.kategori || '';
+  if (k === 'İÇECEKLER') return true;
+  if (k === 'SOĞUK SANDVİÇ' && (!u || u.grup !== 'menu')) return true;
+  if (k === 'KAHVALTI' && !/kahvalt[ıi] tabağı$/i.test(ad.trim()) && !/^(mini|standart|bol)/i.test(ad.trim())) return true;
+  if (/kahvalt[ıi] taba[ğg][ıi]\)|kah\.$/i.test(ad)) return true;
+  if (YAN_YEMEK.test(ad)) return true;
+  return false;
+}
+
+export function sepetHesap(model, kaynak) {
+  const sp = kaynak || model.veri.sepet || {};
   const fis = Number(sp.fis) || 0;
   const tek = new Map((sp.tek || []).map((x) => [x.u, Number(x.n)]));
   return (sp.cift || [])
+    .filter((c) => !sepetteAnlamsiz(model, c.a) && !sepetteAnlamsiz(model, c.b))
     .map((c) => {
       const na = tek.get(c.a) || 0;
       const nb = tek.get(c.b) || 0;
@@ -935,7 +985,8 @@ export function deneySonuc(model, dn) {
   const sonra = hs.filter((h) => h.h > basH || (h.h === basH && dn.baslangic === basH)).slice(0, 8).map((h) => katKar(h.h));
   const ort = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
   const urunAdet = (dn.urunler || []).reduce((t, ad) => {
-    const u = model.urunMap.get(ad);
+    ad = String(ad || '').replace(/\u0307/g, '');
+  const u = model.urunMap.get(ad);
     if (!u) return t;
     let a = 0;
     for (const [h, x] of u.seri) if (h >= basH) a += x.a;

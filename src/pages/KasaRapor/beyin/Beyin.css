@@ -241,3 +241,16 @@
 .by-pencere .by-set li small { color: #495057 !important; font-weight: 600; }
 .by-pencere .by-set span { font-size: 14px; font-weight: 600; }
 .by-ciftler { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px; }
+.by-ustbar > .by-guncel { font-weight: 600 !important; font-size: 13px; color: #495057 !important; }
+.by-ustbar > .by-guncel b { color: #212529 !important; }
+/* Sadeleştirme (19 Ara) */
+.by-rakam small .by-fark { font-style: normal; font-weight: 900; }
+.by-rakam small .by-fark.by-iyi { color: #8ce99a !important; }
+.by-rakam small .by-fark.by-kotu { color: #ffa8a8 !important; }
+.by-rakam small .by-fark.by-notr { color: #ced4da !important; }
+.by-rakam.by-tahmin { background: #e94f37; }
+.by-rakam.by-tahmin span, .by-rakam.by-tahmin small { color: #fff3f0 !important; }
+.by-araclar-ana { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.by-araclar-ana .by-arac b { font-size: 17px; }
+.by-diger { display: inline-flex; align-items: center; gap: 6px; margin: 10px 0 8px; border: 0; background: transparent; font-size: 15px; font-weight: 800; color: #495057 !important; cursor: pointer; padding: 6px 0; }
+@media (max-width: 760px) { .by-araclar-ana { grid-template-columns: 1fr; } }

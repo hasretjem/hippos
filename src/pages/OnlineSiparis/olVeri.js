@@ -147,7 +147,7 @@ export async function malzemeKaydet(m) {
     birim_adi: (m.birim_adi || '').trim(),
     birim_gram: sayiDegeri(m.birim_gram),
     fiyat_turu: m.fiyat_turu,
-    fiyat: sayiDegeri(m.fiyat) || 0,
+    ...(m.rc_malzeme_id ? {} : { fiyat: sayiDegeri(m.fiyat) || 0 }),
     kontrol: !!m.kontrol,
     notu: m.notu || '',
     surulebilir: !!m.surulebilir,

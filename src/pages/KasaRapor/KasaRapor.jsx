@@ -3,11 +3,12 @@ import { ArrowLeft, RefreshCw, Image as ImageIcon, Search } from 'lucide-react';
 import RaporPaylas from './RaporPaylas';
 import Beyin from './beyin/Beyin';
 import UrunMaliyetleri from './maliyet/UrunMaliyetleri';
+import UrunSatislari from './satis/UrunSatislari';
 import { raporHesapla, farkEtiketi, kurus, tarihKisa, saatYaz, trNorm, TUR_SIRA } from './raporVeri';
 import './KasaRapor.css';
 
 // Kasa & Rapor: sekmeli rapor sayfası. İlk sekme "İşletmenin Beyni" (tespitler, kâr, araçlar), ikincisi Alacak/Borç Raporu.
-const SEKMELER = [{ id: 'beyin', ad: 'İşletmenin Beyni' }, { id: 'maliyet', ad: 'Ürün Maliyetleri' }, { id: 'alacakborc', ad: 'Alacak / Borç Raporu' }];
+const SEKMELER = [{ id: 'beyin', ad: 'İşletmenin Beyni' }, { id: 'maliyet', ad: 'Ürün Maliyetleri' }, { id: 'alacakborc', ad: 'Alacak / Borç Raporu' }, { id: 'satislar', ad: 'Ürün Satışları' }];
 const YENILE_MS = 30000;
 
 function Liste({ tur, baslik, alt, toplam, turler, satirlar, arama }) {
@@ -145,6 +146,7 @@ export default function KasaRapor({ onNavigate }) {
 
       {sekme === 'beyin' && <Beyin />}
       {sekme === 'maliyet' && <UrunMaliyetleri />}
+      {sekme === 'satislar' && <UrunSatislari />}
 
       {hata && sekme === 'alacakborc' && <div className="kr-hata">{hata}</div>}
 

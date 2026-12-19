@@ -57,8 +57,8 @@ function MalzemeModal({ malzeme, siraSonraki, onKapat, onKaydedildi }) {
           </select>
         </label>
         <label>
-          <span className="rc-etiket">KDV dahil fiyat ({f.fiyat_turu === 'kg' ? 'TL/kg' : 'TL/adet'})</span>
-          <input className="m2-input" inputMode="decimal" value={f.fiyat} onChange={(e) => ayarla('fiyat', e.target.value)} />
+          <span className="rc-etiket">KDV dahil fiyat ({f.fiyat_turu === 'kg' ? 'TL/kg' : 'TL/adet'}){f.rc_malzeme_id ? ' · faturadan gelir' : ''}</span>
+          <input className="m2-input" inputMode="decimal" value={f.fiyat} disabled={!!f.rc_malzeme_id} title={f.rc_malzeme_id ? 'Bu fiyat Reçeteler > Ham maddeler sayfasındaki son fatura fiyatından otomatik gelir' : undefined} onChange={(e) => ayarla('fiyat', e.target.value)} />
         </label>
         <label className="ol-tam">
           <span className="rc-etiket">Not</span>
@@ -80,7 +80,7 @@ function MalzemeModal({ malzeme, siraSonraki, onKapat, onKaydedildi }) {
         </label>
       </div>
 
-      <div className="ol-fatura">
+      {!f.rc_malzeme_id && <div className="ol-fatura">
         <b>Faturadan hesapla (isteğe bağlı)</b>
         <div className="ol-fatura-satir">
           <input className="m2-input" inputMode="decimal" placeholder="Liste fiyatı" value={fatura.liste} onChange={(e) => setFatura({ ...fatura, liste: e.target.value })} />
@@ -91,7 +91,7 @@ function MalzemeModal({ malzeme, siraSonraki, onKapat, onKaydedildi }) {
             {hesaplanan === null ? 'Fiyata yaz' : `${fiyatFmt(hesaplanan)} → fiyata yaz`}
           </button>
         </div>
-      </div>
+      </div>}
 
       <p className="m2-hint">Birim maliyet: <b>{TL(onizleme)}</b></p>
       {hata && <div className="m2-info r">{hata}</div>}
@@ -140,7 +140,7 @@ export default function MalzemeSekmesi({ veri, onYenile, bildir }) {
           <Plus size={15} /> Yeni malzeme
         </button>
       </div>
-      <p className="m2-hint">Fiyatlar KDV dahildir. Fiyat değişince burayı güncelle, bütün sandviç maliyetleri kendiliğinden yenilenir.</p>
+      <p className="m2-hint">Fiyatlar KDV dahildir. "faturadan" yazan malzemelerin fiyatı Reçeteler'deki son fatura fiyatından kendiliğinden gelir; burada gramaj ve birim düzenlenir.</p>
       <div className="m2-table-wrap">
         <table className="m2-table ol-malzeme-tablo">
           <thead>
@@ -160,7 +160,7 @@ export default function MalzemeSekmesi({ veri, onYenile, bildir }) {
                 <td className="rc-ad">{m.ad}{m.kontrol ? ' *' : ''}{m.surulebilir ? <small className="ol-rozet">sürülebilir</small> : null}{m.tur && m.tur !== 'malzeme' ? <small className="ol-rozet gri">{m.tur}</small> : null}</td>
                 <td>{m.birim_adi}</td>
                 <td className="ol-sag">{m.birim_gram === null ? '—' : m.birim_gram}</td>
-                <td className="ol-sag">{TL(m.fiyat)} / {m.fiyat_turu}</td>
+                <td className="ol-sag">{TL(m.fiyat)} / {m.fiyat_turu}{m.rc_malzeme_id ? <small className="ol-rozet gri">faturadan</small> : null}</td>
                 <td className="ol-sag"><b>{TL(birimMaliyet(m))}</b></td>
                 <td className="rc-sonuk">{m.notu}</td>
                 <td className="rc-islem">

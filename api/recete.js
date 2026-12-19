@@ -317,6 +317,175 @@ async function fiyatlariIsle(faturalar, sozluk, yenidenYaz = false) {
   return satirlar.length;
 }
 
+// ------------------------------ Tarihli maliyet serisi ------------------------------
+// Kural: bir satışın maliyeti, SATIŞ GÜNÜNDEKİ son fatura fiyatıyla hesaplanır (reçete bugünkü haliyle).
+// Malzemenin o günden önce hiç fiyatı yoksa bilinen en eski fiyatı kullanılır ve "tahmini" işaretlenir.
+// Fiyatı fatura dışı (elle / Online Sipariş'ten) gelen malzeme varsa "faturasız" işaretlenir.
+// bayrak: 1 = faturasız fiyat var, 2 = tahmini (o güne ait fiyat yok), 3 = ikisi
+export const BAYRAK = { faturasiz: 1, tahmini: 2 };
+
+function kullanilanMalzemeler(v, receteId, yigin = new Set(), cikti = new Set()) {
+  if (yigin.has(receteId)) return cikti;
+  yigin.add(receteId);
+  for (const k of v.kalemMap.get(receteId) || []) {
+    if (k.malzeme_id) cikti.add(k.malzeme_id);
+    else if (k.alt_recete_id) kullanilanMalzemeler(v, k.alt_recete_id, yigin, cikti);
+  }
+  return cikti;
+}
+
+// Reçetenin 1 porsiyonda kullandığı malzemeler (yarı mamuller açılır): Map malzemeId → miktar (g / ml / adet)
+function malzemeKullanimi(v, receteId, carpan = 1, yigin = new Set(), cikti = new Map()) {
+  if (yigin.has(receteId)) return cikti;
+  yigin.add(receteId);
+  for (const k of v.kalemMap.get(receteId) || []) {
+    if (k.paket) continue;
+    if (k.malzeme_id) cikti.set(k.malzeme_id, (cikti.get(k.malzeme_id) || 0) + Number(k.miktar) * carpan);
+    else if (k.alt_recete_id) {
+      const alt = v.receteMap.get(k.alt_recete_id);
+      if (!alt) continue;
+      const c = Number(alt.cikti_miktar) > 0 ? Number(alt.cikti_miktar) : 1;
+      malzemeKullanimi(v, alt.id, (carpan * Number(k.miktar)) / c, new Set(yigin), cikti);
+    }
+  }
+  return cikti;
+}
+
+async function maliyetSerisiHesapla() {
+  const [v, urunler, fiyatlar, esl, olm, ols] = await Promise.all([
+    veriYukle(),
+    hepsiniOku('products', 'id,ad,kategori,alt_kategori,satis_adi,is_az_variant,parent_id,fiyat,durum', { kolon: 'id' }),
+    hepsiniOku('m2_rc_fiyatlar', 'malzeme_id,tarih,birim_fiyat,kaynak,olusturma'),
+    hepsiniOku('beyin_eslestirme', 'urun_ad,kalemler,hazir,sabit_maliyet'),
+    hepsiniOku('ol_malzemeler', 'id,ad,birim_gram,fiyat_turu,fiyat,tur,rc_malzeme_id'),
+    hepsiniOku('ol_sandvicler', 'ad,normal,buyuk'),
+  ]);
+  // Malzeme başına fiyat geçmişi (eskiden yeniye)
+  const gecmis = new Map();
+  for (const f of fiyatlar) {
+    if (!gecmis.has(f.malzeme_id)) gecmis.set(f.malzeme_id, []);
+    gecmis.get(f.malzeme_id).push(f);
+  }
+  for (const l of gecmis.values()) l.sort((a, b) => (a.tarih < b.tarih ? -1 : a.tarih > b.tarih ? 1 : String(a.olusturma) < String(b.olusturma) ? -1 : 1));
+  const tarihler = [...new Set(fiyatlar.map((f) => f.tarih))].sort();
+  // O güne kadarki son fiyat; yoksa en eski fiyat (tahmini)
+  const fiyatO = (mid, gun) => {
+    const l = gecmis.get(mid);
+    if (!l || !l.length) return null;
+    let sec = null;
+    for (const f of l) {
+      if (f.tarih <= gun) sec = f;
+      else break;
+    }
+    if (sec) return { birim_fiyat: Number(sec.birim_fiyat), kaynak: sec.kaynak, tahmini: false };
+    return { birim_fiyat: Number(l[0].birim_fiyat), kaynak: l[0].kaynak, tahmini: true };
+  };
+  const gunler = ['0000-01-01', ...tarihler];
+  const bayrakHesap = (mids, gun) => {
+    let b = 0;
+    for (const mid of mids) {
+      const f = fiyatO(mid, gun);
+      if (!f) continue;
+      if (f.kaynak !== 'xml') b |= BAYRAK.faturasiz;
+      if (f.tahmini) b |= BAYRAK.tahmini;
+    }
+    return b;
+  };
+  // Seri: yalnızca değer ya da bayrak değişen günler yazılır → [[gun, yerinde, paketEk, bayrak], ...]
+  const seriKur = (hesap) => {
+    const seri = [];
+    let son = null;
+    for (const gun of gunler) {
+      const h = hesap(gun);
+      if (!h) continue;
+      const anahtar = `${h[0]}|${h[1]}|${h[2]}`;
+      if (anahtar !== son) {
+        seri.push([gun, ...h]);
+        son = anahtar;
+      }
+    }
+    return seri;
+  };
+
+  // 1) Reçetesi olan ürünler
+  const urunSonuc = [];
+  const receteliAdlar = new Set();
+  for (const p of urunler) {
+    if (p.kategori === 'Hazır Notlar') continue;
+    const anaId = p.is_az_variant && p.parent_id ? Number(p.parent_id) : Number(p.id);
+    const r = v.urunReceteMap.get(anaId);
+    const temel = { id: p.id, ad: p.ad, k: p.kategori || '', ak: p.alt_kategori || '', satisAdi: p.satis_adi || '', az: !!p.is_az_variant, anaId, fiyat: Number(p.fiyat) || 0, durum: p.durum };
+    if (!r || r.gerekmez || !(v.kalemMap.get(r.id) || []).length) {
+      urunSonuc.push({ ...temel, durumu: r && r.gerekmez ? 'gerekmez' : 'yok' });
+      continue;
+    }
+    const mids = [...kullanilanMalzemeler(v, r.id)];
+    let eksik = [];
+    const seri = seriKur((gun) => {
+      const fm = new Map();
+      for (const mid of mids) {
+        const f = fiyatO(mid, gun);
+        if (f) fm.set(mid, f);
+      }
+      const h = receteMaliyeti({ ...v, fiyatMap: fm }, r.id);
+      eksik = h.eksik;
+      if (h.eksik.length) return null;
+      return [h.yerinde, h.paketEk, bayrakHesap(mids, gun)];
+    });
+    receteliAdlar.add(norm(p.ad));
+    const kul = [...malzemeKullanimi(v, r.id)].map(([mid, mk]) => {
+      const m = v.malzemeMap.get(mid);
+      return m ? [m.ad, m.birim, yuvarla(mk, 3)] : null;
+    }).filter(Boolean);
+    urunSonuc.push({ ...temel, durumu: seri.length ? 'tamam' : 'eksik', eksik, seri, kul });
+  }
+
+  // 2) Reçetesi olmayan ama Online Sipariş gramajıyla eşleştirilmiş satış adları (ör. site ürünleri, ekstralar).
+  //    Gramaj Online Sipariş'ten, fiyat yine Reçeteler'deki malzemenin fatura fiyatından gelir.
+  const olMap = new Map(olm.map((m) => [Number(m.id), m]));
+  const olsMap = new Map(ols.map((s) => [s.ad, s]));
+  const olBirim = (m, gun) => {
+    const f = m.rc_malzeme_id ? fiyatO(m.rc_malzeme_id, gun) : null;
+    const fiyat = f ? f.birim_fiyat : Number(m.fiyat) || 0;
+    const birim = m.fiyat_turu === 'kg' ? ((Number(m.birim_gram) || 0) / 1000) * fiyat : fiyat;
+    const b = !f ? BAYRAK.faturasiz : (f.kaynak !== 'xml' ? BAYRAK.faturasiz : 0) | (f.tahmini ? BAYRAK.tahmini : 0);
+    return { birim, b };
+  };
+  const eslesenler = [];
+  for (const e of esl) {
+    if (receteliAdlar.has(norm(e.urun_ad))) continue;
+    let kalemler = [];
+    if (e.hazir) {
+      const [ad, boy] = String(e.hazir).split('|');
+      const sv = olsMap.get(ad);
+      const b = sv ? sv[boy === 'buyuk' ? 'buyuk' : 'normal'] : null;
+      kalemler = (b && Array.isArray(b.kalemler) ? b.kalemler : []).map((k) => ({ m: olMap.get(Number(k.malzeme_id)), a: Number(k.adet) || 0 })).filter((k) => k.m && k.m.tur !== 'ambalaj');
+    } else {
+      kalemler = (Array.isArray(e.kalemler) ? e.kalemler : []).map((k) => ({ m: olMap.get(Number(k.m)), a: Number(k.a) || 0 })).filter((k) => k.m);
+    }
+    const sabit = e.sabit_maliyet === null || e.sabit_maliyet === undefined ? null : Number(e.sabit_maliyet);
+    if (!kalemler.length && sabit === null) continue;
+    const seri = seriKur((gun) => {
+      let t = sabit || 0;
+      let b = sabit !== null ? BAYRAK.faturasiz : 0;
+      for (const k of kalemler) {
+        const x = olBirim(k.m, gun);
+        t += k.a * x.birim;
+        b |= x.b;
+      }
+      return [yuvarla(t), 0, b];
+    });
+    const kul = kalemler.map((k) => {
+      const rcm = k.m.rc_malzeme_id ? v.malzemeMap.get(k.m.rc_malzeme_id) : null;
+      const ad = rcm ? rcm.ad : k.m.ad;
+      if (k.m.fiyat_turu === 'kg') return [ad, 'kg', yuvarla(k.a * (Number(k.m.birim_gram) || 0), 3)];
+      return [ad, 'adet', yuvarla(k.a, 3)];
+    });
+    eslesenler.push({ ad: e.urun_ad, seri, kul });
+  }
+  return { urunler: urunSonuc, eslesenler, olusturma: new Date().toISOString() };
+}
+
 // ------------------------------ Handler ------------------------------
 export default async function handler(req, res) {
   try {
@@ -642,6 +811,26 @@ export default async function handler(req, res) {
         say.set(k, o);
       });
       return res.status(200).json({ firmalar: liste.map((g) => ({ id: g.id, ad: g.ad, vkn: g.vkn, faturaSayisi: say.get(g.anahtar)?.adet || 0, sonFatura: say.get(g.anahtar)?.son || null, tarih: g.olusturma })) });
+    }
+
+    // Tarihli maliyet serisi (Beyin ve Ürün Satışları ortak kullanır)
+    if (resource === 'maliyetSerisi' && req.method === 'GET') {
+      const sonuc = await maliyetSerisiHesapla();
+      res.setHeader('Cache-Control', 'private, max-age=60');
+      return res.status(200).json(sonuc);
+    }
+    // Ürün Satışları: gün × ürün × kanal (tahsil edilen ciro + Hippos fiyatıyla tutar)
+    if (resource === 'urunSatislari' && req.method === 'GET') {
+      if (!isoGecerli(q.bas) || !isoGecerli(q.bit)) throw new Hata(400, 'Tarih aralığı gerekli');
+      if (q.bas > q.bit) throw new Hata(400, 'Başlangıç bitişten sonra olamaz');
+      const { data, error } = await db.rpc('urun_satislari', { p_bas: q.bas, p_bit: q.bit });
+      kontrol(error);
+      return res.status(200).json({ satirlar: data || [] });
+    }
+    // Ürünlerin satış fiyatı değişiklikleri (zam geçmişi)
+    if (resource === 'fiyatDegisiklikleri' && req.method === 'GET') {
+      const satirlar = await hepsiniOku('fiyat_gecmisi', 'urun_id,urun_ad,eski,yeni,zaman', { kolon: 'zaman', artan: false });
+      return res.status(200).json({ satirlar });
     }
 
     // İşletmenin Beyni ana hesabı: tarayıcıdan (anon, 3 sn sınır) zaman aşımına düşebildiği için sunucudan çağrılır.

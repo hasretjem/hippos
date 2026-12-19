@@ -1,104 +1,71 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshCw, Check, ChevronRight, Calculator, FlaskConical, ShoppingBasket, Store, Tags, Scale, Link2, StickyNote, Settings2, Eye, EyeOff } from 'lucide-react';
-import { beyinYukle, isaretKoy, sonBeyinVerisi } from './beyinVeri';
-import { modelKur, tespitUret, hedefHesap, ozetCumleler, urunHaritasi, grupPerformansi, gordumImza, tl, yuzde, isaretli } from './beyinHesap';
+import { RefreshCw, Check, ChevronRight, ChevronDown, Calculator, FlaskConical, ShoppingBasket, Store, Tags, Scale, Link2, StickyNote, Settings2, Eye, EyeOff } from 'lucide-react';
+import { beyinYukle, isaretKoy, sonBeyinVerisi, gunSonuVeriGetir } from './beyinVeri';
+import { modelKur, tespitUret, ozetCumleler, urunHaritasi, grupPerformansi, gordumImza, tl, yuzde, isaretli } from './beyinHesap';
+import { gunSonuTahmin } from './gunSonu';
 import BeyinArac from './BeyinAraclar';
 import { kategoriKiyas } from './beyinKategori';
 import './Beyin.css';
 
+// Görünür araçlar (sade); diğerleri "Diğer araçlar" altında kapalı durur.
 const ARACLAR = [
-  { id: 'simulator', ad: 'Ya şöyle yapsaydık', alt: 'Fiyat, porsiyon, yeni ürün', Icon: Calculator },
-  { id: 'deney', ad: 'Deneyler', alt: 'Yeni ürün işe yaradı mı?', Icon: FlaskConical },
-  { id: 'sepet', ad: 'Birlikte satılanlar', alt: 'Menü ve tabak fikirleri', Icon: ShoppingBasket },
-  { id: 'kanal', ad: 'Kanal, ödeme, saat', alt: 'Nereden, nasıl, ne zaman', Icon: Store },
-  { id: 'fiyat', ad: 'Fiyat bekçisi', alt: 'Malzeme fiyatı değişimleri', Icon: Tags },
-  { id: 'alim', ad: 'Alımlar ve fire', alt: 'Kilo kilo alım girişi', Icon: Scale },
-  { id: 'eslestirme', ad: 'Ürün–malzeme', alt: 'Maliyet eşleştirmesi', Icon: Link2 },
-  { id: 'notlar', ad: 'Notlar', alt: 'Anormal günleri açıkla', Icon: StickyNote },
-  { id: 'ayarlar', ad: 'Hedef ve ayarlar', alt: 'Hedef, sabit gider, komisyon', Icon: Settings2 },
+  { id: 'simulator', ad: 'Ya şöyle yapsaydık', alt: 'Fiyatı ya da porsiyonu değiştirsem ne olur?', Icon: Calculator },
+  { id: 'fiyat', ad: 'Fiyat bekçisi', alt: 'Hangi malzemenin fiyatı değişti?', Icon: Tags },
+  { id: 'kanal', ad: 'Kanal ve saat', alt: 'Dükkân, paket, site · hangi saatte ne satılıyor', Icon: Store },
 ];
+const DIGER_ARACLAR = [
+  { id: 'sepet', ad: 'Birlikte satılanlar', alt: 'Birlikte alınan ürünler', Icon: ShoppingBasket },
+  { id: 'deney', ad: 'Deneyler', alt: 'Yeni ürün işe yaradı mı?', Icon: FlaskConical },
+  { id: 'alim', ad: 'Alımlar ve fire', alt: 'Kilo kilo alım girişi', Icon: Scale },
+  { id: 'eslestirme', ad: 'Ürün–malzeme', alt: 'Site ürünlerinin gramajları', Icon: Link2 },
+  { id: 'notlar', ad: 'Notlar', alt: 'Anormal günleri açıkla', Icon: StickyNote },
+  { id: 'ayarlar', ad: 'Ayarlar', alt: 'Kategori marjı, komisyon', Icon: Settings2 },
+];
+const GUN_ADLARI = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+const ILK_UYARI = 3;
 
 const SEVIYE_RENK = { kirmizi: 'by-k', turuncu: 'by-t', sari: 'by-s', yesil: 'by-y', mavi: 'by-m' };
 const SEVIYE_IKON = { kirmizi: '🔴', turuncu: '🟠', sari: '🟡', yesil: '🟢', mavi: '🔵' };
 
-function Nabiz({ n, kapsama }) {
+function Nabiz({ n, kapsama, gs }) {
   const fark = n.fark;
   const sinif = fark === null ? 'by-notr' : fark >= 0.03 ? 'by-iyi' : fark <= -0.03 ? 'by-kotu' : 'by-notr';
+  const t = gs && gs.tahmin;
   return (
     <section className="by-nabiz">
       <div className="by-rakam">
         <span>BUGÜN CİRO</span>
         <b>{tl(n.ciro)}</b>
-        <small>saat {n.saat} itibarıyla</small>
-      </div>
-      <div className="by-rakam">
-        <span>TAHMİNİ KÂR</span>
-        <b>{tl(n.kar)}</b>
-        <small>satış − malzeme maliyeti</small>
-        <div className="by-etiketler">
-          <em title="Ürün maliyeti tanımlı satışların toplam satışa oranı. Kâr marjı DEĞİLDİR.">Maliyeti hesaplanabilen satış: %{Math.round(kapsama.hesapOran * 100)}</em>
-          <em>Yemekler hariç: %{Math.round(kapsama.yemeksizOran * 100)}</em>
-          {kapsama.tahminiOran > 0.005 && <em className="by-tahmini" title="Maliyeti olmayan ürünler, aynı kategorideki maliyeti bilinen ürünlerin ortalama marjıyla tahmin edildi.">+%{Math.round(kapsama.tahminiOran * 100)} kategori ortalamasıyla tahmin</em>}
-          {kapsama.elleOran > 0.005 && <em className="by-tahmini" title="Ayarlar'da elle girilen kategori marjı; ürün maliyetinden hesaplanmadı.">+%{Math.round(kapsama.elleOran * 100)} elle girilen tahmini marjla</em>}
-        </div>
-      </div>
-      <div className={`by-rakam ${sinif}`}>
-        <span>GEÇEN HAFTANIN AYNI SAATİNE GÖRE</span>
-        <b>{fark === null ? '—' : `${fark >= 0 ? '▲' : '▼'} %${Math.round(Math.abs(fark) * 100)}`}</b>
         <small>
-          geçen hafta bu saatte {tl(n.gecenCiro)}
-          {n.gunSonuTahmin ? ` · gün sonu tahmini ${tl(n.gunSonuTahmin)}` : ''}
+          saat {n.saat} itibarıyla
+          {fark !== null && <> · <em className={`by-fark ${sinif}`}>{fark >= 0 ? '▲' : '▼'} %{Math.round(Math.abs(fark) * 100)}</em> geçen haftanın aynı saatine göre</>}
         </small>
       </div>
-    </section>
-  );
-}
-
-function Hedef({ h, ay, kapsama, onAyar }) {
-  if (!h.hedef && !h.sabit) {
-    return (
-      <section className="by-hedef by-hedef-bos">
-        <div>
-          <b>Ay hedefi ve sabit giderler girilmemiş</b>
-          <p>Girersen "hedefe ne kadar kaldı, günde ne kadar lazım" ve başabaş takibini gösteririm.</p>
-        </div>
-        <button type="button" className="by-btn by-ana" onClick={onAyar}>Hedef gir</button>
-      </section>
-    );
-  }
-  const oran = h.hedef ? Math.min(1, Math.max(0, h.oran || 0)) : null;
-  return (
-    <section className="by-hedef">
-      {h.hedef > 0 && (
-        <div className="by-cubuk-blok">
-          <div className="by-cubuk-ust">
-            <b>Ay hedefi: {tl(h.kar)} / {tl(h.hedef)}</b>
-            <span>%{Math.round((h.oran || 0) * 100)}</span>
-          </div>
-          <div className="by-cubuk">
-            <i className={h.geride ? 'by-geri' : ''} style={{ width: `${oran * 100}%` }} />
-            <em style={{ left: `${h.beklenenOran * 100}%` }} title="Bugün olması gereken yer" />
-          </div>
-          <small>
-            Ayın {ay.gecenGun}. günü · {h.oran >= 1 ? 'hedef tamam 🎉' : `kalan ${h.kalanIs} iş gününde günde ${tl(h.gunlukGereken)} kâr lazım`}
-          </small>
-        </div>
-      )}
-      {kapsama.oran < 0.9 && (
-        <small className="by-uyari">⚠️ Satışların %{Math.round((1 - kapsama.oran) * 100)} kadarının maliyeti bilinmiyor; kâr ve hedef olduğundan düşük görünüyor. <button type="button" onClick={onAyar}>Kategori marjı gir</button></small>
-      )}
-      {h.sabit > 0 && (
-        <div className="by-cubuk-blok">
-          <div className="by-cubuk-ust">
-            <b>Başabaş (sabit giderler {tl(h.sabit)}/ay)</b>
-            <span className={h.basabasOran >= 1 ? 'by-iyi-y' : 'by-kotu-y'}>{h.basabasOran >= 1 ? 'karşılanıyor' : 'karşılanmıyor'}</span>
-          </div>
-          <div className="by-cubuk">
-            <i className={h.basabasOran < 1 ? 'by-geri' : ''} style={{ width: `${Math.min(1, Math.max(0, h.basabasOran || 0)) * 100}%` }} />
-          </div>
-          <small>Günde yaklaşık {tl(h.gunlukBasabas)} brüt kâr giderleri karşılar.</small>
-        </div>
-      )}
+      <div className="by-rakam">
+        <span>BUGÜN TAHMİNİ KÂR</span>
+        <b>{tl(n.kar)}</b>
+        <small title="Kâr, reçetesi olan ürünlerin satış − malzeme maliyetinden hesaplanır; reçetesi olmayanlar (çoğu yemek) kategori ortalamasıyla tahmin edilir.">
+          satış − malzeme maliyeti · reçetesi olan satışlar %{Math.round(kapsama.hesapOran * 100)}
+        </small>
+      </div>
+      <div className="by-rakam by-tahmin">
+        <span>GÜN SONU TAHMİNİ</span>
+        {t ? (
+          <>
+            <b>{t.bitti ? tl(t.tahmin) : `≈ ${tl(t.tahmin)}`}</b>
+            <small>
+              {t.bitti
+                ? 'Bu saatte normalde gün bitmiş oluyor.'
+                : `büyük ihtimalle ${tl(t.alt)} – ${tl(t.ust)} arası · son ${t.gunSayisi} ${gs.gunAdi}'ye göre`}
+            </small>
+          </>
+        ) : (
+          <>
+            <b>—</b>
+            <small>Yeterli geçmiş gün yok</small>
+          </>
+        )}
+      </div>
     </section>
   );
 }
@@ -134,15 +101,15 @@ function Kart({ t, onGordum, onAc }) {
 function Harita({ harita, onUrun }) {
   if (!harita) return null;
   const KUTU = [
-    { id: 'yildiz', ad: '⭐ Yıldızlar', alt: 'Çok satıyor, kârlı → koru', s: 'by-hy' },
-    { id: 'at', ad: '🐴 İş atları', alt: 'Çok satıyor, az kâr → fiyatı gözden geçir', s: 'by-ha' },
-    { id: 'bulmaca', ad: '🧩 Fırsatlar', alt: 'Az satıyor, kârlı → öne çıkar', s: 'by-hb' },
-    { id: 'tas', ad: '🪨 Yükler', alt: 'Az satıyor, az kâr → menüden çıkarmayı düşün', s: 'by-ht' },
+    { id: 'yildiz', ad: '⭐ Çok satıyor, iyi kazandırıyor', alt: 'Böyle devam', s: 'by-hy' },
+    { id: 'at', ad: '⚠️ Çok satıyor, az kazandırıyor', alt: 'Fiyatına bir bak', s: 'by-ha' },
+    { id: 'bulmaca', ad: '💡 Az satıyor, iyi kazandırıyor', alt: 'Daha çok öne çıkar', s: 'by-hb' },
+    { id: 'tas', ad: '🪨 Az satıyor, az kazandırıyor', alt: 'Menüde kalmalı mı?', s: 'by-ht' },
   ];
   return (
     <section className="by-blok">
-      <h2>Menü haritası <small>sadece menü ürünleri · son 4 hafta · sınır: {Math.round(harita.adetSinir)} adet, {yuzde(harita.marjSinir)} marj</small></h2>
-      <p className="by-ipucu">Soğuk sandviçlerde her ekmek = 1 sandviç; fiyat ve maliyet aynı fişteki malzemelerden.{harita.disarida ? ` Maliyeti olmayan ${harita.disarida} menü ürünü (yemekler dahil) haritada yok.` : ''}</p>
+      <h2>Menü haritası <small>son 4 hafta · "çok satıyor" = 4 haftada {Math.round(harita.adetSinir)}+ adet · "iyi kazandırıyor" = kâr oranı {yuzde(harita.marjSinir)}+</small></h2>
+      <p className="by-ipucu">Reçetesi olmayan ürünler (çoğu yemek) bu haritada yok.</p>
       <div className="by-harita">
         {KUTU.map((k) => (
           <div key={k.id} className={`by-hkutu ${k.s}`}>
@@ -231,6 +198,17 @@ export default function Beyin() {
   const [hepsi, setHepsi] = useState(false);
   const [gizlileriGoster, setGizlileriGoster] = useState(false);
   const [arac, setArac] = useState(null); // { id, ... }
+  const [digerAcik, setDigerAcik] = useState(false);
+  const [gsVeri, setGsVeri] = useState(null);
+
+  // Gün sonu tahmini: açılışta ve dakikada bir
+  useEffect(() => {
+    let iptal = false;
+    const al = () => { if (!document.hidden) gunSonuVeriGetir().then((v) => { if (!iptal) setGsVeri(v); }).catch(() => {}); };
+    al();
+    const t = setInterval(al, 60000);
+    return () => { iptal = true; clearInterval(t); };
+  }, []);
 
   const yukle = useCallback(async () => {
     setYukleniyor(true);
@@ -248,14 +226,20 @@ export default function Beyin() {
 
   const model = useMemo(() => (d ? modelKur(d) : null), [d]);
   const tespitler = useMemo(() => (model ? tespitUret(model, d) : []), [model, d]);
-  const hedef = useMemo(() => (model ? hedefHesap(model, d.ayarlar) : null), [model, d]);
+  const gs = useMemo(() => {
+    if (!gsVeri) return null;
+    const tahmin = gunSonuTahmin(Number(gsVeri.bugun) || 0, gsVeri.gunler || []);
+    const g = (gsVeri.gunler || [])[0];
+    const gunAdi = g ? GUN_ADLARI[new Date(`${g[0]}T12:00:00Z`).getUTCDay()] : 'gün';
+    return { tahmin, gunAdi };
+  }, [gsVeri]);
   const ozet = useMemo(() => (model ? ozetCumleler(model, tespitler) : []), [model, tespitler]);
   const harita = useMemo(() => (model ? urunHaritasi(model) : null), [model]);
   const kiyas = useMemo(() => (model ? kategoriKiyas(model) : []), [model]);
   const gruplar = useMemo(() => (model ? { menu: grupPerformansi(model, 'menu').sort((a, b) => b.ciro - a.ciro), ek: grupPerformansi(model, 'ek'), malzeme: grupPerformansi(model, 'malzeme') } : null), [model]);
 
   const gorunen = tespitler.filter((t) => gizlileriGoster || !t.gizli);
-  const liste = hepsi ? gorunen : gorunen.slice(0, 5);
+  const liste = hepsi ? gorunen : gorunen.slice(0, ILK_UYARI);
   const gizliSayi = tespitler.filter((t) => t.gizli).length;
 
   const gordum = async (t) => {
@@ -277,7 +261,10 @@ export default function Beyin() {
     <div className="by-govde">
       {hata && <div className="by-hata">{hata}</div>}
       <div className="by-ustbar">
-        <span>Son 4 hafta: {model.son4.length ? `${model.son4[0].slice(8, 10)}.${model.son4[0].slice(5, 7)}–` : ''}{model.son4.length ? (() => { const s = model.son4[model.son4.length - 1]; const x = new Date(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10) + 6)); return `${String(x.getUTCDate()).padStart(2, '0')}.${String(x.getUTCMonth() + 1).padStart(2, '0')}`; })() : ''}</span>
+        <span className="by-guncel">
+          <b>Son güncelleme: {model.simdi.slice(11, 16)}</b>
+          {' · '}Uyarılar ve özetler son 4 tam haftaya göre ({model.aralik}); her Pazartesi yenilenir. Bugünün rakamları dakikada bir güncellenir.
+        </span>
         {eskiZaman && (
           <span className="by-eski">
             {new Date(eskiZaman).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} verisi gösteriliyor
@@ -289,22 +276,21 @@ export default function Beyin() {
         </button>
       </div>
 
-      <Nabiz n={model.nabiz} kapsama={model.kapsama} />
-      <Hedef h={hedef} ay={model.ay} kapsama={model.kapsama} onAyar={() => setArac({ id: 'ayarlar' })} />
+      <Nabiz n={model.nabiz} kapsama={model.kapsama} gs={gs} />
 
       <div className="by-iki">
         <section className="by-blok by-tespitler">
           <h2>
-            {hepsi ? 'Tüm uyarılar' : `Öncelikli ${Math.min(5, gorunen.length)} uyarı`} <small>toplam {gorunen.length}{gizliSayi ? ` · ${gizliSayi} görüldü` : ''}</small>
+            {hepsi ? 'Tüm uyarılar' : 'En önemli uyarılar'} <small>{gorunen.length > ILK_UYARI && !hepsi ? `${ILK_UYARI} / ${gorunen.length}` : gorunen.length}{gizliSayi ? ` · ${gizliSayi} görüldü` : ''}</small>
           </h2>
           {liste.length === 0 && <div className="by-bos">Şu an dikkat gerektiren bir şey yok 👌</div>}
           {liste.map((t) => (
             <Kart key={t.anahtar} t={t} onGordum={gordum} onAc={kartAc} />
           ))}
           <div className="by-alt-btn">
-            {gorunen.length > 5 && (
+            {gorunen.length > ILK_UYARI && (
               <button type="button" className="by-btn" onClick={() => setHepsi((x) => !x)}>
-                {hepsi ? 'Sadece ilk 5' : `Tümünü göster (${gorunen.length})`}
+                {hepsi ? `Sadece ilk ${ILK_UYARI}` : `Tümünü göster (${gorunen.length})`}
               </button>
             )}
             {gizliSayi > 0 && (
@@ -330,23 +316,37 @@ export default function Beyin() {
       </div>
 
       <div className="by-iki by-iki-esit">
-        <GrupTablo baslik="Ek ürünler" alt="içecekler, tek tek kahvaltılıklar, online ekstralar · kâra göre" liste={gruplar.ek} onUrun={(u) => setArac({ id: 'urun', urun: u })} />
-        <GrupTablo baslik="Sandviç malzemeleri" alt="ekmek ve sandviç içi kalemler · kâra göre" liste={gruplar.malzeme} onUrun={(u) => setArac({ id: 'urun', urun: u })} />
+        <GrupTablo baslik="Yan ürünler" alt="içecekler, kahvaltılıklar, site ekstraları" liste={gruplar.ek} onUrun={(u) => setArac({ id: 'urun', urun: u })} />
+        <GrupTablo baslik="Sandviç malzemeleri" alt="ekmek ve sandviç içi kalemler" liste={gruplar.malzeme} onUrun={(u) => setArac({ id: 'urun', urun: u })} />
       </div>
 
       <Kategoriler satirlar={kiyas} onAc={(k) => setArac({ id: 'kategori', k })} />
 
       <section className="by-blok">
         <h2>Araçlar</h2>
-        <div className="by-araclar">
+        <div className="by-araclar by-araclar-ana">
           {ARACLAR.map(({ id, ad, alt, Icon }) => (
             <button key={id} type="button" className="by-arac" onClick={() => setArac({ id })}>
-              <Icon size={24} />
+              <Icon size={26} />
               <b>{ad}</b>
               <small>{alt}</small>
             </button>
           ))}
         </div>
+        <button type="button" className="by-diger" onClick={() => setDigerAcik((x) => !x)} aria-expanded={digerAcik}>
+          {digerAcik ? <ChevronDown size={18} /> : <ChevronRight size={18} />} Diğer araçlar ({DIGER_ARACLAR.length})
+        </button>
+        {digerAcik && (
+          <div className="by-araclar">
+            {DIGER_ARACLAR.map(({ id, ad, alt, Icon }) => (
+              <button key={id} type="button" className="by-arac" onClick={() => setArac({ id })}>
+                <Icon size={22} />
+                <b>{ad}</b>
+                <small>{alt}</small>
+              </button>
+            ))}
+          </div>
+        )}
       </section>
 
       {arac && <BeyinArac arac={arac} d={d} model={model} setD={setD} onKapat={() => setArac(null)} onAc={setArac} onYenile={yukle} />}

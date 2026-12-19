@@ -1,8 +1,9 @@
 import { createPortal } from 'react-dom';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { X, Trash2, Plus, Save } from 'lucide-react';
 import Kategori from './Kategori';
 import { isaretKoy, ayarKaydet, eslestirmeKaydet, eslestirmeSil, notEkle, notSil, deneyEkle, deneySil, alimEkle, alimSil } from './beyinVeri';
+import { supabase } from '../../../services/supabase';
 import {
   tl, tl2, yuzde, isaretli, birimMaliyet, AYLIK, tarihKisa, GUNLER,
   urunSimulasyon, malzemeSimulasyon, yeniUrunHesap, kanalHesap, odemeHesap, saatHaritasi, sepetHesap, fireHesap, deneySonuc, malzemeKullanimi, hedefHesap, receteSirasi, GRUPLAR, varsayilanGrup,
@@ -10,7 +11,7 @@ import {
 
 const BASLIK = {
   kategori: 'Kategori', kart: 'Tespit detayı', urun: 'Ürün detayı', supheli: 'Yanlış girilmiş olabilecek satışlar', simulator: 'Ya şöyle yapsaydık', deney: 'Deneyler', sepet: 'Birlikte satılanlar',
-  kanal: 'Kanal, ödeme ve saat', fiyat: 'Fiyat bekçisi', alim: 'Alımlar ve fire', eslestirme: 'Ürün – malzeme eşleştirmesi', notlar: 'Notlar', ayarlar: 'Hedef ve ayarlar',
+  kanal: 'Kanal, ödeme ve saat', fiyat: 'Fiyat bekçisi', alim: 'Alımlar ve fire', eslestirme: 'Ürün – malzeme eşleştirmesi', notlar: 'Notlar', ayarlar: 'Ayarlar',
 };
 
 const sayi = (v) => {
@@ -318,11 +319,19 @@ function Deneyler({ d, model, onYenile }) {
 
 // ---------------- Birlikte satılanlar ----------------
 function Sepet({ model }) {
-  const l = sepetHesap(model).slice(0, 25);
+  // Ekmek ve sandviç malzemeleri, içecekler, kahvaltı kalemleri ve yemek yanları (pilav, salata, cacık…) hariç
+  const [sp, setSp] = useState(null);
+  const [hataS, setHataS] = useState('');
+  useEffect(() => {
+    supabase.rpc('birlikte_satilanlar').then(({ data, error }) => { if (error) setHataS(error.message); else setSp(data || {}); });
+  }, []);
+  const l = sp ? sepetHesap(model, sp).slice(0, 25) : [];
   return (
     <div className="by-arac-ic">
-      <p className="by-aciklama">Son 60 günün fişlerinden ({model.veri.sepet?.fis || 0} fiş). "Birlikte alma" oranı yüksek olanlar menü/tabak fikri ve kasada öneri için iyi adaylar.</p>
-      {l.length === 0 && <div className="by-bos">Yeterli fiş verisi yok.</div>}
+      <p className="by-aciklama">Son 60 günün fişlerinden ({sp?.fis || 0} fiş). Ekmek, sandviç malzemeleri, içecekler, kahvaltı kalemleri ve pilav, salata, cacık, çorba gibi yan yemekler hesaba katılmadı.</p>
+      {hataS && <div className="by-hata">{hataS}</div>}
+      {!sp && !hataS && <div className="by-bos">Yükleniyor…</div>}
+      {sp && l.length === 0 && <div className="by-bos">Anlamlı bir birlikte satış bulunamadı.</div>}
       {l.map((x) => {
         const aBuyuk = x.aIle >= x.bIle;
         const [ilk, ikinci, oran] = aBuyuk ? [x.a, x.b, x.aIle] : [x.b, x.a, x.bIle];
@@ -684,14 +693,12 @@ function Ayarlar({ d, model, setD }) {
   return (
     <div className="by-arac-ic">
       <div className="by-form">
-        <label>Aylık brüt kâr hedefi (₺)<input inputMode="decimal" value={hedef} onChange={(e) => setHedef(e.target.value)} placeholder="ör. 250000" /></label>
-        <label>Aylık sabit giderler (₺)<input inputMode="decimal" value={sabit} onChange={(e) => setSabit(e.target.value)} placeholder="kira + maaş + fatura…" /></label>
         <label>Ayda çalışılan gün<input inputMode="numeric" value={gun} onChange={(e) => setGun(e.target.value)} /></label>
         <label>Kredi kartı komisyonu (%)<input inputMode="decimal" value={kart} onChange={(e) => setKart(e.target.value)} placeholder="ör. 2,5" /></label>
         <label>Yemek kartı komisyonu (%)<input inputMode="decimal" value={yemek} onChange={(e) => setYemek(e.target.value)} placeholder="ör. 8" /></label>
       </div>
       <h4>Kategori bazında tahmini marj</h4>
-      <p className="by-aciklama"><b>Dikkat: buraya yazdığın oran ürün maliyetinden HESAPLANMAZ, senin tahminindir.</b> Ekranda "elle girilen tahmini marj" olarak ayrıca gösterilir. Ürünleri tek tek eşleştirmediğin kategoriler (yemekler, içecekler…) için yaklaşık marjı yaz; kâr, hedef ve başabaş bu kategorileri de hesaba katsın. Boş bırakırsan maliyeti bilinen ürünlerden hesaplanır.</p>
+      <p className="by-aciklama"><b>Dikkat: buraya yazdığın oran ürün maliyetinden HESAPLANMAZ, senin tahminindir.</b> Ekranda "elle girilen tahmini marj" olarak ayrıca gösterilir. Ürünleri tek tek eşleştirmediğin kategoriler (yemekler, içecekler…) için yaklaşık marjı yaz; kâr bu kategorileri de hesaba katsın. Boş bırakırsan maliyeti bilinen ürünlerden hesaplanır.</p>
       <table className="by-tablo">
         <thead><tr><th>Kategori</th><th className="sag">4 hafta ciro</th><th className="sag">Hesaplanan</th><th className="sag">Elle tahmini marj (%)</th></tr></thead>
         <tbody>
