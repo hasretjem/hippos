@@ -598,15 +598,6 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
             </span>
             {!isEmpty && webMusteriler[table] && <span className="tb-web-rozet">WEB {webMusteriler[table].kod}</span>}
             {!isEmpty && <span className="tb-card-total-inline">{TLKart(total)}</span>}
-            {/* Paketlerde taşıma/birleştirme yapılmıyor — direkt kapatma butonu yeterli */}
-            <button
-              className="tb-close-btn"
-              onClick={(e) => askClose(e, table)}
-              disabled={isEmpty}
-              title="Paketi Kapat"
-            >
-              <XCircle size={16} />
-            </button>
           </div>
           {isEditing ? (
             noteEditRow
