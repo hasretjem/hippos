@@ -865,7 +865,9 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
       // Seçenek şablonlarından seçilenler: Hippos ürünü olanlar ayrı satır, ücretsizler not olarak
       (k.ekler || []).forEach((e) => {
         const ea = Math.max(1, Math.min(10, Number(e.adet) || 1));
-        const u = e.urunId != null ? byId.get(String(e.urunId)) : null;
+        let u = e.urunId != null ? byId.get(String(e.urunId)) : null;
+        // Kendi Salatanı Yap: menüden eklenen yemek az porsiyonuyla satılır (ana ürünün az varyantı)
+        if (u && e.porsiyon === 'az') u = products.find((p) => String(p.parentId) === String(u.id) && p.isAzVariant) || null;
         if (u) for (let i = 0; i < ea; i++) items.push(kasaKalemi(u));
         else if (e.urunId != null) { if (n === 0) eksikler.push(e.ad || 'seçenek'); }
         else items.push(notKalemi(`${e.grup ? `${e.grup}: ` : ''}${e.ad}${ea > 1 ? ` ×${ea}` : ''}`));
