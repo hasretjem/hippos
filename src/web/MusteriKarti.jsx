@@ -49,11 +49,11 @@ export default function MusteriKarti({ bilgi, ozet, kompakt = false, sure = null
         {tel && (
           <span className="mk-parca">{telGoster(tel)}<Kopyala metin={`0${tel}`} baslik="Numarayı kopyala" /></span>
         )}
-        {sure}
         {bilgi.adres && (
           <span className="mk-parca">{bilgi.adres}<Kopyala metin={bilgi.adres} baslik="Adresi kopyala" /></span>
         )}
         {sayi && <span className={`mk-sayi ${sayi.ilk ? 'ilk' : ''}`}>{sayi.yazi}</span>}
+        {sure}
       </div>
     );
   }

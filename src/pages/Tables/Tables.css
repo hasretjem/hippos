@@ -1115,3 +1115,19 @@
 .tb-package-list .tb-card-compact .tb-subline-kopyala { width: 26px; height: 24px; flex-shrink: 0; }
 .tb-package-list .mk-kompakt { row-gap: 5px; }
 .tb-package-list .mk-kompakt .tb-sure-rozet { margin-left: auto; }
+/* Paket kartları: Barlow Condensed — kalın ama dar, dar sütuna sığar */
+.tb-package-list .tb-card-compact, .tb-package-list .tb-card-compact button { font-family: 'Barlow Condensed', sans-serif; }
+.tb-package-list .tb-card-compact .tb-card-name,
+.tb-package-list .tb-card-compact.tier-1 .tb-card-name,
+.tb-package-list .tb-card-compact.tier-2 .tb-card-name { font-size: 18px; font-weight: 800; }
+.tb-package-list .tb-card-compact .tb-card-total-inline,
+.tb-package-list .tb-card-compact.tier-1 .tb-card-total-inline,
+.tb-package-list .tb-card-compact.tier-2 .tb-card-total-inline { font-size: 24px; font-weight: 800; }
+.tb-package-list .tb-web-rozet { font-size: 15px; font-weight: 800; padding: 1px 7px; }
+.tb-package-list .tb-card-compact .tb-card-subline { font-size: 22px; font-weight: 800; }
+.tb-package-list .tb-card-compact .tb-subline-txt { font-weight: 800; }
+.tb-package-list .tb-card-compact .tb-subline-txt.bos { font-size: 17px; }
+.tb-package-list .tb-sure-rozet { font-size: 15px; font-weight: 800; padding: 1px 7px; }
+.tb-package-list .mk-kompakt { font-size: 19px; font-weight: 800; flex-wrap: wrap; }
+.tb-package-list .mk-kompakt .mk-parca { font-weight: 800; }
+.tb-package-list .mk-kompakt .mk-sayi { font-size: 15px; font-weight: 700; }
