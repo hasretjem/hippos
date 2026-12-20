@@ -787,10 +787,10 @@ function Duzenle({ secili, ayar, tumUrunler, products, byId, sablonlar = [], kat
                   setHata('');
                   try {
                     if (dekupeOlur && dekupeIste) {
-                      const yol = await dekupeYukle(f, setDurum, katKart ? 900 : 600);
+                      const yol = await dekupeYukle(f, setDurum, katKart ? 900 : 1024);
                       setA((x) => ({ ...x, foto: yol, dekupe: true }));
                     } else {
-                      const yol = await fotoYukle(f, malzeme ? 600 : 1200);
+                      const yol = await fotoYukle(f, malzeme ? 1024 : 1200);
                       setA((x) => ({ ...x, foto: yol, dekupe: dekupeOlur ? false : undefined }));
                     }
                   } catch (er) { setHata(er.message || 'Yüklenemedi'); } finally { setYukleniyor(false); setDurum(''); }
@@ -803,7 +803,7 @@ function Duzenle({ secili, ayar, tumUrunler, products, byId, sablonlar = [], kat
                   try {
                     const r = await fetch(fotoAdres(a.foto));
                     if (!r.ok) throw new Error('Mevcut fotoğraf indirilemedi');
-                    const yol = await dekupeYukle(await r.blob(), setDurum, katKart ? 900 : 600);
+                    const yol = await dekupeYukle(await r.blob(), setDurum, katKart ? 900 : 1024);
                     setA((x) => ({ ...x, foto: yol, dekupe: true }));
                     setDekupeIste(true);
                   } catch (er) { setHata(er.message || 'Arka plan silinemedi'); } finally { setYukleniyor(false); setDurum(''); }
