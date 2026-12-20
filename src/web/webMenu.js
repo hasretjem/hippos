@@ -877,7 +877,29 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
 
 export function siparisNotu(s) {
   const m = s.musteri || {};
-  return [`WEB #${s.kod}`, m.ad, `${m.blok} Blok ${m.kat}. Kat No ${m.daire}`, m.telefon, odemeAdi(s.odeme), s.not_metni].filter(Boolean).join(' · ');
+  return [`WEB #${s.kod}`, m.ad, kisaAdres(m), m.telefon, odemeAdi(s.odeme), s.not_metni].filter(Boolean).join(' · ');
+}
+
+// Adres formatımız: "A5 497" = A Blok, 5. kat, No 497
+export const kisaAdres = (m) => `${m?.blok || ''}${m?.kat ?? ''} ${m?.daire || ''}`.trim();
+// Eski uzun adres yazımını ("A Blok 5. Kat No 497") kısa formata çevirir
+export const adresKisalt = (metin) => String(metin || '').replace(/\b([AB]) Blok,? (\d{1,2})\. Kat,? No ?(\S*)/g, (_, b, k, d) => `${b}${k} ${d}`.trim());
+// Numaranın son 10 hanesi: 0532…, +90 532…, 532… aynı kişi sayılır
+export const telAnahtar = (t) => { const d = String(t || '').replace(/\D/g, ''); return d.length >= 10 ? d.slice(-10) : ''; };
+export const telGoster = (t) => { const k = telAnahtar(t); return k ? `0${k.slice(0, 3)} ${k.slice(3, 6)} ${k.slice(6, 8)} ${k.slice(8)}` : String(t || ''); };
+// Paket notundan ("WEB #.. · ad · adres · telefon · ödeme · not") müşteri bilgisi
+export function webMusteriBilgisi(not) {
+  const p = String(not || '').split(' · ').map((x) => x.trim());
+  if (!/^WEB #/.test(p[0] || '')) return null;
+  const odemeler = Object.values(ODEME_AD);
+  const telMi = (x) => /^[\d\s()+-]{10,}$/.test(x) && telAnahtar(x).length === 10;
+  const adresMi = (x) => /^[AB]\d{1,2}( \S+)?$/.test(adresKisalt(x));
+  const sonu = p.findIndex((x, i) => i > 0 && odemeler.includes(x));
+  const bas = sonu >= 0 ? p.slice(1, sonu) : p.slice(1);
+  const tel = bas.find(telMi) || '';
+  const adres = bas.find(adresMi) || '';
+  const ad = bas.find((x) => x !== tel && x !== adres) || '';
+  return { kod: p[0].replace(/^WEB #/, ''), ad, adres: adres ? adresKisalt(adres) : '', telefon: tel, odeme: sonu >= 0 ? p[sonu] : '' };
 }
 
 const ODEME_AD = { nakit: 'Nakit', kart: 'Kredi kartı', pluxee: 'Pluxee', multinet: 'Multinet', edenred: 'Edenred', setcard: 'Setcard', metropol: 'Metropol', tokenflex: 'Tokenflex' };
@@ -890,7 +912,7 @@ export function webNotunuAyir(not) {
   const oi = parcalar.findIndex((x, i) => i > 0 && odemeler.includes(x));
   const telMi = (x) => /^[\d\s()+-]{10,}$/.test(x.trim());
   const ust = (oi >= 0 ? parcalar.slice(0, oi + 1) : parcalar).filter((x) => !telMi(x));
-  return { ust: ust.join(' · '), not: oi >= 0 ? parcalar.slice(oi + 1).join(' · ').trim() : '' };
+  return { ust: adresKisalt(ust.join(' · ')), not: oi >= 0 ? parcalar.slice(oi + 1).join(' · ').trim() : '' };
 }
 
 

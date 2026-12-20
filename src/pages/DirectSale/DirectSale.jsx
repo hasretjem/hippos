@@ -20,7 +20,10 @@ import OnlineSatis from '../OnlineSiparis/OnlineSatis';
 import { ekmekUrunuMu } from '../../web/webMenu';
 import OnlineFis from '../OnlineSiparis/OnlineFis';
 import WebFis, { webFisMi } from '../../web/WebFis';
-import { webNotunuAyir } from '../../web/webMenu';
+import { webNotunuAyir, webMusteriBilgisi, telAnahtar } from '../../web/webMenu';
+import MusteriKarti from '../../web/MusteriKarti';
+import useMusteriOzet from '../../web/musteriOzet';
+import { OTO_YAZDIR_OLAY, yazdirAl, yazdirBekliyor } from '../../web/otoYazdir';
 import { ONLINE_KATEGORI, ONLINE_ETIKET, kurus, netDagit, notaSiparisNoEkle, onlineFiyatla, onlineOzet, siparisNoBul } from '../OnlineSiparis/olSatis';
 
 export default function DirectSale({ data, selectedTable, setSelectedTable, onNavigate }) {
@@ -712,8 +715,34 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
     setCariEditRowId(null);
     setCariWaPhoneEntry(false);
     setCariWaPhoneDraft('');
-    setCariPickerMod(mod);
+    const m = mod === 'onOdemeKalan' ? 'onOdemeKalan' : 'normal';
+    setCariPickerMod(m);
+    // Web siparişinin numarası tek bir cariyle eşleşiyorsa o cari doğrudan seçili gelir (onay yine istenir)
+    if (m === 'normal' && telEslesenCariler.length === 1) {
+      if (cariTikla(telEslesenCariler[0], { otomatik: true, mod: m })) return;
+    }
     setCariPickerOpen(true);
+  }
+
+  // Listeden cari seçimi (firma personeli varsa önce personel sorulur). Personel penceresi açıldıysa true döner.
+  function cariTikla(c, { otomatik = false, mod = cariPickerMod } = {}) {
+    if (mod === 'onOdemeKalan') {
+      setCariPickerOpen(false);
+      setKalanCariOnay(c);
+      return true;
+    }
+    const personeller = c.tip === 'firma' ? (cariPersonel || []).filter((p) => p.cariId === c.id) : [];
+    if (personeller.length > 0) {
+      setCariPickerOpen(false);
+      setPayMode(false);
+      setPersonelSecModal({ cariId: c.id, cariAd: c.ad, cari: c });
+      setPersonelSecimAdi('');
+      return true;
+    }
+    setPersonelSecimAdi('');
+    setCariConfirm({ cari: c, otomatik });
+    setCariPickerOpen(true);
+    return false;
   }
 
   function handlePayToCari(cariId) {
@@ -960,6 +989,23 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   const fisWeb = !fisOnline && webFisMi(currentOrder);
   // Paket notu boşalmış/değişmişse müşteri bilgisi kalemlerde saklanan nottan alınır
   const webNot = fisWeb ? (webNotunuAyir(tableNoteDraft) || webNotunuAyir(currentOrder.find((i) => i.web?.m)?.web.m)) : null;
+  // Siteden gelen siparişin müşterisi: bilgi kartı, sipariş sayıları ve numarayla cari eşleştirme
+  const webMusteri = fisWeb ? (webMusteriBilgisi(tableNoteDraft) || webMusteriBilgisi(currentOrder.find((i) => i.web?.m)?.web.m)) : null;
+  const webMusteriTel = telAnahtar(webMusteri?.telefon);
+  const webMusteriOzetleri = useMusteriOzet(webMusteriTel ? [webMusteriTel] : []);
+  const telEslesenCariler = webMusteriTel ? (cariler || []).filter((c) => telAnahtar(c.telefon) === webMusteriTel) : [];
+
+  // Web siparişi onaylandıysa fiş kendiliğinden basılır (Yazdır'daki fişin aynısı), sipariş ekranında kalınır
+  useEffect(() => {
+    const dene = () => {
+      if (currentOrder.length === 0 || !yazdirBekliyor(selectedTable)) return;
+      yazdirAl(selectedTable);
+      setTimeout(() => window.print(), 400);
+    };
+    dene();
+    window.addEventListener(OTO_YAZDIR_OLAY, dene);
+    return () => window.removeEventListener(OTO_YAZDIR_OLAY, dene);
+  }, [selectedTable, currentOrder.length]);
 
   const printRef = useRef(null);
   const orderListRef = useRef(null);
@@ -1075,6 +1121,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
         {/* ANA GÖVDE */}
         <main className="ds-main">
           <WebSiparisSerit web={data.web} paket={selectedTable} cikis={() => onNavigate('tables')} />
+          {webMusteri && <MusteriKarti bilgi={webMusteri} ozet={webMusteriOzetleri[webMusteriTel]} />}
           <header className="ds-header">
             <div className="ds-header-actions">
               {isPaketEkrani ? (
@@ -2041,6 +2088,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
 
                 {!cariWaPhoneEntry ? (
                   <>
+                    {cariConfirm.otomatik && <div className="ds-cari-oto">📞 Web siparişindeki numarayla bulundu</div>}
                     <div className="ds-cari-confirm-name">{cariConfirm.cari.ad.toLocaleUpperCase('tr-TR')}</div>
                     {onlineOdeme.adet > 0 && (
                       <div className="os-odeme-bilgi dar">Cariye yazılacak (hesabına yatacak): <b>{TL(onlineOdeme.net)}</b></div>
@@ -2049,7 +2097,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                       <div className="ds-odeme-tarih-blok"><OdemeTarihiSecici value={cariOdemeSecim} onChange={setCariOdemeSecim} /></div>
                     )}
                     <div className="ds-cari-confirm-actions">
-                      <button className="ds-secondary-btn" onClick={() => setCariConfirm(null)}>İptal</button>
+                      <button className="ds-secondary-btn" onClick={() => setCariConfirm(null)}>{cariConfirm.otomatik ? 'Başka Cari Seç' : 'İptal'}</button>
                       <button className="ds-primary-btn" disabled={!cariOdemeGecerli} onClick={confirmSendPlain}>Onayla</button>
                     </div>
                     {cariConfirm.cari.tip === 'bireysel' && (
@@ -2116,28 +2164,32 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                   <button className="ds-modal-x" onClick={() => setCariPickerOpen(false)}><X size={16} /></button>
                 </div>
 
+                {cariPickerMod !== 'onOdemeKalan' && webMusteriTel && telEslesenCariler.length > 1 && (
+                  <div className="ds-cari-tel-eslesen">
+                    <span className="ds-cari-section-label">📞 Bu numarayla eşleşen cariler</span>
+                    {telEslesenCariler.map((c) => (
+                      <button key={c.id} className="ds-cari-tel-btn" onClick={() => cariTikla(c, { otomatik: true })}>
+                        {c.ad} <small>{c.tip === 'firma' ? 'Firma' : 'Bireysel'}</small>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {cariPickerMod !== 'onOdemeKalan' && webMusteriTel && telEslesenCariler.length === 0 && (
+                  <button
+                    className="ds-cari-tel-yeni"
+                    onClick={() => setCariYeniForm({ ad: webMusteri.ad || '', telefon: `0${webMusteriTel}`, adres: webMusteri.adres || '' })}
+                  >
+                    + Bu numarayla yeni cari aç
+                    <small>{[webMusteri.ad, `0${webMusteriTel}`, webMusteri.adres].filter(Boolean).join(' · ')}</small>
+                  </button>
+                )}
+
                 {firmaCariler.length > 0 && (
                   <div className="ds-cari-firma-section">
                     <span className="ds-cari-section-label"><Building2 size={11} /> Firmalar</span>
                     <div className="ds-cari-firma-grid">
                       {firmaCariler.map((c) => (
-                        <button key={c.id} className="ds-cari-firma-btn" onClick={() => {
-                    if (cariPickerMod === 'onOdemeKalan') {
-                      setCariPickerOpen(false);
-                      setKalanCariOnay(c);
-                    } else {
-                      const personeller = (cariPersonel || []).filter((p) => p.cariId === c.id);
-                      if (personeller.length > 0) {
-                        setCariPickerOpen(false);
-                        setPayMode(false);
-                        setPersonelSecModal({ cariId: c.id, cariAd: c.ad, cari: c });
-                        setPersonelSecimAdi('');
-                      } else {
-                        setPersonelSecimAdi('');
-                        setCariConfirm({ cari: c });
-                      }
-                    }
-                  }}>
+                        <button key={c.id} className="ds-cari-firma-btn" onClick={() => cariTikla(c)}>
                           {c.ad}
                         </button>
                       ))}

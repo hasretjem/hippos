@@ -5,6 +5,7 @@ import { webAktif, webAyarKaydet, webAyarlar, webBekleyenler, webKarar, webMenuO
 import { bugunTarih, kahvaltiFiyatSirasi, siparisFirindakiEkmekler, siparisiKalemlereCevir, siparisNotu, malzemeEsleri, siparisTukenenler, stokAnahtari, tukendiId, tukendiKalan, tukendiMi, webMenuOlustur } from './webMenu';
 import { olYukle } from '../pages/OnlineSiparis/olVeri';
 import { supabase } from '../services/supabase';
+import { yazdirIste } from './otoYazdir';
 import { rowToProduct } from '../hooks/useHipposData';
 
 const SORMA_ARALIGI = 8000;
@@ -370,6 +371,7 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
       if (!paketVarMi(ad)) ({ ad, eksikler } = await pakeDok(siparis, true));
       else stokDusKalemler(siparisiKalemlereCevir(siparis, products, menuRef.current, { ol, ayarlar }).items, false);
       setBekleyenler((l) => l.filter((x) => x.id !== siparis.id));
+      yazdirIste(ad);
       return { ok: true, paket: ad, eksikler };
     } catch (e) {
       return { ok: false, mesaj: e.message || 'Onaylanamadı' };

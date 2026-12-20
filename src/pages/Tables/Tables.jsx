@@ -2,6 +2,9 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import './Tables.css';
 import { WebZilKutusu, WebSiparisKartlari } from '../../web/WebSiparisler';
+import MusteriKarti from '../../web/MusteriKarti';
+import useMusteriOzet from '../../web/musteriOzet';
+import { telAnahtar, webMusteriBilgisi } from '../../web/webMenu';
 import { SALON_TABLES, ALT_TABLES, TABLE_PAIRS, QUICK_SALE, TL, getElapsedMinutes, getColorTier, EKMEK_TURLERI_STOK } from '../../hooks/useHipposData';
 
 // Masa/paket kartlarında tutar küsuratsız gösterilir (menüde 0,50 ₺ gibi kuruşlu ürün yok) —
@@ -64,6 +67,13 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
 
   // Telefon görünümü: Salon / Alt Kat / Paketler sekmeli gösterilir (masaüstünde kullanılmaz)
   const mobil = useIsMobile();
+  // Siteden gelen paketlerin müşteri bilgisi (paket notundan) + sipariş sayıları
+  const webMusteriler = useMemo(() => {
+    const m = {};
+    (packages || []).forEach((p) => { const b = webMusteriBilgisi(tableNotes[p.name]); if (b) m[p.name] = b; });
+    return m;
+  }, [packages, tableNotes]);
+  const musteriOzet = useMusteriOzet(Object.values(webMusteriler).map((b) => telAnahtar(b.telefon)));
   const [mSekme, setMSekme] = useState('salon');
 
   // Renk-zaman kademesi her 30 dk'da bir değişsin diye periyodik yeniden çizim
@@ -598,7 +608,7 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
           ) : (
             !isEmpty && (
               <div className="tb-card-subline" onClick={(e) => startEditNote(e, table)}>
-                <span className="tb-subline-txt">{elapsed} dk{note ? ` · ${note}` : ' · not ekle'}</span>
+                <span className="tb-subline-txt">{elapsed} dk{webMusteriler[table] ? ` · WEB #${webMusteriler[table].kod}${webMusteriler[table].ad ? ` · ${webMusteriler[table].ad}` : ''}` : note ? ` · ${note}` : ' · not ekle'}</span>
                 {note && (
                   <button className="tb-subline-kopyala" onClick={(e) => isimKopyala(e, table, note)} title="İsmi kopyala" aria-label="İsmi kopyala">
                     {kopyalanan === table ? <Check size={16} /> : <Copy size={16} />}
@@ -606,6 +616,9 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
                 )}
               </div>
             )
+          )}
+          {!isEmpty && !isEditing && webMusteriler[table] && (
+            <MusteriKarti kompakt bilgi={webMusteriler[table]} ozet={musteriOzet[telAnahtar(webMusteriler[table].telefon)]} />
           )}
           {deliveryTag}
           {bosvarTag}

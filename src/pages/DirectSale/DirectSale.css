@@ -1588,3 +1588,12 @@
 .ds-cari-modal.tarihli { max-width: 540px; }
 .ds-odeme-tarih-blok { margin: 4px 0 14px; padding: 12px; border: 1px solid #E3DFCF; border-radius: 14px; background: #FBFAF4; }
 .ds-primary-btn:disabled, .ds-cari-wa-btn:disabled { opacity: 0.35; cursor: not-allowed; filter: none; transform: none; }
+
+/* Web siparişi numarasıyla cari eşleştirme */
+.ds-cari-oto { font-size: 14px; font-weight: 800; color: #2E7D4F !important; background: #E6F4EC; border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; text-align: center; }
+.ds-cari-tel-eslesen { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; padding: 10px; border: 2px solid #E94F37; border-radius: 12px; background: #FFF8F0; }
+.ds-cari-tel-eslesen .ds-cari-section-label { color: #E94F37 !important; }
+.ds-cari-tel-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 10px 12px; border: 1.5px solid #D8CFC4; border-radius: 10px; background: #FFFFFF; font-size: 17px; font-weight: 800; cursor: pointer; color: #2B2B2B !important; text-align: left; }
+.ds-cari-tel-btn small { font-size: 12px; font-weight: 700; color: #6B5E55 !important; }
+.ds-cari-tel-yeni { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; margin-bottom: 12px; padding: 10px 12px; border: 2px dashed #E94F37; border-radius: 12px; background: #FFF8F0; font-size: 16px; font-weight: 800; cursor: pointer; color: #E94F37 !important; text-align: left; }
+.ds-cari-tel-yeni small { font-size: 14px; font-weight: 700; color: #2B2B2B !important; }

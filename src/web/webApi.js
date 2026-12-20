@@ -26,6 +26,7 @@ export const webMenuOku = () => rpc('web_menu_oku');
 export const webAyarlar = () => rpc('kasa_ayarlar', { p_anahtar: KASA_ANAHTARI });
 export const webAyarKaydet = (urun, ayar) => rpc('kasa_ayar_kaydet', { p_anahtar: KASA_ANAHTARI, p_urun: urun, p_ayar: ayar });
 export const webSustur = () => rpc('kasa_sustur', { p_anahtar: KASA_ANAHTARI });
+export const webMusteriOzet = (telefonlar) => rpc('kasa_musteri_ozet', { p_anahtar: KASA_ANAHTARI, p_telefonlar: telefonlar });
 export const webPaketAc = (id, paket) => rpc('kasa_paket_ac', { p_anahtar: KASA_ANAHTARI, p_id: id, p_paket: paket });
 
 // Ürün fotoğrafı: tarayıcıda küçültülüp sıkıştırılır, sipariş sitesinin deposuna (Cloudflare R2) yüklenir.

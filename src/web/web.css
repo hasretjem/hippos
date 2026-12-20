@@ -133,3 +133,28 @@
 @keyframes webTkYanip { 50% { background: #FECACA; } }
 .web-firin-not { margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: #E9F5EE; color: #1B5238 !important; font-weight: 800; font-size: 13px; }
 .web-firin-ic { color: #1B5238 !important; }
+
+/* ---- Web müşteri bilgi kartı (satış ekranı) ---- */
+.mk-kart { background: #FFF8F0; border: 2px solid #E94F37; border-radius: 12px; padding: 8px 12px; margin: 0 0 8px; color: #2B2B2B !important; }
+.mk-baslik { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
+.mk-ad { font-family: 'Geom-BlackItalic', sans-serif; font-size: 22px; line-height: 1.1; color: #E94F37 !important; }
+.mk-kod { font-size: 13px; font-weight: 800; color: #6B5E55 !important; }
+.mk-satir { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; font-size: 18px; font-weight: 800; color: #2B2B2B !important; }
+.mk-parca { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: inherit !important; }
+.mk-parca svg { flex-shrink: 0; }
+.mk-odeme { font-size: 14px; font-weight: 700; color: #6B5E55 !important; }
+.mk-sayi { font-size: 14px; font-weight: 800; color: #2B2B2B !important; background: #F1E6D8; border-radius: 999px; padding: 3px 10px; }
+.mk-sayi.ilk { background: #2E9E5B; color: #FFFFFF !important; }
+.mk-kopyala { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 28px; padding: 0; border: none; border-radius: 7px; cursor: pointer; background: #F1E6D8; color: #2B2B2B !important; }
+.mk-kopyala svg { color: #2B2B2B !important; stroke: #2B2B2B !important; }
+.mk-kopyala:active { background: #E5D5C2; }
+
+/* ---- Masalar > Paketler kartında tek satır ---- */
+.mk-kompakt { position: relative; z-index: 3; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; padding: 4px 9px; width: fit-content; max-width: 100%; box-sizing: border-box; background: #2B2F33; border-radius: 8px; font-size: 14px; font-weight: 800; line-height: 1.25; color: #FFFFFF !important; cursor: default; }
+.mk-kompakt .mk-parca { color: #FFFFFF !important; }
+.mk-kompakt .mk-parca svg { color: #FFFFFF !important; stroke: #FFFFFF !important; }
+.mk-kompakt .mk-kopyala { width: 28px; height: 24px; margin-left: 2px; background: rgba(255, 255, 255, 0.18); }
+.mk-kompakt .mk-kopyala svg { color: #FFFFFF !important; stroke: #FFFFFF !important; }
+.mk-kompakt .mk-sayi { font-size: 13px; padding: 2px 8px; background: rgba(255, 255, 255, 0.16); color: #FFFFFF !important; }
+.mk-kompakt .mk-sayi.ilk { background: #2E9E5B; }
+.tb-package-list.ultra-compact .mk-kompakt { display: none; }
