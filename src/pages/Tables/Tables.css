@@ -1043,3 +1043,45 @@
   .tb-section { padding: 14px; }
   .tb-card { min-height: 128px; }
 }
+/* ===== Paket kartı yeni görünüm (20 Aralık): açık zemin, solda süre çizgisi, her yazı kalın ve koyu ===== */
+.tb-package-list .tb-card-compact {
+  background: #FFFDF8;
+  border: 1.5px solid #D8CFC4;
+  border-left: 8px solid #B9B0A5;
+  box-shadow: 0 3px 10px rgba(57, 62, 65, 0.10);
+  gap: 6px;
+}
+.tb-package-list .tb-card-compact.tier-0 { border-left-color: var(--tier1); }
+.tb-package-list .tb-card-compact.tier-1 { border-left-color: var(--tier2); }
+.tb-package-list .tb-card-compact.tier-2 { border-left-color: var(--tier3); }
+.tb-package-list .tb-card-compact .tb-liquid { display: none; }
+.tb-package-list .tb-card-compact .tb-card-top { gap: 8px; }
+.tb-package-list .tb-card-compact .tb-card-name,
+.tb-package-list .tb-card-compact.tier-1 .tb-card-name,
+.tb-package-list .tb-card-compact.tier-2 .tb-card-name { font-size: 16px; font-weight: 900; color: #5A4A3F !important; }
+.tb-package-list .tb-card-compact .tb-card-total-inline,
+.tb-package-list .tb-card-compact.tier-1 .tb-card-total-inline,
+.tb-package-list .tb-card-compact.tier-2 .tb-card-total-inline { font-size: 22px; font-weight: 900; color: #2B2B2B !important; margin-left: auto; }
+.tb-package-list .tb-card-compact .tb-close-btn,
+.tb-package-list .tb-card-compact.tier-1 .tb-close-btn,
+.tb-package-list .tb-card-compact.tier-2 .tb-close-btn { background: #F6E3DF; color: #E94F37 !important; width: 30px; height: 30px; }
+.tb-sure-rozet { position: relative; z-index: 3; flex-shrink: 0; font-size: 13px; font-weight: 900; padding: 2px 8px; border-radius: 6px; background: #E6F4EC; color: #1F6B45 !important; }
+.tb-sure-rozet.tier-1 { background: #FBEBD2; color: #8A5A10 !important; }
+.tb-sure-rozet.tier-2 { background: #FBE1DC; color: #A8301E !important; }
+.tb-web-rozet { position: relative; z-index: 3; flex-shrink: 0; font-size: 13px; font-weight: 900; padding: 2px 8px; border-radius: 6px; background: #E94F37; color: #FFFFFF !important; margin-left: auto; }
+.tb-web-rozet + .tb-card-total-inline { margin-left: 0 !important; }
+/* Ad / not satırı: koyu zemin şerit yerine büyük, kalın koyu yazı */
+.tb-package-list .tb-card-compact .tb-card-subline { background: transparent; padding: 0; margin: 0; font-size: 19px; font-weight: 900; color: #2B2B2B !important; }
+.tb-package-list .tb-card-compact .tb-subline-txt { color: #2B2B2B !important; font-weight: 900; }
+.tb-package-list .tb-card-compact .tb-subline-txt.bos { color: #9A8F84 !important; font-size: 15px; }
+.tb-package-list .tb-card-compact .tb-subline-kopyala { background: #F1ECE4; color: #5A4A3F !important; margin: 0; width: 30px; height: 28px; }
+.tb-package-list .tb-card-compact .tb-subline-kopyala svg { color: #5A4A3F !important; stroke: #5A4A3F !important; }
+.tb-package-list.compact .tb-card-compact .tb-card-subline { font-size: 17px; }
+/* Telefon / adres kutucukları */
+.tb-package-list .mk-kompakt { background: transparent; padding: 0; margin: 0; gap: 6px; font-size: 15px; font-weight: 900; color: #2B2B2B !important; }
+.tb-package-list .mk-kompakt .mk-parca { background: #F1ECE4; border-radius: 8px; padding: 3px 4px 3px 8px; color: #2B2B2B !important; font-weight: 900; }
+.tb-package-list .mk-kompakt .mk-parca svg { color: #5A4A3F !important; stroke: #5A4A3F !important; }
+.tb-package-list .mk-kompakt .mk-kopyala { background: #E5DCCF; }
+.tb-package-list .mk-kompakt .mk-kopyala svg { color: #5A4A3F !important; stroke: #5A4A3F !important; }
+.tb-package-list .mk-kompakt .mk-sayi { background: #F1E6D8; color: #5A4A3F !important; font-weight: 900; }
+.tb-package-list .mk-kompakt .mk-sayi.ilk { background: #2E9E5B; color: #FFFFFF !important; }

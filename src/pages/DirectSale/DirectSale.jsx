@@ -21,7 +21,8 @@ import { ekmekUrunuMu } from '../../web/webMenu';
 import OnlineFis from '../OnlineSiparis/OnlineFis';
 import WebFis, { webFisMi } from '../../web/WebFis';
 import { webNotunuAyir, webMusteriBilgisi, telAnahtar } from '../../web/webMenu';
-import MusteriKarti from '../../web/MusteriKarti';
+import { MusteriKutusu } from '../../web/MusteriKarti';
+import { cariAcIste } from '../../utils/cariAc';
 import useMusteriOzet from '../../web/musteriOzet';
 import { OTO_YAZDIR_OLAY, yazdirAl, yazdirBekliyor } from '../../web/otoYazdir';
 import { ONLINE_KATEGORI, ONLINE_ETIKET, kurus, netDagit, notaSiparisNoEkle, onlineFiyatla, onlineOzet, siparisNoBul } from '../OnlineSiparis/olSatis';
@@ -166,9 +167,17 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   // içeriğini elle taslağa yazdığımızda, aşağıdaki "masa değişince yükle" efektinin bunu
   // ESKİ (henüz güncellenmemiş) orders[table] ile EZMESİNİ önlemek için kullanılır.
   const skipNextDraftLoadRef = useRef(false);
+  // Taslağa en son sunucudan (orders) yüklenen dizi. Taslak hâlâ bu diziyse kullanıcı dokunmamıştır:
+  // sunucudan yeni içerik gelirse taslak onu izler, çıkarken de boş/eski taslak geri yazılmaz.
+  const yuklenenRef = useRef(null);
+  function taslagiYukle(liste) {
+    yuklenenRef.current = liste;
+    setDraftItems(liste);
+  }
 
   function flushDraftToSupabase(table, items) {
     if (!table || table === QUICK_SALE) return; // Hızlı Satış hiçbir zaman Supabase'e yazılmaz
+    if (items === yuklenenRef.current) return; // kullanıcı taslağa dokunmadı: sunucudakini ezme
     const baseline = orders[table] || [];
     const noteBaseline = tableNotesRef.current[table] || '';
     const discountBaseline = tableDiscountsRef.current[table] || { type: null, value: 0 };
@@ -194,7 +203,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
     if (skipNextDraftLoadRef.current) {
       skipNextDraftLoadRef.current = false;
     } else {
-      setDraftItems(selectedTable === QUICK_SALE ? [] : orders[selectedTable] || []);
+      taslagiYukle(selectedTable === QUICK_SALE ? [] : orders[selectedTable] || []);
     }
     if (selectedTable !== QUICK_SALE) announceViewingTable(selectedTable); // Hızlı Satış kilitlenmez
     prevTableRef.current = selectedTable;
@@ -208,10 +217,21 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   useEffect(() => {
     if (dataLoaded && !hasResyncedAfterLoadRef.current) {
       hasResyncedAfterLoadRef.current = true;
-      if (selectedTable !== QUICK_SALE) setDraftItems(orders[selectedTable] || []);
+      if (selectedTable !== QUICK_SALE) taslagiYukle(orders[selectedTable] || []);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dataLoaded]);
+
+  // Masaya girildiğinde içerik henüz gelmemişse (ör. web siparişi onaylanıp hemen açıldığında)
+  // ya da başka kasadan değiştiyse: kullanıcı taslağa dokunmadıysa sunucudaki güncel içeriği al.
+  const sunucuIcerik = selectedTable === QUICK_SALE ? null : orders[selectedTable];
+  useEffect(() => {
+    if (selectedTable === QUICK_SALE || !sunucuIcerik) return;
+    if (draftItemsRef.current !== yuklenenRef.current || draftItems !== yuklenenRef.current) return;
+    if (sunucuIcerik === yuklenenRef.current) return;
+    taslagiYukle(sunucuIcerik);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sunucuIcerik]);
 
   // Sayfadan tamamen ayrılınca (Masalar/Ayarlar'a geçince): son taslağı gönder, kilidi bırak.
   useEffect(() => {
@@ -495,7 +515,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
     );
     // En üstte "Boş paket": masayı / hızlı satışı yeni bir pakete çevirir (uygun en küçük paket no otomatik)
     const YENI_PAKET = '__yeni_paket__';
-    const paketOlur = typeof data.openPackage === 'function' && !String(selectedTable).startsWith('Paket ');
+    const paketOlur = typeof data.openPackage === 'function';
     if (emptyTables.length === 0 && !paketOlur) {
       setGenericModal({ title: 'Transfer edilebilecek boş ve kilitsiz masa bulunamadı!', showInput: false });
       return;
@@ -1121,8 +1141,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
         {/* ANA GÖVDE */}
         <main className="ds-main">
           <WebSiparisSerit web={data.web} paket={selectedTable} cikis={() => onNavigate('tables')} />
-          {webMusteri && <MusteriKarti bilgi={webMusteri} ozet={webMusteriOzetleri[webMusteriTel]} />}
-          <header className="ds-header">
+          <header className={`ds-header${webMusteri && !mobil ? ' ds-header-web' : ''}`}>
             <div className="ds-header-actions">
               {isPaketEkrani ? (
                 <button className="ds-header-send-btn" onClick={handleSend}>
@@ -1136,6 +1155,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
               <button disabled={isOrderEmpty} className="ds-header-print-btn" onClick={handlePrint}>
                 <Printer size={16} /> Yazdır
               </button>
+              <HizliMenuDugmesi data={data} className="ds-header-print-btn ds-hm" />
               <button
                 disabled={isOrderEmpty || (isPaketEkrani && !!tableBosvars[selectedTable])}
                 className="ds-header-pay-btn"
@@ -1189,6 +1209,10 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                           <h3>Masa Seç</h3>
                           <button className="ds-modal-x" onClick={() => setTablePickerOpen(false)}><X size={16} /></button>
                         </div>
+                        <div className="ds-picker-islemler">
+                          <button onClick={() => { setTablePickerOpen(false); handleTableTransfer(); }}><ArrowLeftRight size={17} /> {selectedTable} Taşı</button>
+                          <button onClick={() => { setTablePickerOpen(false); handleTableMerge(); }}><Link2 size={17} /> Birleştir</button>
+                        </div>
                         <div className="ds-table-picker-list" ref={tablePickerListRef}>
                           {allTables.map((t) => {
                             const isCurrent = t === selectedTable;
@@ -1226,19 +1250,29 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                   </div>
                 </div>
               )}
-              <button className="ds-mini-btn" onClick={handleTableTransfer} title="Masayı taşı"><ArrowLeftRight size={15} /></button>
-              <button className="ds-mini-btn purple" onClick={handleTableMerge} title="Masaları birleştir"><Link2 size={15} /></button>
-              <HizliMenuDugmesi data={data} className="ds-hm" />
             </div>
             <div className="ds-header-note">
-              <button className="ds-paste-btn" onClick={pasteToTableNote} title="Panodan yapıştır"><ClipboardPaste size={14} /></button>
-              <input
-                type="text"
-                placeholder="Masa notu..."
-                value={tableNoteDraft}
-                onChange={(e) => setTableNoteDraft(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && sendTableNote()}
-              />
+              {webMusteri ? (
+                // Web siparişi: not kutusu yerine müşteri bilgisi (not, paket notu olarak arka planda aynen duruyor)
+                <MusteriKutusu
+                  mobil={mobil}
+                  bilgi={webMusteri}
+                  ozet={webMusteriOzetleri[webMusteriTel]}
+                  cari={telEslesenCariler[0] || null}
+                  cariAc={() => { cariAcIste(telEslesenCariler[0]); onNavigate('cariler'); }}
+                />
+              ) : (
+                <>
+                  <button className="ds-paste-btn" onClick={pasteToTableNote} title="Panodan yapıştır"><ClipboardPaste size={14} /></button>
+                  <input
+                    type="text"
+                    placeholder="Masa notu..."
+                    value={tableNoteDraft}
+                    onChange={(e) => setTableNoteDraft(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && sendTableNote()}
+                  />
+                </>
+              )}
               {isPaketEkrani && (
                 <BosVarPanel
                   paketAdi={selectedTable}

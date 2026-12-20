@@ -1,7 +1,7 @@
 // Siteden gelen siparişin müşteri bilgisi: ad, telefon (kopyala), adres (kopyala), sipariş sayıları.
 // genis: satış ekranı · kompakt: Masalar > Paketler kartının altında tek satır
 import { useState } from 'react';
-import { Copy, Check, Phone, MapPin } from 'lucide-react';
+import { Copy, Check, Phone, MapPin, User, BookUser } from 'lucide-react';
 import { panoyaKopyala } from '../hooks/useIsMobile';
 import { telAnahtar, telGoster } from './webMenu';
 import './web.css';
@@ -28,11 +28,12 @@ function Kopyala({ metin, baslik }) {
 export function siparisSayisiYazi(o, kompakt) {
   if (!o) return null;
   if ((o.toplam || 0) <= 1) return { ilk: true, yazi: '🆕 İlk sipariş' };
+  if (kompakt === 'kutu') return { ilk: false, yazi: `${o.toplam} sipariş · bu ay ${o.buAy} (geçen ay ${o.gecenAy})` };
   return {
     ilk: false,
     yazi: kompakt
       ? `${o.toplam} sipariş (bu ay ${o.buAy} / geçen ay ${o.gecenAy})`
-      : `Toplam ${o.toplam} sipariş · Bu ay ${o.buAy} (geçen ay bu tarihe kadar ${o.gecenAy})`,
+      : `Toplam ${o.toplam} sipariş · Bu ay ${o.buAy} (geçen ay ${o.gecenAy})`,
   };
 }
 
@@ -68,6 +69,33 @@ export default function MusteriKarti({ bilgi, ozet, kompakt = false }) {
           <span className="mk-parca"><MapPin size={15} /> {bilgi.adres}<Kopyala metin={bilgi.adres} baslik="Adresi kopyala" /></span>
         )}
         {bilgi.odeme && <span className="mk-odeme">{bilgi.odeme}</span>}
+      </div>
+    </div>
+  );
+}
+
+// Satış ekranı üst panelinde, Boş Var'ın solunda: Ödeme Al düğmesi tasarımında müşteri kutusu
+export function MusteriKutusu({ bilgi, ozet, cari, cariAc, mobil }) {
+  if (!bilgi) return null;
+  const tel = telAnahtar(bilgi.telefon);
+  const sayi = siparisSayisiYazi(ozet, 'kutu');
+  return (
+    <div className={`mk-kutu ${mobil ? 'mobil' : ''}`}>
+      <span className="mk-kutu-ikon"><User size={20} /></span>
+      <div className="mk-kutu-govde">
+        <div className="mk-kutu-ust">
+          <span className="mk-kutu-ad">{bilgi.ad || 'Web müşterisi'}</span>
+          {sayi && <span className={`mk-kutu-sayi ${sayi.ilk ? 'ilk' : ''}`}>{sayi.yazi}</span>}
+        </div>
+        <div className="mk-kutu-alt">
+          {tel && <span className="mk-parca"><Phone size={14} /> {telGoster(tel)}<Kopyala metin={`0${tel}`} baslik="Numarayı kopyala" /></span>}
+          {bilgi.adres && <span className="mk-parca"><MapPin size={14} /> {bilgi.adres}<Kopyala metin={bilgi.adres} baslik="Adresi kopyala" /></span>}
+          {cari && (
+            <button type="button" className="mk-kutu-cari" onClick={cariAc} title={`${cari.ad} carisini aç`}>
+              <BookUser size={15} /> Cari
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

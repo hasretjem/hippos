@@ -1597,3 +1597,23 @@
 .ds-cari-tel-btn small { font-size: 12px; font-weight: 700; color: #6B5E55 !important; }
 .ds-cari-tel-yeni { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; margin-bottom: 12px; padding: 10px 12px; border: 2px dashed #E94F37; border-radius: 12px; background: #FFF8F0; font-size: 16px; font-weight: 800; cursor: pointer; color: #E94F37 !important; text-align: left; }
 .ds-cari-tel-yeni small { font-size: 14px; font-weight: 700; color: #2B2B2B !important; }
+
+/* ---- Üst panel sadeleştirme (20 Aralık) ---- */
+/* Masa adı çubuğu yazının sığacağı kadar; Taşı/Birleştir masa adına tıklayınca açılan pencerede */
+.ds-header-table { flex: 1 1 auto; min-width: 140px; }
+.ds-table-select-mini { flex: 0 1 auto; width: auto; max-width: 230px; min-width: 120px; font-size: 14px; }
+/* Menü düğmesi Yazdır gibi */
+.ds-header-actions .ds-hm.hm-dugme { height: 52px; padding: 0 22px; border: none; border-radius: var(--r-btn); background: var(--panel-2); font-size: 15px; font-weight: 700; color: var(--ink) !important; }
+.ds-header-actions .ds-hm.hm-dugme span, .ds-header-actions .ds-hm.hm-dugme svg { color: var(--ink) !important; }
+/* Web siparişi: sol kenarda müşteri kutusu (Ödeme Al'ın aynası) */
+.ds-header.ds-header-web { padding-left: 426px; min-height: 84px; }
+.ds-picker-islemler { display: flex; gap: 8px; margin: 0 0 12px; }
+.ds-picker-islemler button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; border: 1.5px solid #D8CFC4; border-radius: 10px; background: #FFFFFF; font-size: 15px; font-weight: 800; cursor: pointer; color: #2B2B2B !important; }
+.ds-picker-islemler button svg { color: #E94F37 !important; stroke: #E94F37 !important; }
+.ds-picker-islemler button:active { transform: scale(0.97); }
+@media (max-height: 800px) {
+  .ds-header-actions .ds-hm.hm-dugme { height: 44px; padding: 0 16px; font-size: 13px; }
+}
+@media (max-width: 900px) {
+  .ds-header.ds-header-web { padding-left: 14px; }
+}

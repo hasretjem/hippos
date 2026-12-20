@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { cariAcAl } from '../../utils/cariAc';
 import './Cariler.css';
 import { TL, bakiyeYazi } from '../../hooks/useHipposData';
 import {
@@ -377,9 +378,11 @@ export default function Cariler({ data, onNavigate }) {
     return cariTeslimatBildirimleri.find((b) => b.cariId === cariId && b.durum === 'bekliyor') || null;
   }
 
-  const [activeTab, setActiveTab] = useState('bireysel');
+  // Satış ekranındaki web müşteri kutusundan "Cari" ile gelindiyse o cari açık gelir
+  const [acilacakCari] = useState(() => cariAcAl());
+  const [activeTab, setActiveTab] = useState(acilacakCari?.tip === 'firma' ? 'firma' : 'bireysel');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCariId, setSelectedCariId] = useState(null);
+  const [selectedCariId, setSelectedCariId] = useState(acilacakCari?.id ?? null);
   const [duzenleHareketId, setDuzenleHareketId] = useState(null); // düzenleme/silme penceresi açık hareket
   const [odemeTarihiModal, setOdemeTarihiModal] = useState(false);
   const [detailTab, setDetailTab] = useState('hareketler');

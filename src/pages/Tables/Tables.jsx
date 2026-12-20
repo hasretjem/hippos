@@ -384,12 +384,16 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
     if (isTableOccupiedElsewhere(table)) {
       return;
     }
+    const YENI_PAKET = '📦 Yeni paket';
     const targets = allDynamicTargets.filter((t) => t !== table && (!orders[t] || orders[t].length === 0) && !isTableOccupiedElsewhere(t));
-    if (targets.length === 0) return;
+    const yeniPaketOlur = typeof openPackage === 'function';
+    if (targets.length === 0 && !yeniPaketOlur) return;
     setPickModal({
       title: `${table} nereye taşınsın?`,
-      options: targets,
-      onPick: (target) => {
+      options: [...(yeniPaketOlur ? [YENI_PAKET] : []), ...targets],
+      onPick: (secilen) => {
+        const target = secilen === YENI_PAKET ? openPackage() : secilen;
+        if (!target) { setPickModal(null); return; }
         if (isTableOccupiedElsewhere(table) || isTableOccupiedElsewhere(target)) {
           setPickModal(null);
           return;
@@ -592,6 +596,8 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
             <span className="tb-card-name">
               {table}
             </span>
+            {!isEmpty && <span className={`tb-sure-rozet tier-${tier}`}>{elapsed} dk</span>}
+            {!isEmpty && webMusteriler[table] && <span className="tb-web-rozet">WEB #{webMusteriler[table].kod}</span>}
             {!isEmpty && <span className="tb-card-total-inline">{TLKart(total)}</span>}
             {/* Paketlerde taşıma/birleştirme yapılmıyor — direkt kapatma butonu yeterli */}
             <button
@@ -608,7 +614,7 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
           ) : (
             !isEmpty && (
               <div className="tb-card-subline" onClick={(e) => startEditNote(e, table)}>
-                <span className="tb-subline-txt">{elapsed} dk{webMusteriler[table] ? ` · WEB #${webMusteriler[table].kod}${webMusteriler[table].ad ? ` · ${webMusteriler[table].ad}` : ''}` : note ? ` · ${note}` : ' · not ekle'}</span>
+                <span className={`tb-subline-txt ${!note ? 'bos' : ''}`}>{webMusteriler[table] ? webMusteriler[table].ad || 'Web müşterisi' : note || 'not ekle'}</span>
                 {note && (
                   <button className="tb-subline-kopyala" onClick={(e) => isimKopyala(e, table, note)} title="İsmi kopyala" aria-label="İsmi kopyala">
                     {kopyalanan === table ? <Check size={16} /> : <Copy size={16} />}
