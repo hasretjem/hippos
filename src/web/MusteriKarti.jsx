@@ -32,12 +32,12 @@ export function siparisSayisiYazi(o, kompakt) {
   return {
     ilk: false,
     yazi: kompakt
-      ? `${o.toplam} sipariş (bu ay ${o.buAy} / geçen ay ${o.gecenAy})`
+      ? `${o.toplam} sipariş · bu ay ${o.buAy} (geçen ${o.gecenAy})`
       : `Toplam ${o.toplam} sipariş · Bu ay ${o.buAy} (geçen ay ${o.gecenAy})`,
   };
 }
 
-export default function MusteriKarti({ bilgi, ozet, kompakt = false }) {
+export default function MusteriKarti({ bilgi, ozet, kompakt = false, sure = null }) {
   if (!bilgi) return null;
   const tel = telAnahtar(bilgi.telefon);
   const sayi = siparisSayisiYazi(ozet, kompakt);
@@ -45,10 +45,11 @@ export default function MusteriKarti({ bilgi, ozet, kompakt = false }) {
     return (
       <div className="mk-kompakt">
         {tel && (
-          <span className="mk-parca"><Phone size={13} /> {telGoster(tel)}<Kopyala metin={`0${tel}`} baslik="Numarayı kopyala" /></span>
+          <span className="mk-parca">{telGoster(tel)}<Kopyala metin={`0${tel}`} baslik="Numarayı kopyala" /></span>
         )}
+        {sure}
         {bilgi.adres && (
-          <span className="mk-parca"><MapPin size={13} /> {bilgi.adres}<Kopyala metin={bilgi.adres} baslik="Adresi kopyala" /></span>
+          <span className="mk-parca">{bilgi.adres}<Kopyala metin={bilgi.adres} baslik="Adresi kopyala" /></span>
         )}
         {sayi && <span className={`mk-sayi ${sayi.ilk ? 'ilk' : ''}`}>{sayi.yazi}</span>}
       </div>

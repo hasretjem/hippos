@@ -596,8 +596,7 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
             <span className="tb-card-name">
               {table}
             </span>
-            {!isEmpty && <span className={`tb-sure-rozet tier-${tier}`}>{elapsed} dk</span>}
-            {!isEmpty && webMusteriler[table] && <span className="tb-web-rozet">WEB #{webMusteriler[table].kod}</span>}
+            {!isEmpty && webMusteriler[table] && <span className="tb-web-rozet">WEB {webMusteriler[table].kod}</span>}
             {!isEmpty && <span className="tb-card-total-inline">{TLKart(total)}</span>}
             {/* Paketlerde taşıma/birleştirme yapılmıyor — direkt kapatma butonu yeterli */}
             <button
@@ -620,11 +619,12 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
                     {kopyalanan === table ? <Check size={16} /> : <Copy size={16} />}
                   </button>
                 )}
+                {!webMusteriler[table] && <span className={`tb-sure-rozet tier-${tier}`}>{elapsed} dk</span>}
               </div>
             )
           )}
           {!isEmpty && !isEditing && webMusteriler[table] && (
-            <MusteriKarti kompakt bilgi={webMusteriler[table]} ozet={musteriOzet[telAnahtar(webMusteriler[table].telefon)]} />
+            <MusteriKarti kompakt bilgi={webMusteriler[table]} ozet={musteriOzet[telAnahtar(webMusteriler[table].telefon)]} sure={<span className={`tb-sure-rozet tier-${tier}`}>{elapsed} dk</span>} />
           )}
           {deliveryTag}
           {bosvarTag}

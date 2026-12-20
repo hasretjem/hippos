@@ -1085,3 +1085,33 @@
 .tb-package-list .mk-kompakt .mk-kopyala svg { color: #5A4A3F !important; stroke: #5A4A3F !important; }
 .tb-package-list .mk-kompakt .mk-sayi { background: #F1E6D8; color: #5A4A3F !important; font-weight: 900; }
 .tb-package-list .mk-kompakt .mk-sayi.ilk { background: #2E9E5B; color: #FFFFFF !important; }
+/* Dar paket sütunu (~240px) için sıkılaştırma */
+.tb-package-list .tb-card-compact { padding: 9px 10px 9px 11px; }
+.tb-package-list .tb-card-compact .tb-card-top { gap: 6px; flex-wrap: nowrap; }
+.tb-package-list .tb-card-compact .tb-card-name,
+.tb-package-list .tb-card-compact.tier-1 .tb-card-name,
+.tb-package-list .tb-card-compact.tier-2 .tb-card-name { font-size: 15px; white-space: nowrap; flex-shrink: 0; }
+.tb-package-list .tb-card-compact .tb-card-total-inline,
+.tb-package-list .tb-card-compact.tier-1 .tb-card-total-inline,
+.tb-package-list .tb-card-compact.tier-2 .tb-card-total-inline { font-size: 19px; white-space: nowrap; margin-right: 0; }
+.tb-package-list .tb-card-compact .tb-close-btn { width: 26px; height: 26px; }
+.tb-web-rozet { font-size: 12px; padding: 2px 6px; white-space: nowrap; }
+.tb-package-list .tb-card-compact .tb-card-subline { width: 100%; font-size: 17px; }
+.tb-package-list .tb-card-compact .tb-sure-rozet { margin-left: auto; font-size: 12px; padding: 2px 6px; white-space: nowrap; }
+.tb-package-list .mk-kompakt { width: 100%; gap: 5px; font-size: 14px; }
+.tb-package-list .mk-kompakt .mk-parca { padding: 2px 3px 2px 7px; gap: 3px; white-space: nowrap; }
+.tb-package-list .mk-kompakt .mk-kopyala { width: 24px; height: 22px; }
+.tb-package-list .mk-kompakt .mk-sayi { font-size: 12px; }
+.tb-package-list .tb-card-compact .tb-card-top { gap: 5px; }
+.tb-package-list .tb-card-compact .tb-card-name,
+.tb-package-list .tb-card-compact.tier-1 .tb-card-name,
+.tb-package-list .tb-card-compact.tier-2 .tb-card-name { font-size: 14px; }
+.tb-package-list .tb-card-compact .tb-card-total-inline,
+.tb-package-list .tb-card-compact.tier-1 .tb-card-total-inline,
+.tb-package-list .tb-card-compact.tier-2 .tb-card-total-inline { font-size: 18px; flex-shrink: 0; }
+.tb-package-list .tb-card-compact .tb-close-btn { width: 24px; height: 24px; flex-shrink: 0; }
+.tb-package-list .tb-web-rozet { flex-shrink: 0; }
+.tb-package-list .tb-card-compact .tb-card-subline { font-size: 16px; }
+.tb-package-list .tb-card-compact .tb-subline-kopyala { width: 26px; height: 24px; flex-shrink: 0; }
+.tb-package-list .mk-kompakt { row-gap: 5px; }
+.tb-package-list .mk-kompakt .tb-sure-rozet { margin-left: auto; }
