@@ -2309,6 +2309,18 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
               onChange={(e) => setKitchenNoteText(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); confirmKitchenNote(); } }}
             />
+            <button
+              type="button"
+              className="ds-kitchen-paste"
+              onClick={async () => {
+                try {
+                  const text = (await navigator.clipboard.readText()).trim();
+                  if (text) setKitchenNoteText((c) => (c.trim() ? `${c.trim()} ${text}` : text));
+                } catch { showToast('Panoya erişilemedi'); }
+              }}
+            >
+              <ClipboardPaste size={18} /> Panodan yapıştır
+            </button>
             {kitchenQuickNotes.length > 0 && (
               <div className="ds-kitchen-quick-list">
                 {kitchenQuickNotes.map((n) => (
