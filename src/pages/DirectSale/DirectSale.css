@@ -1603,8 +1603,8 @@
 .ds-header-table { flex: 1 1 auto; min-width: 140px; }
 .ds-table-select-mini { flex: 0 1 auto; width: auto; max-width: 230px; min-width: 120px; font-size: 14px; }
 /* Menü düğmesi Yazdır gibi */
-.ds-header-actions .ds-hm.hm-dugme { height: 52px; padding: 0 22px; border: none; border-radius: var(--r-btn); background: var(--panel-2); font-size: 15px; font-weight: 700; color: var(--ink) !important; }
-.ds-header-actions .ds-hm.hm-dugme span, .ds-header-actions .ds-hm.hm-dugme svg { color: var(--ink) !important; }
+.ds-header-table .ds-hm.hm-dugme { height: 52px; padding: 0 22px; border: none; border-radius: var(--r-btn); background: var(--panel-2); font-size: 15px; font-weight: 700; color: var(--ink) !important; }
+.ds-header-table .ds-hm.hm-dugme span, .ds-header-table .ds-hm.hm-dugme svg { color: var(--ink) !important; }
 /* Web siparişi: sol kenarda müşteri kutusu (Ödeme Al'ın aynası) */
 .ds-header.ds-header-web { padding-left: 426px; min-height: 84px; }
 .ds-picker-islemler { display: flex; gap: 8px; margin: 0 0 12px; }
@@ -1612,8 +1612,10 @@
 .ds-picker-islemler button svg { color: #E94F37 !important; stroke: #E94F37 !important; }
 .ds-picker-islemler button:active { transform: scale(0.97); }
 @media (max-height: 800px) {
-  .ds-header-actions .ds-hm.hm-dugme { height: 44px; padding: 0 16px; font-size: 13px; }
+  .ds-header-table .ds-hm.hm-dugme { height: 44px; padding: 0 16px; font-size: 13px; }
 }
 @media (max-width: 900px) {
   .ds-header.ds-header-web { padding-left: 14px; }
 }
+
+.ds-header-table .ds-hm.hm-dugme { flex-shrink: 0; gap: 8px; cursor: pointer; }

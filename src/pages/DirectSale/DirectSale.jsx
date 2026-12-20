@@ -1155,7 +1155,6 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
               <button disabled={isOrderEmpty} className="ds-header-print-btn" onClick={handlePrint}>
                 <Printer size={16} /> Yazdır
               </button>
-              <HizliMenuDugmesi data={data} className="ds-header-print-btn ds-hm" />
               <button
                 disabled={isOrderEmpty || (isPaketEkrani && !!tableBosvars[selectedTable])}
                 className="ds-header-pay-btn"
@@ -1250,6 +1249,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                   </div>
                 </div>
               )}
+              <HizliMenuDugmesi data={data} className="ds-hm" />
             </div>
             <div className="ds-header-note">
               {webMusteri ? (
