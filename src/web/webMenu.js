@@ -694,6 +694,8 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null, stok = {}) {
 
   const byo = byoOlustur(products, ayarlar);
   const tabak = tabakOlustur(products, ayarlar);
+  // Kahvaltı malzemelerine (yumurta vb.) hızlı stok: sitede "Son N" ve sınır (Kendi Salatanı Yap'ta da kullanılır)
+  tabak.malzemeler.forEach((m) => { const k = kalanOf(byIdTum.get(String(m.id))); if (k !== undefined) m.stok = { tam: k }; });
   malzemeFotoPaylas(byo.malzemeler, tabak.malzemeler);
   urunler.forEach((u) => { const y = gecerliYer([u.kat, u.alt], katListesi); if (y) u.alt = y[1]; });
   const kategoriler = katListesi.map((k) => {
@@ -970,6 +972,19 @@ export function siparisTukenenler(siparis, menu) {
     if (por === 'tam' && u.tamTukendi && tkAktif(u.tamTukendi)) adlar.add(`${u.ad} (tam porsiyon)`);
     const a = `${k.key}|${por}`;
     istenen.set(a, { u, por, adet: (istenen.get(a)?.adet || 0) + Math.max(1, Number(k.adet) || 1) });
+  });
+  // Kendi Salatanı Yap ekleri: menüden yemek (az/tam porsiyon) ve kahvaltı malzemesi (yumurta) de hızlı stoktan sayılır
+  const tabakHarita = new Map((menu.tabak?.malzemeler || []).map((m) => [m.key, m]));
+  (Array.isArray(siparis.kalemler) ? siparis.kalemler : []).forEach((k) => {
+    if (!k || !Array.isArray(k.ekler)) return;
+    const ka = Math.max(1, Number(k.adet) || 1);
+    k.ekler.forEach((e) => {
+      const u = e.menuKey ? urunHarita.get(e.menuKey) : e.tabakKey ? tabakHarita.get(e.tabakKey) : null;
+      if (!u) return;
+      const por = e.menuKey ? (e.porsiyon || 'tam') : 'tam';
+      const a = `${u.key}|${por}`;
+      istenen.set(a, { u, por, adet: (istenen.get(a)?.adet || 0) + ka * Math.max(1, Number(e.adet) || 1) });
+    });
   });
   istenen.forEach(({ u, por, adet }) => {
     const kalan = u.stok?.[por];
