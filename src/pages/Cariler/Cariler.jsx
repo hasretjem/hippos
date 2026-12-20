@@ -1145,6 +1145,11 @@ export default function Cariler({ data, onNavigate }) {
       <div className="cr-columns">
         {/* SOL: LİSTE */}
         <div className="cr-left">
+          {acilacakCari && onNavigate && (
+            <button type="button" className="cr-siparise-don" onClick={() => onNavigate('pos')}>
+              ← Siparişe dön
+            </button>
+          )}
           <div className="cr-tabs">
             <button className={activeTab === 'bireysel' ? 'active' : ''} onClick={() => { setActiveTab('bireysel'); setSelectedCariId(null); }}>
               <User size={15} /> Bireysel

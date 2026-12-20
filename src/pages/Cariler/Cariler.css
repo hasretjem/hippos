@@ -1294,3 +1294,7 @@
 }
 .cr-pending-yinede input { margin-top: 2px; flex-shrink: 0; }
 .cr-pending-approve:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* Satış ekranındaki web müşteri kutusundan "Cari" ile gelindiyse: siparişe geri dönüş */
+.cr-siparise-don { display: flex; align-items: center; justify-content: center; width: 100%; height: 48px; margin: 0 0 10px; border: none; border-radius: 12px; background: #E94F37; color: #FFFFFF !important; font-size: 17px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
+.cr-siparise-don:active { transform: scale(0.98); }

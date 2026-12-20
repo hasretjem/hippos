@@ -159,20 +159,20 @@
 .mk-kompakt .mk-sayi.ilk { background: #2E9E5B; }
 .tb-package-list.ultra-compact .mk-kompakt { display: none; }
 
-/* ---- Satış ekranı üst panel: web müşteri kutusu (Ödeme Al'ın aynası, sol kenara kaynaşık) ---- */
-.mk-kutu { position: absolute; top: 0; left: 0; bottom: 0; width: 410px; box-sizing: border-box; display: flex; align-items: stretch; background: #E94F37; border-radius: var(--r-panel, 16px) 0 0 var(--r-panel, 16px); color: #FFFFFF !important; overflow: hidden; }
+/* ---- Satış ekranı üst panel: web müşteri kutusu (krem zemin, sıkışık kalın yazı, sol kenara kaynaşık) ---- */
+.mk-kutu { position: absolute; top: 0; left: 0; bottom: 0; width: 410px; box-sizing: border-box; display: flex; align-items: stretch; background: #FFF8EE; border-radius: var(--r-panel, 16px) 0 0 var(--r-panel, 16px); overflow: hidden; font-family: 'Barlow Condensed', sans-serif; color: #2B2B2B !important; }
 .mk-kutu.mobil { position: static; width: auto; border-radius: 12px; }
-.mk-kutu-ikon { display: flex; align-items: center; justify-content: center; width: 46px; flex-shrink: 0; background: rgba(0, 0, 0, 0.16); }
+.mk-kutu-ikon { display: flex; align-items: center; justify-content: center; width: 42px; flex-shrink: 0; background: #E94F37; }
 .mk-kutu-ikon svg { color: #FFFFFF !important; stroke: #FFFFFF !important; }
-.mk-kutu-govde { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 6px 12px; }
+.mk-kutu-govde { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 5px 10px 5px 12px; }
+.mk-kutu-alt2 { display: flex; min-width: 0; }
 .mk-kutu-ust { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.mk-kutu-ad { flex-shrink: 0; max-width: 60%; font-size: 19px; font-weight: 900; line-height: 1.15; color: #FFFFFF !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mk-kutu-sayi { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.2); color: #FFFFFF !important; white-space: nowrap; }
-.mk-kutu-sayi.ilk { background: #FFFFFF; color: #2E7D4F !important; }
-.mk-kutu-alt { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: 15px; font-weight: 800; color: #FFFFFF !important; }
-.mk-kutu-alt .mk-parca { color: #FFFFFF !important; }
-.mk-kutu-alt .mk-parca svg { color: #FFFFFF !important; stroke: #FFFFFF !important; }
-.mk-kutu-alt .mk-kopyala { width: 26px; height: 24px; background: rgba(255, 255, 255, 0.22); }
-.mk-kutu-alt .mk-kopyala svg { color: #FFFFFF !important; stroke: #FFFFFF !important; }
-.mk-kutu-cari { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; margin-left: auto; border: none; border-radius: 7px; background: #FFFFFF; color: #E94F37 !important; font-size: 14px; font-weight: 800; cursor: pointer; }
-.mk-kutu-cari svg { color: #E94F37 !important; stroke: #E94F37 !important; }
+.mk-kutu-ad { min-width: 0; font-size: 25px; font-weight: 800; line-height: 1.05; letter-spacing: 0.1px; color: #E94F37 !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-kutu-cari { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 12px; margin-left: auto; border: none; border-radius: 8px; background: #E94F37; color: #FFFFFF !important; font-family: inherit; font-size: 18px; font-weight: 800; cursor: pointer; }
+.mk-kutu-cari svg { color: #FFFFFF !important; stroke: #FFFFFF !important; }
+.mk-kutu-alt { display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; min-width: 0; font-size: 20px; font-weight: 800; color: #2B2B2B !important; white-space: nowrap; }
+.mk-kutu-alt .mk-parca { gap: 4px; color: #2B2B2B !important; }
+.mk-kutu-alt .mk-parca svg { color: #8A7A6D !important; stroke: #8A7A6D !important; }
+.mk-kutu-alt .mk-kopyala { width: 26px; height: 24px; background: #F1E6D8; }
+.mk-kutu-sayi { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: 700; padding: 0 8px; line-height: 1.35; border-radius: 999px; background: #F1E6D8; color: #5A4A3F !important; white-space: nowrap; }
+.mk-kutu-sayi.ilk { background: #2E9E5B; color: #FFFFFF !important; }

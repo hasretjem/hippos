@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { Copy, Check, Phone, MapPin, User, BookUser } from 'lucide-react';
 import { panoyaKopyala } from '../hooks/useIsMobile';
 import { telAnahtar, telGoster } from './webMenu';
+import '@fontsource/barlow-condensed/700.css';
+import '@fontsource/barlow-condensed/800.css';
 import './web.css';
 
 function Kopyala({ metin, baslik }) {
@@ -75,28 +77,28 @@ export default function MusteriKarti({ bilgi, ozet, kompakt = false, sure = null
   );
 }
 
-// Satış ekranı üst panelinde, Boş Var'ın solunda: Ödeme Al düğmesi tasarımında müşteri kutusu
+// Satış ekranı üst panelinde, Boş Var'ın solunda: krem zeminli müşteri kutusu (sol kenara kaynaşık)
 export function MusteriKutusu({ bilgi, ozet, cari, cariAc, mobil }) {
   if (!bilgi) return null;
   const tel = telAnahtar(bilgi.telefon);
   const sayi = siparisSayisiYazi(ozet, 'kutu');
   return (
     <div className={`mk-kutu ${mobil ? 'mobil' : ''}`}>
-      <span className="mk-kutu-ikon"><User size={20} /></span>
+      <span className="mk-kutu-ikon"><User size={22} /></span>
       <div className="mk-kutu-govde">
         <div className="mk-kutu-ust">
           <span className="mk-kutu-ad">{bilgi.ad || 'Web müşterisi'}</span>
-          {sayi && <span className={`mk-kutu-sayi ${sayi.ilk ? 'ilk' : ''}`}>{sayi.yazi}</span>}
-        </div>
-        <div className="mk-kutu-alt">
-          {tel && <span className="mk-parca"><Phone size={14} /> {telGoster(tel)}<Kopyala metin={`0${tel}`} baslik="Numarayı kopyala" /></span>}
-          {bilgi.adres && <span className="mk-parca"><MapPin size={14} /> {bilgi.adres}<Kopyala metin={bilgi.adres} baslik="Adresi kopyala" /></span>}
           {cari && (
             <button type="button" className="mk-kutu-cari" onClick={cariAc} title={`${cari.ad} carisini aç`}>
-              <BookUser size={15} /> Cari
+              <BookUser size={16} /> Cari
             </button>
           )}
         </div>
+        <div className="mk-kutu-alt">
+          {tel && <span className="mk-parca"><Phone size={15} />{telGoster(tel)}<Kopyala metin={`0${tel}`} baslik="Numarayı kopyala" /></span>}
+          {bilgi.adres && <span className="mk-parca"><MapPin size={15} />{bilgi.adres}<Kopyala metin={bilgi.adres} baslik="Adresi kopyala" /></span>}
+        </div>
+        {sayi && <div className="mk-kutu-alt2"><span className={`mk-kutu-sayi ${sayi.ilk ? 'ilk' : ''}`}>{sayi.yazi}</span></div>}
       </div>
     </div>
   );
