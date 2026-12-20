@@ -19,6 +19,7 @@ import '../../components/bosvar/bosvar.css';
 import OnlineSatis from '../OnlineSiparis/OnlineSatis';
 import { ekmekUrunuMu } from '../../web/webMenu';
 import OnlineFis from '../OnlineSiparis/OnlineFis';
+import FisSablonu from '../../components/FisSablonu';
 import WebFis, { webFisMi } from '../../web/WebFis';
 import { webNotunuAyir, webMusteriBilgisi, telAnahtar } from '../../web/webMenu';
 import { MusteriKutusu } from '../../web/MusteriKarti';
@@ -2337,41 +2338,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
       )}
 
       {/* YAZDIRMA ŞABLONU */}
-      <div id="print-receipt" ref={printRef}>
-        <h2>{selectedTable}{fisSiparisNo ? ` · ${fisSiparisNo}` : ''}</h2>
-        {webNot ? <div className="print-note">{webNot.ust}</div>
-          : tableNoteDraft && tableNoteDraft.trim() !== fisSiparisNo && <div className="print-note">{tableNoteDraft}</div>}
-        <div className="print-meta">
-          <span>{new Date().toLocaleDateString('tr-TR')}</span>
-          <span>{new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</span>
-        </div>
-        {fisOnline ? <OnlineFis items={currentOrder} /> : fisWeb ? <WebFis items={currentOrder} genelNot={webNot?.not} /> : (
-        <div className="print-items">
-          {currentOrder.map((item) => (
-            <div key={item.id} className={`print-row${item.note ? ' note-row' : ''}`}>
-              <span>
-                {item.bicakGerekli && <span className="print-bicak-mark">🔪</span>}
-                {item.ekmekGerekli && <span className="print-ekmek-mark">🥖</span>}
-                {item.note ? `"${item.ad}"` : item.ad}
-              </span>
-              <span>{item.note ? '' : TL(item.fiyat)}</span>
-            </div>
-          ))}
-        </div>
-        )}
-        <div className="print-total-box">
-          {discountAmount > 0 && (
-            <div className="print-row">
-              <span>İNDİRİM</span>
-              <span>-{TL(discountAmount)}</span>
-            </div>
-          )}
-          <div className="print-row big">
-            <span>TOPLAM</span>
-            <span>{TL(finalTotal)}</span>
-          </div>
-        </div>
-      </div>
+      <FisSablonu masa={selectedTable} items={currentOrder} not={tableNoteDraft} indirim={discountObj} fisRef={printRef} />
     </div>
   );
 }

@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import './Tables.css';
 import { WebZilKutusu, WebSiparisKartlari } from '../../web/WebSiparisler';
 import MusteriKarti from '../../web/MusteriKarti';
+import FisSablonu from '../../components/FisSablonu';
+import { OTO_YAZDIR_OLAY, yazdirAl, yazdirBekliyor } from '../../web/otoYazdir';
 import useMusteriOzet from '../../web/musteriOzet';
 import { telAnahtar, webMusteriBilgisi } from '../../web/webMenu';
 import { SALON_TABLES, ALT_TABLES, TABLE_PAIRS, QUICK_SALE, TL, getElapsedMinutes, getColorTier, EKMEK_TURLERI_STOK } from '../../hooks/useHipposData';
@@ -74,6 +76,33 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
     return m;
   }, [packages, tableNotes]);
   const musteriOzet = useMusteriOzet(Object.values(webMusteriler).map((b) => telAnahtar(b.telefon)));
+
+  // Web siparişi Masalar'dan onaylanınca: satış ekranına girmeden, satış ekranındaki "Yazdır" fişinin aynısı basılır
+  const [otoFis, setOtoFis] = useState(null); // paket adı
+  useEffect(() => {
+    const dene = () => {
+      if (otoFis) return;
+      const bekleyen = (packages || []).map((p) => p.name).find((ad) => yazdirBekliyor(ad) && (orders[ad] || []).length > 0);
+      if (!bekleyen) return;
+      yazdirAl(bekleyen);
+      setOtoFis(bekleyen);
+    };
+    dene();
+    window.addEventListener(OTO_YAZDIR_OLAY, dene);
+    return () => window.removeEventListener(OTO_YAZDIR_OLAY, dene);
+  }, [packages, orders, otoFis]);
+  useEffect(() => {
+    if (!otoFis) return undefined;
+    document.body.classList.add('oto-fis-yazdir');
+    const bitti = () => { document.body.classList.remove('oto-fis-yazdir'); setOtoFis(null); };
+    const t = setTimeout(() => {
+      window.addEventListener('afterprint', bitti, { once: true });
+      window.print();
+      // Bazı tarayıcılarda afterprint gelmeyebilir: yine de temizle
+      setTimeout(() => { if (document.body.classList.contains('oto-fis-yazdir')) bitti(); }, 1500);
+    }, 300);
+    return () => { clearTimeout(t); window.removeEventListener('afterprint', bitti); };
+  }, [otoFis]);
   const [mSekme, setMSekme] = useState('salon');
 
   // Renk-zaman kademesi her 30 dk'da bir değişsin diye periyodik yeniden çizim
@@ -688,6 +717,12 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
 
   return (
     <div className="tb-shell" data-msekme={mobil ? mSekme : undefined}>
+      {otoFis && createPortal(
+        <div className="oto-fis-kok">
+          <FisSablonu masa={otoFis} items={orders[otoFis] || []} not={tableNotes[otoFis] || ''} indirim={data.tableDiscounts?.[otoFis] || null} />
+        </div>,
+        document.body,
+      )}
       {mobil && mKopyaMesaj && <div className="tb-mtoast">{mKopyaMesaj}</div>}
       <div className="tb-top-row">
         <div className="tb-logo-capsule">

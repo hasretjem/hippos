@@ -1131,3 +1131,10 @@
 .tb-package-list .mk-kompakt { font-size: 19px; font-weight: 800; flex-wrap: wrap; }
 .tb-package-list .mk-kompakt .mk-parca { font-weight: 800; }
 .tb-package-list .mk-kompakt .mk-sayi { font-size: 15px; font-weight: 700; }
+
+/* Web siparişi onayında Masalar'dan otomatik fiş: sadece fiş basılır, ekranda görünmez */
+.oto-fis-kok { display: none; }
+@media print {
+  body.oto-fis-yazdir > *:not(.oto-fis-kok) { display: none !important; }
+  body.oto-fis-yazdir .oto-fis-kok { display: block !important; }
+}

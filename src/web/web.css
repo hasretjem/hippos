@@ -176,3 +176,16 @@
 .mk-kutu-alt .mk-kopyala { width: 26px; height: 24px; background: #F1E6D8; }
 .mk-kutu-sayi { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: 700; padding: 0 8px; line-height: 1.35; border-radius: 999px; background: #F1E6D8; color: #5A4A3F !important; white-space: nowrap; }
 .mk-kutu-sayi.ilk { background: #2E9E5B; color: #FFFFFF !important; }
+
+/* ---- Onay bekleyen web siparişi kartı: paket kartlarıyla aynı dil (Barlow Condensed, kalın, koyu) ---- */
+.web-kart { font-family: 'Barlow Condensed', sans-serif; background: #FFFDF8; border: 2px solid #E94F37; border-left-width: 8px; padding: 9px 10px; }
+.web-kart button { font-family: 'Barlow Condensed', sans-serif; }
+.web-kart .web-etiket { font-size: 15px; padding: 1px 7px; }
+.web-kart-no { font-size: 20px; font-weight: 800; }
+.web-kart-saat { font-size: 16px; font-weight: 700; color: #5A4A3F !important; }
+.web-kart-tutar { font-size: 24px; font-weight: 800; color: #2B2B2B !important; }
+.web-kart-musteri { font-size: 22px; font-weight: 800; line-height: 1.1; margin-top: 4px; color: #2B2B2B !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.web-kart-alt { font-size: 17px; font-weight: 700; color: #3A332E !important; margin-top: 2px; }
+.web-kart-alt b { font-weight: 800; color: #2B2B2B !important; }
+.web-kart .web-btn { font-size: 19px; height: 44px; }
+.web-kart .web-tukendi-uyari, .web-kart .web-firin-not { font-family: inherit; font-size: 16px; font-weight: 700; }

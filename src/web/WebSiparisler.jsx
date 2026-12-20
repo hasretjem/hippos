@@ -100,8 +100,7 @@ function Kart({ s, web, bildir, ac }) {
     const r = await web.onayla(s);
     if (r.ok) {
       bildir(`Web #${s.kod} onaylandı · ${r.paket}${r.eksikler?.length ? ` — bulunamayan: ${r.eksikler.join(', ')}` : ''}`);
-      // Onaydan sonra fiş basılır ve sipariş satış ekranında açılır
-      if (ac && r.paket) ac(r.paket);
+      // Onaydan sonra fiş Masalar'dan basılır; siparişe girmek istenirse paket kartına dokunulur
     } else if (r.mesaj) bildir(r.mesaj);
   }
   // Kartın boş yerine tıklayınca: onaylamadan pakete döker ve satış ekranında açar.
@@ -131,8 +130,8 @@ function Kart({ s, web, bildir, ac }) {
         <span className="web-kart-saat">{saat(s.created_at)}</span>
         <b className="web-kart-tutar">{TL(s.toplam)}</b>
       </div>
-      <div className="web-kart-musteri">{m.ad} · {kisaAdres(m)}</div>
-      <div className="web-kart-alt">{telGoster(m.telefon)} · {odemeAdi(s.odeme)}{s.acik_paket ? <b className="web-kart-acik"> · içine girildi, onay bekliyor</b> : null}</div>
+      <div className="web-kart-musteri">{m.ad}</div>
+      <div className="web-kart-alt"><b>{kisaAdres(m)}</b> · {telGoster(m.telefon)} · {odemeAdi(s.odeme)}{s.acik_paket ? <b className="web-kart-acik"> · içine girildi, onay bekliyor</b> : null}</div>
       {tukenen.length > 0 && <div className="web-tukendi-uyari">⚠ Tükendi: {tukenen.join(', ')} — müşteriyi arayın</div>}
       {firinda.length > 0 && <div className="web-firin-not">🥖 Ekmek fırında: {firinda.map((e) => `${e.ad} (~${e.dk} dk)`).join(', ')} — ekmek çıkınca hazırlayıp gönderin</div>}
       <div className="web-kart-dugmeler">
