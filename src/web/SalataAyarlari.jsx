@@ -215,30 +215,7 @@ export default function SalataAyarlari({ ayarlar, products, menu, adres, kaydet 
         })}
       </div>
 
-      <div className="sa-grup">
-        <h3>Hazır salataların fotoğrafları</h3>
-        <p className="wm-aciklama">Salatalar menüsündeki hazır salatalar. Fotoğrafa dokunup yenisini yükleyebilirsin.</p>
-        <div className="sa-hazir">
-          {hazirlar.map((u) => {
-            const ozel = a.hazirFoto[u.key];
-            const src = ozel || hazirSalataVarsayilanFoto(u.ad) || ayarlar[u.key]?.foto;
-            return (
-              <div key={u.key} className="sa-hazir-kart">
-                <label className="sa-hazir-foto">
-                  {yukleniyor === `h${u.key}` ? <span className="sa-foto-bos">…</span> : src ? <img src={adres(src)} alt="" /> : <span className="sa-foto-bos"><ImageIcon size={22} /></span>}
-                  <input type="file" accept="image/*" hidden onChange={(e) => hazirFotoSec(e, u.key)} />
-                </label>
-                <b>{u.ad}</b>
-                {ozel && (
-                  <button type="button" className="sa-geri" onClick={() => setA((x) => { const h = { ...x.hazirFoto }; delete h[u.key]; return { ...x, hazirFoto: h }; })}>
-                    <RotateCcw size={13} /> Eski fotoğraf
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      <p className="wm-aciklama">Hazır salataların fotoğrafları yukarıdaki <b>Salatalar</b> listesinden, ürüne dokunup değiştirilir.</p>
 
       <div className="sa-alt">
         <button type="button" className="wm-kucuk-btn sa-kaydet" disabled={!degisti || kayitta || !!yukleniyor} onClick={kaydetTik}>{kayitta ? 'Kaydediliyor…' : 'Kaydet'}</button>

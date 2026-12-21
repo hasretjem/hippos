@@ -647,7 +647,7 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null, stok = {}) {
       alt,
       tip: YEMEK_KATLARI.has(kat) ? 'yemek' : 'urun',
       // Hazır salatalar: Salata Ayarları'ndaki fotoğraf, yoksa sitedeki kase fotoğrafı
-      foto: (kat === 'salata' ? salataAy.hazirFoto[key] || hazirSalataVarsayilanFoto(p.ad) : null) || ay.foto || null,
+      foto: ay.foto || (kat === 'salata' ? salataAy.hazirFoto[key] || hazirSalataVarsayilanFoto(p.ad) : null) || null,
       adYeri: AD_YERLERI.includes(ay.adYeri) ? ay.adYeri : 'alt',
       icerik: ay.icerik || '',
       kisa: ay.kisa || '',
@@ -1099,7 +1099,7 @@ export const SALATA_VARSAYILAN = {
     { key: 'fransiz', ad: 'Fransız Sos', secim: SG('secim-sos-fransiz'), kat: '/salata/sos-fransiz.webp', urunId: 1790067065995 },
   ],
 };
-// Hazır salataların fotoğrafı (ürün adına göre); Salata Ayarları'ndan ürün ürün değiştirilebilir
+// Hazır salataların hazır fotoğrafı (ürün adına göre): Web Menü › Salatalar'da ürüne fotoğraf yüklenmemişse bu görünür
 const HAZIR_SALATA_FOTO = [
   [/kar[ıi][şs][ıi]k/i, null],
   [/ka[şs]ar/i, 'kasar-peynirli'],

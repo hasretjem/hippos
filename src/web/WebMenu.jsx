@@ -10,6 +10,7 @@ import Surukle from './Surukle';
 import {
   AD_YERI_ADLARI, AD_YERLERI, KAT_ALT_BASLIK, MALZEME_GRUPLARI, SITE_VARSAYILAN, WEB_KATEGORILER, boyAdi, gecerliYer, katAltlari, boyAyari, boyCiftleri, boyFiyati, byoOlustur, guncelOlmayanlar,
   grupRengi, grupTahmin, malzemeFotoAnahtari, noktaTemizle, urunTekrarlari, olIcecekleri, siraliKategoriler, siteAyari, tabakOlustur, urunToplami, varsayilanYer, yuvarla5,
+  hazirSalataVarsayilanFoto, salataAyari,
 } from './webMenu';
 
 // Malzeme fotoğrafı önizlemesi: arka planı silinmişse grup renginde daire (sitedeki gibi)
@@ -149,6 +150,8 @@ export default function WebMenu({ data, onNavigate }) {
     await webAyarKaydet(key, ayar);
     await web.ayarlariYenile();
   }
+  // Ürünün sitede görünen fotoğrafı: yüklenen fotoğraf; hazır salatalarda yoksa sitedeki hazır kase fotoğrafı
+  const urunFotosu = (x) => x.ay?.foto || (x.kat === 'salata' ? (salataAyari(ayarlar).hazirFoto[x.key] || hazirSalataVarsayilanFoto(x.p?.ad || x.ad)) : null);
   async function siraKaydet(degisiklik) {
     await kaydet('siralama', { ...siralama, ...degisiklik });
   }
@@ -369,7 +372,7 @@ export default function WebMenu({ data, onNavigate }) {
                       <div className={`wm-satir ${x.ay.gizli || x.otomatikKapali ? 'gizli' : ''} ${x.bugunYok ? 'bugun-yok' : ''}`}>
                         {tutamak}
                         <button className="wm-satir-ic" onClick={() => setSecili({ key: x.key, ad: x.ad, tur: 'urun', p: x.p, kat: x.kat, alt: x.alt })}>
-                          <span className="wm-foto">{x.ay.foto ? <img src={fotoAdres(x.ay.foto)} alt="" /> : <ImageIcon size={18} />}</span>
+                          <span className="wm-foto">{urunFotosu(x) ? <img src={fotoAdres(urunFotosu(x))} alt="" /> : <ImageIcon size={18} />}</span>
                           <span className="wm-ad">{x.ad}{x.bugunYok ? <em className="wm-bugun-yok"> · bugün yok</em> : ''}{x.elle ? <em> · elle eklendi</em> : ''}{x.otomatikKapali ? <em> · otomatik kapalı</em> : ''}{!x.ay.icerik ? <em> · içerik yok</em> : ''}{x.ay.secenekler?.length ? <em> · {x.ay.secenekler.map((id) => sablonlar.find((t) => t.id === id)?.ad).filter(Boolean).join(', ')}</em> : ''}</span>
                           <span className="wm-fiyat">{x.es ? `Küçük ${TL(x.es.kucuk.fiyat)} · Büyük ${TL(x.es.buyuk.fiyat)}` : <>{TL(x.p.fiyat)}{x.p.azPorsiyon && x.p.azFiyat ? ` / az ${TL(x.p.azFiyat)}` : ''}</>}</span>
                           {x.ay.gizli ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -706,6 +709,8 @@ function BoyFiyat({ boy, deger, olBoy, products, byId, degis }) {
 }
 
 function Duzenle({ secili, ayar, tumUrunler, products, byId, sablonlar = [], kategoriler = WEB_KATEGORILER, kapat, kaydet, web }) {
+  // Hazır salatalarda fotoğraf yüklenmemişse sitede görünen hazır kase fotoğrafı (yüklenen fotoğraf onun yerine geçer)
+  const hazirFoto = secili.kat === 'salata' ? (salataAyari(web?.ayarlar || {}).hazirFoto[secili.key] || hazirSalataVarsayilanFoto(secili.p?.ad || secili.ad)) : null;
   const [yukleniyor, setYukleniyor] = useState(false);
   const [durum, setDurum] = useState('');
   const malzeme = secili.tur === 'malzeme';
@@ -780,7 +785,7 @@ function Duzenle({ secili, ayar, tumUrunler, products, byId, sablonlar = [], kat
           <div className="wm-foto-satir">
             {malzeme ? <MalzemeFoto ay={a} ad={a.ad || secili.varsayilanAd || secili.ad} buyuk /> : (
               <span className={`wm-onizleme-kap ${secili.tur === 'kat' ? 'dikey' : ''}`}>
-                {a.foto ? <img src={fotoAdres(a.foto)} alt="" /> : <ImageIcon size={28} />}
+                {(a.foto || hazirFoto) ? <img src={fotoAdres(a.foto || hazirFoto)} alt="" /> : <ImageIcon size={28} />}
               </span>
             )}
             <div className="wm-foto-dugmeler">
