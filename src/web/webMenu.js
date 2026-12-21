@@ -353,8 +353,18 @@ export const ekmekUrunuMu = (p) => !!p && p.kategori === 'SOĞUK SANDVİÇ' && /
 
 // ---- Hızlı stok (Hippos'taki hizli_stok tablosu): { [stok anahtarı]: kalan adet } — sadece bugünün kayıtları ----
 // Soğuk Sandviç malzemesi Büyük/Küçük tarafta ayrı ürün ama tek stok: anahtar eşlerin en küçük id'si
+// Hesap bütün ürün listesini tarar; kasada her düğme için her çizimde sorulur. Bu yüzden sonuç,
+// ürün listesi değişene kadar saklanır (liste değişince yeni dizi gelir, saklananlar kendiliğinden geçersiz olur).
+const stokAnahtarSaklanan = new WeakMap();
 export function stokAnahtari(p, products = []) {
   if (!p) return null;
+  let liste = stokAnahtarSaklanan.get(products);
+  if (!liste) { liste = new WeakMap(); stokAnahtarSaklanan.set(products, liste); }
+  let k = liste.get(p);
+  if (k === undefined) { k = stokAnahtariHesapla(p, products); liste.set(p, k); }
+  return k;
+}
+function stokAnahtariHesapla(p, products) {
   const esler = malzemeEsleri(p, products);
   if (!esler.length) return String(p.id);
   // Grup her üründen bakınca aynı olsun: eşlerin eşleri de katılır (kahvaltı → büyük → küçük)

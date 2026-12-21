@@ -56,7 +56,9 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
       // Sunucuda "açık paket" sütunu yoksa bu kasanın kendi kaydı kullanılır
       let yerel = {};
       try { yerel = JSON.parse(localStorage.getItem('hippos_web_acik_paket') || '{}'); } catch { /* */ }
-      setBekleyenler(Array.isArray(liste) ? liste.map((x) => (x.acik_paket || !yerel[x.id] ? x : { ...x, acik_paket: yerel[x.id] })) : []);
+      const yeni = Array.isArray(liste) ? liste.map((x) => (x.acik_paket || !yerel[x.id] ? x : { ...x, acik_paket: yerel[x.id] })) : [];
+      // Değişiklik yoksa eski liste kalır: 8 sn'de bir bütün ekran boşuna yeniden çizilmesin
+      setBekleyenler((eski) => (JSON.stringify(eski) === JSON.stringify(yeni) ? eski : yeni));
       setHata('');
     } catch (e) {
       setHata(e.message || 'Web siparişleri alınamadı');
@@ -203,8 +205,10 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
     if (!p) return;
     setAyarlar((a) => (tukendiMi(a, p) === durum ? a : tkKaydet(a, esIdleri(p), durum)));
   };
+  const stokVar = Object.keys(stok).length > 0;
   const stokKalan = useCallback((p) => {
-    const v = p ? stok[anahtarOf(p)] : undefined;
+    if (!p || !stokVar) return null; // bugün hızlı stok girilmemişse hesap yok
+    const v = stok[anahtarOf(p)];
     return Number.isFinite(v) ? v : null;
   }, [stok]); // eslint-disable-line react-hooks/exhaustive-deps
   // n: adet (ürün yeniden satışa açılır) · null: limiti kaldır (ürün normal satışa döner)
