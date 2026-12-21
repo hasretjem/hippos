@@ -741,7 +741,8 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null, stok = {}) {
       const v = menudenVarsayilan(u.ad, u.alt, u.azFiyat);
       const goster = k.goster ?? v.goster;
       if (!goster) return null;
-      return { urunKey: u.key, adetli: k.adetli ?? v.adetli, ...(k.secim ? { secim: k.secim } : {}), ...(k.kat ? { kat: k.kat } : {}), ...(k.kenar ? { kenar: k.kenar } : {}) };
+      const g = (a) => k[a] || v[a];
+      return { urunKey: u.key, adetli: k.adetli ?? v.adetli, ...(g('secim') ? { secim: g('secim') } : {}), ...(g('kat') ? { kat: g('kat') } : {}), ...(g('kenar') ? { kenar: g('kenar'), kenarBoy: k.kenar ? (k.kenarBoy || v.kenarBoy || 34) : v.kenarBoy } : {}) };
     }).filter(Boolean),
   };
   return { surum: MENU_SURUMU, kategoriler, urunler, byo, ekmekKartlari: ekmekKartlariOlustur(byo, ayarlar), tabak, site: siteAyari(ayarlar), mutfakTarihi: ayarlar.mutfak?.tarih || null, yapKartlari: yapKartlari(ayarlar), salata };
@@ -1119,7 +1120,18 @@ export function hazirSalataVarsayilanFoto(ad) {
 export const menudenVarsayilan = (ad, alt, azVar) => ({
   goster: (alt === 'zeytinyagli' && !!azVar) || /[şs]i?n[ıi]tzel|schn[ıi]tzel|k[öo]fte/i.test(ad || ''),
   adetli: /[şs]i?n[ıi]tzel|schn[ıi]tzel|k[öo]fte|kad[ıi]nbudu|pilav/i.test(ad || ''),
+  ...menudenGorsel(ad),
 });
+// Hazırlanmış görseli olan yemekler: seçim görseli + kasenin önüne adet kadar dizilen tek parça (genişlik kaseye göre %).
+// Salata Ayarları'nda yemeğin satırına yeni görsel yüklenirse o geçer.
+const MENUDEN_GORSEL = [
+  [/enginar/i, { secim: '/salata/secim-menu-enginar.webp?v=1', kenar: '/salata/menu-enginar-1.webp?v=1', kenarBoy: 29 }],
+  [/kad[ıi]nbudu/i, { secim: '/salata/secim-menu-kadinbudu.webp?v=1', kenar: '/salata/menu-kadinbudu-1.webp?v=1', kenarBoy: 33 }],
+  [/f[ıi]r[ıi]n.*tavuk|pirzola/i, { secim: '/salata/secim-menu-firin-tavuk.webp?v=1', kenar: '/salata/menu-firin-tavuk-1.webp?v=1', kenarBoy: 34 }],
+  [/[şs]i?n[ıi]t[sz]el|schn[ıi]tzel/i, { secim: '/salata/secim-menu-sinitsel.webp?v=1', kenar: '/salata/menu-sinitsel-1.webp?v=1', kenarBoy: 42 }],
+  [/ev k[öo]fte/i, { secim: '/salata/secim-menu-ev-koftesi.webp?v=1', kenar: '/salata/kofte-6-dilim.webp?v=7', kenarBoy: 38 }],
+];
+const menudenGorsel = (ad) => (MENUDEN_GORSEL.find(([r]) => r.test(ad || '')) || [null, {}])[1];
 // Kayıtlı Salata Ayarları (yoksa bugünkü liste)
 export function salataAyari(ayarlar = {}) {
   const a = ayarlar.salata || {};
