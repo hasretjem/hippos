@@ -1087,7 +1087,7 @@ export const SALATA_VARSAYILAN = {
     { key: 'tiftik', ad: 'Tiftik Tavuk', secim: SG('secim-tiftik'), kat: SK('kat-tiftik'), urunId: 1084, katSira: 14 },
     { key: 'ton', ad: 'Ton Balığı', secim: SG('secim-ton'), kat: SK('kat-ton'), urunId: 1083, katSira: 15 },
     { key: 'yumurta', ad: 'Yumurta', secim: SG('secim-yumurta'), kenar: SK('yumurta-4-dilim'), adetli: true, urunId: 1038, katSira: 16 },
-    { key: 'yaprak-sarma', ad: 'Yaprak Sarma', adetli: true, urunId: 1309, katSira: 16.5 },
+    { key: 'yaprak-sarma', ad: 'Yaprak Sarma', secim: `/salata/secim-yaprak-sarma.webp?v=1`, kenar: `/salata/yaprak-sarma-1.webp?v=1`, kenarBoy: 36, adetli: true, urunId: 1309, katSira: 16.5 },
   ],
   soslar: [
     { key: 'yag', ad: 'Zeytinyağı', secim: SG('secim-sos-zeytinyagi'), kat: '/salata/sos-zeytinyagi.webp' },
@@ -1123,10 +1123,18 @@ export const menudenVarsayilan = (ad, alt, azVar) => ({
 // Kayıtlı Salata Ayarları (yoksa bugünkü liste)
 export function salataAyari(ayarlar = {}) {
   const a = ayarlar.salata || {};
+  // Kayıtlı listede görseli boş kalan bilinen malzemeye, sonradan eklenen varsayılan görsel verilir
+  const tamamla = (l, v) => l.map((x) => {
+    const d = v.find((y) => y.key === x.key);
+    if (!d) return x;
+    const ek = {};
+    ['secim', 'kat', 'kenar', 'kenarBoy'].forEach((k) => { if (!x[k] && d[k]) ek[k] = d[k]; });
+    return Object.keys(ek).length ? { ...x, ...ek } : x;
+  });
   return {
-    ucretsiz: Array.isArray(a.ucretsiz) ? a.ucretsiz : SALATA_VARSAYILAN.ucretsiz,
-    ucretli: Array.isArray(a.ucretli) ? a.ucretli : SALATA_VARSAYILAN.ucretli,
-    soslar: Array.isArray(a.soslar) ? a.soslar : SALATA_VARSAYILAN.soslar,
+    ucretsiz: Array.isArray(a.ucretsiz) ? tamamla(a.ucretsiz, SALATA_VARSAYILAN.ucretsiz) : SALATA_VARSAYILAN.ucretsiz,
+    ucretli: Array.isArray(a.ucretli) ? tamamla(a.ucretli, SALATA_VARSAYILAN.ucretli) : SALATA_VARSAYILAN.ucretli,
+    soslar: Array.isArray(a.soslar) ? tamamla(a.soslar, SALATA_VARSAYILAN.soslar) : SALATA_VARSAYILAN.soslar,
     hazirFoto: a.hazirFoto && typeof a.hazirFoto === 'object' ? a.hazirFoto : {},
     menuden: a.menuden && typeof a.menuden === 'object' ? a.menuden : {},
   };
