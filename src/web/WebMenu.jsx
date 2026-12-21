@@ -391,9 +391,9 @@ export default function WebMenu({ data, onNavigate }) {
 
       <section className="wm-bolum">
         <h2>Kendi Yap Kartları</h2>
-        <p className="wm-aciklama">Sandviç ve Kahvaltı menüsündeki "Kendi … yap" kartlarının üstündeki kısa video. Yükle, baştan ve sondan kısalt, çerçevenin içinde sürükleyip büyüt/küçült. Video değişmez; sadece ayar kaydedilir, istediğin zaman geri alırsın.</p>
+        <p className="wm-aciklama">Sandviç, Kahvaltı ve Salatalar menüsündeki "Kendi … yap" kartlarının üstündeki kısa video. Yükle, baştan ve sondan kısalt, çerçevenin içinde sürükleyip büyüt/küçült. Video değişmez; sadece ayar kaydedilir, istediğin zaman geri alırsın.</p>
         <div className="yv-izgara">
-          {['sandvic', 'tabak'].map((t) => (
+          {['sandvic', 'tabak', 'salata'].map((t) => (
             <YapVideoDuzenle key={t} tur={t} ayar={ayarlar[`yap:${t}`]} adres={fotoAdres} kaydet={kaydet} />
           ))}
         </div>

@@ -1026,6 +1026,7 @@ export function urunSiteDurumu(p, ayarlar = {}, kategoriler, esler, ol) {
 export const YAP_VIDEO_VARSAYILAN = {
   sandvic: { video: '/video/sandvic-yap.mp4', bas: 1, bit: 7.6, olcek: 1, x: 0, y: 0 },
   tabak: { video: '', bas: 0, bit: 0, olcek: 1, x: 0, y: 0 },
+  salata: { video: '', bas: 0, bit: 0, olcek: 1, x: 0, y: 0 },
 };
 export function yapKartlari(ayarlar = {}) {
   const sonuc = {};

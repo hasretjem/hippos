@@ -6,7 +6,7 @@ import './YapVideoDuzenle.css';
 
 // Site Ayarları › Kendi Yap Kartları: kartın üstündeki kısa videoyu yükle, baştan/sondan kısalt,
 // kart çerçevesi içinde sürükleyerek konumlandır ve büyüt/küçült. Video yeniden işlenmez; sadece ayar kaydedilir.
-const BASLIK = { sandvic: 'Kendi Sandviçini Yap', tabak: 'Kendi Tabağını Yap' };
+const BASLIK = { sandvic: 'Kendi Sandviçini Yap', tabak: 'Kendi Tabağını Yap', salata: 'Kendi Salatanı Yap' };
 const sn = (x) => `${(Math.round(x * 10) / 10).toLocaleString('tr-TR', { minimumFractionDigits: 1 })} sn`;
 
 export default function YapVideoDuzenle({ tur, ayar: kayitli, adres, kaydet }) {
