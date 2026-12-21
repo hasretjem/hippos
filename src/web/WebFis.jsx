@@ -12,13 +12,36 @@ function Satir({ item }) {
       <span>
         {item.bicakGerekli && <span className="print-bicak-mark">🔪</span>}
         {item.ekmekGerekli && <span className="print-ekmek-mark">🥖</span>}
-        {item.ad}
+        {item.fisAdet > 1 ? `${item.fisAdet}× ` : ''}{item.fisAdi || item.ad}
       </span>
       <span>{TLf(item.fiyat)}</span>
     </div>
   );
 }
 const NotSatiri = ({ item }) => <div className="wfis-urun-not">"{notMetni(item.ad)}"</div>;
+
+// Kendi salatan kutusu: "Ekstra:" notu altındaki fiyatlı satırları tekrar ettiği için basılmaz; "Sos:" notunda
+// fiyatlı satırı olan soslar yazılmaz; aynı ürün art arda geldiyse tek satırda "2× Yumurta" olur.
+function salataSatirlari(items) {
+  const urunAdlari = new Set(items.filter((i) => !i.note).map((i) => i.fisAdi || i.ad));
+  const out = [];
+  items.forEach((i) => {
+    if (i.note && /^Ekstra:/.test(i.ad)) return;
+    if (i.note && /^Sos:/.test(i.ad)) {
+      const kalan = i.ad.replace(/^Sos:\s*/, '').split(',').map((x) => x.trim()).filter((x) => x && !urunAdlari.has(x));
+      if (kalan.length) out.push({ ...i, ad: `Sos: ${kalan.join(', ')}` });
+      return;
+    }
+    const son = out[out.length - 1];
+    if (!i.note && son && !son.note && (son.fisAdi || son.ad) === (i.fisAdi || i.ad) && son.pid === i.pid) {
+      son.fisAdet = (son.fisAdet || 1) + 1;
+      son.fiyat = (Number(son.fiyat) || 0) + (Number(i.fiyat) || 0);
+      return;
+    }
+    out.push({ ...i });
+  });
+  return out;
+}
 
 export function webFisMi(items) {
   return (items || []).some((i) => i.web);
@@ -48,7 +71,7 @@ export default function WebFis({ items, genelNot }) {
     // Sandviç / kendi sandviçin / kendi tabağın: her adet ayrı kutu
     const adetler = new Map();
     g.forEach((i) => { const n = i.web.n || 0; if (!adetler.has(n)) adetler.set(n, []); adetler.get(n).push(i); });
-    adetler.forEach((liste) => bloklar.push({ tur: 'kutu', baslik: liste[0].web.b, items: liste }));
+    adetler.forEach((liste) => bloklar.push({ tur: 'kutu', baslik: liste[0].web.b, items: liste, salata: t === 'salata' }));
   });
   const icecekAdet = icecekler.filter((i) => !i.note).length;
   const icecekAdlari = [...icecekler.filter((i) => !i.note).reduce((m, i) => m.set(i.satisAdi || i.ad, (m.get(i.satisAdi || i.ad) || 0) + 1), new Map())]
@@ -71,12 +94,13 @@ export default function WebFis({ items, genelNot }) {
         }
         // Kutunun notu ("Not: …") en üstte; diğer notlar (seçimler, ekmek) yerinde
         const kutuNotlari = b.items.filter((i) => i.note && /^Not:/.test(i.ad));
+        const satirlar = b.salata ? salataSatirlari(b.items.filter((i) => !kutuNotlari.includes(i))) : b.items.filter((i) => !kutuNotlari.includes(i));
         const toplam = b.items.reduce((t, i) => t + (i.note ? 0 : Number(i.fiyat) || 0), 0);
         return (
           <div className="wfis-kutu" key={bi}>
             <div className="wfis-baslik"><span>{b.baslik}</span><span>{TLf(toplam)}</span></div>
             {kutuNotlari.map((i) => <div className="wfis-kutu-not" key={i.id}><small>NOT</small>"{notMetni(i.ad)}"</div>)}
-            {b.items.filter((i) => !kutuNotlari.includes(i)).map((i) => (i.note ? <NotSatiri key={i.id} item={i} /> : <Satir key={i.id} item={i} />))}
+            {satirlar.map((i) => (i.note ? <NotSatiri key={i.id} item={i} /> : <Satir key={i.id} item={i} />))}
           </div>
         );
       })}

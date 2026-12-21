@@ -743,7 +743,8 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
   // Böylece fişte sandviçler ayrı kutuda, yemekler müşterinin girdiği sırayla, notlar ait olduğu ürünün yanında basılır.
   let isaretli = 0;
   const etiketle = (k, s, n) => {
-    const t = k.tip === 'sandvic' || k.tip === 'byo' || k.tip === 'tabak' ? k.tip : 'urun';
+    // Kendi Salatanı Yap: fişte sandviçler gibi kendi başlıklı kutusunda basılır
+    const t = k.tip === 'sandvic' || k.tip === 'byo' || k.tip === 'tabak' ? k.tip : k.salata ? 'salata' : 'urun';
     const ekmek = k.ekmek?.ad && !String(k.ad || '').includes(k.ekmek.ad) ? ` · ${k.ekmek.ad}` : '';
     const b = t === 'tabak' ? (k.ad || 'Kendi Tabağın') : `${k.ad || (t === 'byo' ? 'Kendi Sandviçin' : '')}${t === 'urun' ? '' : ekmek}`;
     for (; isaretli < items.length; isaretli++) items[isaretli].web = { s, n, t, b };
@@ -870,7 +871,8 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
         let u = e.urunId != null ? byId.get(String(e.urunId)) : null;
         // Kendi Salatanı Yap: menüden eklenen yemek az porsiyonuyla satılır (ana ürünün az varyantı)
         if (u && e.porsiyon === 'az') u = products.find((p) => String(p.parentId) === String(u.id) && p.isAzVariant) || null;
-        if (u) for (let i = 0; i < ea; i++) items.push(kasaKalemi(u));
+        // Salatada fişte kasa adı yerine müşterinin seçtiği ad yazılır ("10- Beyaz Peyn. B(3 Dlm)" → "Beyaz Peynir")
+        if (u) for (let i = 0; i < ea; i++) items.push(k.salata && e.ad ? { ...kasaKalemi(u), fisAdi: e.ad } : kasaKalemi(u));
         else if (e.urunId != null) { if (n === 0) eksikler.push(e.ad || 'seçenek'); }
         else items.push(notKalemi(`${e.grup ? `${e.grup}: ` : ''}${e.ad}${ea > 1 ? ` ×${ea}` : ''}`));
       });
