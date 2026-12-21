@@ -611,6 +611,7 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null, stok = {}) {
   // Az porsiyon ürünü (ana ürünün id'sine göre)
   const azlar = new Map(products.filter((x) => x.isAzVariant && x.parentId != null).map((x) => [String(x.parentId), x]));
   const kalanOf = (x) => { const v = x ? stok?.[stokAnahtari(x, products)] : undefined; return Number.isFinite(v) ? v : undefined; };
+  const salataAy = salataAyari(ayarlar);
   const stokObj = (o) => { const r = {}; Object.entries(o).forEach(([k, v]) => { if (v !== undefined) r[k] = v; }); return Object.keys(r).length ? r : undefined; };
   products.forEach((p) => {
     if (!aktif(p)) return;
@@ -645,7 +646,8 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null, stok = {}) {
       kat,
       alt,
       tip: YEMEK_KATLARI.has(kat) ? 'yemek' : 'urun',
-      foto: ay.foto || null,
+      // Hazır salatalar: Salata Ayarları'ndaki fotoğraf, yoksa sitedeki kase fotoğrafı
+      foto: (kat === 'salata' ? salataAy.hazirFoto[key] || hazirSalataVarsayilanFoto(p.ad) : null) || ay.foto || null,
       adYeri: AD_YERLERI.includes(ay.adYeri) ? ay.adYeri : 'alt',
       icerik: ay.icerik || '',
       kisa: ay.kisa || '',
@@ -714,7 +716,27 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null, stok = {}) {
   (tabak?.malzemeler || []).forEach((m) => { const t = tkTarih(String(m.key).replace(/^t:/, '')); if (t) m.tukendi = t; });
   // Kendi Sandviçini Yap malzemeleri: Büyük ya da Küçük taraftaki ürün tükendiyse malzeme tükendi
   (byo?.malzemeler || []).forEach((m) => { const t = tkTarih(...Object.values(m.id || {})); if (t) m.tukendi = t; });
-  return { surum: MENU_SURUMU, kategoriler, urunler, byo, ekmekKartlari: ekmekKartlariOlustur(byo, ayarlar), tabak, site: siteAyari(ayarlar), mutfakTarihi: ayarlar.mutfak?.tarih || null, yapKartlari: yapKartlari(ayarlar) };
+  // Kendi Salatanı Yap listesi: fiyat, tükendi ve hızlı stok bağlı Hippos ürününden
+  const salataUrun = (x) => {
+    const p = x.urunId != null ? byIdTum.get(String(x.urunId)) : null;
+    const pb = x.urunIdBuyuk != null ? byIdTum.get(String(x.urunIdBuyuk)) : null;
+    const k = kalanOf(p);
+    const kb = pb ? kalanOf(pb) : undefined;
+    return {
+      ...(p ? { urunId: p.id, fiyat: Number(p.fiyat) || 0 } : {}),
+      ...(pb ? { urunIdBuyuk: pb.id, fiyatBuyuk: Number(pb.fiyat) || 0 } : {}),
+      ...(tkTarih(p?.id, pb?.id) ? { tukendi: tkTarih(p?.id, pb?.id), tukendiBitis: tkBitis(p?.id, pb?.id) } : {}),
+      ...(k !== undefined ? { stok: k } : {}),
+      ...(kb !== undefined ? { stokBuyuk: kb } : {}),
+      urunFoto: (p && ayarlar[`p:${p.id}`]?.foto) || null,
+    };
+  };
+  const salata = {
+    ucretsiz: salataAy.ucretsiz.filter((x) => !x.gizli).map(({ gizli, ...x }) => x),
+    ucretli: salataAy.ucretli.filter((x) => !x.gizli).map(({ gizli, urunId, urunIdBuyuk, ...x }) => ({ ...x, ...salataUrun({ urunId, urunIdBuyuk }) })),
+    soslar: salataAy.soslar.filter((x) => !x.gizli).map(({ gizli, urunId, ...x }) => ({ ...x, ...(urunId != null ? { ucretli: true, ...salataUrun({ urunId }) } : {}) })),
+  };
+  return { surum: MENU_SURUMU, kategoriler, urunler, byo, ekmekKartlari: ekmekKartlariOlustur(byo, ayarlar), tabak, site: siteAyari(ayarlar), mutfakTarihi: ayarlar.mutfak?.tarih || null, yapKartlari: yapKartlari(ayarlar), salata };
 }
 
 // ---- Onaylanan web siparişini kasa kalemlerine çevirir (fiyatlar kasadaki güncel fiyattan) ----
@@ -977,11 +999,13 @@ export function siparisTukenenler(siparis, menu) {
   });
   // Kendi Salatanı Yap ekleri: menüden yemek (az/tam porsiyon) ve kahvaltı malzemesi (yumurta) de hızlı stoktan sayılır
   const tabakHarita = new Map((menu.tabak?.malzemeler || []).map((m) => [m.key, m]));
+  // Salata Ayarları'ndaki ücretliler (yumurta, yaprak sarma…): stok sayısı Hippos ürününün hızlı stoğu
+  const salataHarita = new Map((menu.salata?.ucretli || []).map((x) => [`s:${x.key}`, { key: `s:${x.key}`, ad: x.ad, stok: Number.isFinite(x.stok) ? { tam: x.stok } : {} }]));
   (Array.isArray(siparis.kalemler) ? siparis.kalemler : []).forEach((k) => {
     if (!k || !Array.isArray(k.ekler)) return;
     const ka = Math.max(1, Number(k.adet) || 1);
     k.ekler.forEach((e) => {
-      const u = e.menuKey ? urunHarita.get(e.menuKey) : e.tabakKey ? tabakHarita.get(e.tabakKey) : null;
+      const u = e.menuKey ? urunHarita.get(e.menuKey) : e.tabakKey ? tabakHarita.get(e.tabakKey) : e.salataKey ? salataHarita.get(`s:${e.salataKey}`) : null;
       if (!u) return;
       const por = e.menuKey ? (e.porsiyon || 'tam') : 'tam';
       const a = `${u.key}|${por}`;
@@ -1028,6 +1052,71 @@ export const YAP_VIDEO_VARSAYILAN = {
   tabak: { video: '', bas: 0, bit: 0, olcek: 1, x: 0, y: 0 },
   salata: { video: '', bas: 0, bit: 0, olcek: 1, x: 0, y: 0 },
 };
+// ---- Kendi Salatanı Yap: malzeme listesi (Web Menü › Salata Ayarları'ndan yönetilir) ----
+// Görseller sitenin kendi dosyaları ('/salata/…') ya da Hippos'tan yüklenen fotoğraflar.
+// katSira: kasedeki kat sırası (alttan üste); ekrandaki sıra listedeki sıradır.
+const SG = (ad) => `/salata/${ad}.webp?v=9`; // seçim görseli
+const SK = (ad) => `/salata/${ad}.webp?v=7`; // kase katı
+export const SALATA_VARSAYILAN = {
+  ucretsiz: [
+    { key: 'kivircik', ad: 'Kıvırcık-Göbek', secim: SG('secim-kivircik'), kat: SK('kat-kivircik'), yesillik: true, katSira: 0 },
+    { key: 'roka', ad: 'Roka', secim: SG('secim-roka'), kat: SK('kat-roka'), yesillik: true, katSira: 1 },
+    { key: 'maydanoz', ad: 'Maydanoz', secim: SG('secim-maydanoz'), kat: SK('kat-maydanoz'), yesillik: true, katSira: 2 },
+    { key: 'misir', ad: 'Mısır', secim: SG('secim-misir'), kat: SK('kat-misir'), katSira: 7 },
+    { key: 'havuc', ad: 'Havuç', secim: SG('secim-havuc'), kat: SK('kat-havuc'), katSira: 4 },
+    { key: 'lahana', ad: 'Kırmızı Lahana', secim: SG('secim-lahana'), kat: SK('kat-lahana'), katSira: 3 },
+    { key: 'domates', ad: 'Domates', secim: SG('secim-domates'), kat: SK('kat-domates'), katSira: 5 },
+    { key: 'salatalik', ad: 'Salatalık', secim: SG('secim-salatalik'), kat: SK('kat-salatalik'), katSira: 6 },
+    { key: 'siyah-zeytin', ad: 'Kesik Siyah Zeytin', secim: SG('secim-siyah-zeytin'), kat: SK('kat-siyah-zeytin'), katSira: 8 },
+    { key: 'yesil-zeytin', ad: 'Kesik Yeşil Zeytin', secim: SG('secim-yesil-zeytin'), kat: SK('kat-yesil-zeytin'), katSira: 9 },
+    { key: 'kornison', ad: 'Kornişon Turşu', secim: SG('secim-kornison'), kat: SK('kat-kornison'), katSira: 10 },
+    { key: 'jalapeno', ad: 'Jalapeno Turşu', secim: SG('secim-jalapeno'), kat: SK('kat-jalapeno'), katSira: 11 },
+  ],
+  // urunId: küçük kasede (ya da tek) satılan Hippos ürünü; urunIdBuyuk: büyük kasede farklıysa
+  ucretli: [
+    { key: 'peynir', ad: 'Beyaz Peynir', secim: SG('secim-peynir'), kat: SK('kat-peynir'), urunId: 1181, urunIdBuyuk: 1145, katSira: 12 },
+    { key: 'soya', ad: 'Soya Soslu Tavuk', secim: SG('secim-soya-tavuk'), kat: SK('kat-soya-tavuk'), urunId: 1084, katSira: 13 },
+    { key: 'tiftik', ad: 'Tiftik Tavuk', secim: SG('secim-tiftik'), kat: SK('kat-tiftik'), urunId: 1084, katSira: 14 },
+    { key: 'ton', ad: 'Ton Balığı', secim: SG('secim-ton'), kat: SK('kat-ton'), urunId: 1083, katSira: 15 },
+    { key: 'yumurta', ad: 'Yumurta', secim: SG('secim-yumurta'), kenar: SK('yumurta-4-dilim'), adetli: true, urunId: 1038, katSira: 16 },
+    { key: 'yaprak-sarma', ad: 'Yaprak Sarma', adetli: true, urunId: 1309, katSira: 16.5 },
+  ],
+  soslar: [
+    { key: 'yag', ad: 'Zeytinyağı', secim: SG('secim-sos-zeytinyagi'), kat: '/salata/sos-zeytinyagi.webp' },
+    { key: 'limon', ad: 'Limon Suyu', secim: SG('secim-sos-limon'), kat: '/salata/sos-limon.webp' },
+    { key: 'nar', ad: 'Nar Ekşisi', secim: SG('secim-sos-nar'), kat: '/salata/sos-nar.webp' },
+    { key: 'sirke', ad: 'Sirke', secim: SG('secim-sos-sirke'), kat: '/salata/sos-sirke.webp' },
+    { key: 'hardal', ad: 'Ballı Hardal', secim: SG('secim-sos-hardal'), kat: '/salata/sos-hardal.webp', urunId: 1790067065995 },
+    { key: 'binada', ad: 'Bin Ada', secim: SG('secim-sos-binada'), kat: '/salata/sos-binada.webp', urunId: 1790067065995 },
+    { key: 'fransiz', ad: 'Fransız Sos', secim: SG('secim-sos-fransiz'), kat: '/salata/sos-fransiz.webp', urunId: 1790067065995 },
+  ],
+};
+// Hazır salataların fotoğrafı (ürün adına göre); Salata Ayarları'ndan ürün ürün değiştirilebilir
+const HAZIR_SALATA_FOTO = [
+  [/kar[ıi][şs][ıi]k/i, null],
+  [/ka[şs]ar/i, 'kasar-peynirli'],
+  [/[şs]i?n[ıi]tzel/i, 'sinitzelli'],
+  [/soya/i, 'soya-tavuklu'],
+  [/tiftik/i, 'tiftik-tavuklu'],
+  [/ton/i, 'ton-balikli'],
+  [/beyaz peynir/i, 'beyaz-peynirli'],
+  [/sade/i, 'sade'],
+];
+export function hazirSalataVarsayilanFoto(ad) {
+  const e = HAZIR_SALATA_FOTO.find(([re]) => re.test(ad || ''));
+  return e && e[1] ? `/salata/hazir/${e[1]}.webp?v=2` : null;
+}
+// Kayıtlı Salata Ayarları (yoksa bugünkü liste)
+export function salataAyari(ayarlar = {}) {
+  const a = ayarlar.salata || {};
+  return {
+    ucretsiz: Array.isArray(a.ucretsiz) ? a.ucretsiz : SALATA_VARSAYILAN.ucretsiz,
+    ucretli: Array.isArray(a.ucretli) ? a.ucretli : SALATA_VARSAYILAN.ucretli,
+    soslar: Array.isArray(a.soslar) ? a.soslar : SALATA_VARSAYILAN.soslar,
+    hazirFoto: a.hazirFoto && typeof a.hazirFoto === 'object' ? a.hazirFoto : {},
+  };
+}
+
 export function yapKartlari(ayarlar = {}) {
   const sonuc = {};
   Object.keys(YAP_VIDEO_VARSAYILAN).forEach((t) => {

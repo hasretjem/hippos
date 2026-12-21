@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import YapVideoDuzenle from './YapVideoDuzenle';
+import SalataAyarlari from './SalataAyarlari';
 import EkmekKartlari from './EkmekKartlari';
 import { AlertTriangle, ArrowLeft, ArrowUpNarrowWide, ListTree, Eye, EyeOff, Image as ImageIcon, Plus, Settings2, Upload, X } from 'lucide-react';
 import '../pages/Muhasebe2/Muhasebe2.css';
@@ -397,6 +398,12 @@ export default function WebMenu({ data, onNavigate }) {
             <YapVideoDuzenle key={t} tur={t} ayar={ayarlar[`yap:${t}`]} adres={fotoAdres} kaydet={kaydet} />
           ))}
         </div>
+      </section>
+
+      <section className="wm-bolum" id="wm-salata">
+        <h2>Kendi Salatanı Yap</h2>
+        <p className="wm-aciklama">Sitedeki salata ekranının malzemeleri, fiyat bağlantıları ve fotoğrafları. Sıra okları ekrandaki sırayı değiştirir; göz düğmesi malzemeyi silmeden gizler. Değişiklikler <b>Kaydet</b>'e basınca siteye geçer.</p>
+        <SalataAyarlari ayarlar={ayarlar} products={products} menu={web.menu} adres={fotoAdres} kaydet={kaydet} />
       </section>
 
       <section className="wm-bolum" id="wm-ekmek-kartlari">
