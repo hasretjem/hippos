@@ -90,7 +90,7 @@ export default function SalataAyarlari({ ayarlar, products, menu, adres, kaydet 
     setDurum('');
     try {
       const yol = await fotoYukle(f, alan === 'secim' ? 768 : 1024);
-      yemekDegis(id, v, { [alan]: yol });
+      yemekDegis(id, v, alan === 'kenar' ? { kenar: yol, kat: null } : { [alan]: yol });
     } catch (err) {
       setDurum(err.message || 'Fotoğraf yüklenemedi');
     } finally {
@@ -209,7 +209,7 @@ export default function SalataAyarlari({ ayarlar, products, menu, adres, kaydet 
                 {k.goster && <label className="sa-kutu"><input type="checkbox" checked={!!k.adetli} onChange={(e) => yemekDegis(p.id, v, { adetli: e.target.checked })} /> Adetle satılır</label>}
               </div>
               {k.goster && <Yf alan="secim" src={k.secim || ayarlar[`p:${p.id}`]?.foto} etiket="Seçim" yuvarlak />}
-              {k.goster && <Yf alan={k.adetli ? 'kenar' : 'kat'} src={k.adetli ? k.kenar : k.kat} etiket={k.adetli ? 'Kasede 1 adet' : 'Kasede'} />}
+              {k.goster && <Yf alan="kenar" src={k.kenar || k.kat} etiket={k.adetli ? 'Kasede 1 adet' : 'Kasede yığın'} />}
             </div>
           );
         })}

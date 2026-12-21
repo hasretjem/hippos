@@ -742,7 +742,8 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null, stok = {}) {
       const goster = k.goster ?? v.goster;
       if (!goster) return null;
       const g = (a) => k[a] || v[a];
-      return { urunKey: u.key, adetli: k.adetli ?? v.adetli, ...(g('secim') ? { secim: g('secim') } : {}), ...(g('kat') ? { kat: g('kat') } : {}), ...(g('kenar') ? { kenar: g('kenar'), kenarBoy: k.kenar ? (k.kenarBoy || v.kenarBoy || 34) : v.kenarBoy } : {}) };
+      const adetli = k.adetli ?? v.adetli;
+      return { urunKey: u.key, adetli, ...(g('secim') ? { secim: g('secim') } : {}), ...(g('kat') ? { kat: g('kat') } : {}), ...(g('kenar') ? { kenar: g('kenar'), kenarBoy: k.kenar ? (k.kenarBoy || v.kenarBoy || (adetli ? 34 : 46)) : v.kenarBoy } : {}) };
     }).filter(Boolean),
   };
   return { surum: MENU_SURUMU, kategoriler, urunler, byo, ekmekKartlari: ekmekKartlariOlustur(byo, ayarlar), tabak, site: siteAyari(ayarlar), mutfakTarihi: ayarlar.mutfak?.tarih || null, yapKartlari: yapKartlari(ayarlar), salata };
@@ -1130,6 +1131,8 @@ const MENUDEN_GORSEL = [
   [/f[ıi]r[ıi]n.*tavuk|pirzola/i, { secim: '/salata/secim-menu-firin-tavuk.webp?v=1', kenar: '/salata/menu-firin-tavuk-1.webp?v=1', kenarBoy: 34 }],
   [/[şs]i?n[ıi]t[sz]el|schn[ıi]tzel/i, { secim: '/salata/secim-menu-sinitsel.webp?v=1', kenar: '/salata/menu-sinitsel-1.webp?v=1', kenarBoy: 42 }],
   [/ev k[öo]fte/i, { secim: '/salata/secim-menu-ev-koftesi.webp?v=1', kenar: '/salata/kofte-6-dilim.webp?v=7', kenarBoy: 38 }],
+  // Az porsiyonlu (adetsiz) yemek: kasenin köşesine dökülmüş tek yığın
+  [/pancar/i, { secim: '/salata/secim-menu-pancar.webp?v=1', kenar: '/salata/menu-pancar.webp?v=1', kenarBoy: 46 }],
 ];
 const menudenGorsel = (ad) => (MENUDEN_GORSEL.find(([r]) => r.test(ad || '')) || [null, {}])[1];
 // Kayıtlı Salata Ayarları (yoksa bugünkü liste)
