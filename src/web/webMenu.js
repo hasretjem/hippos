@@ -735,6 +735,14 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null, stok = {}) {
     ucretsiz: salataAy.ucretsiz.filter((x) => !x.gizli).map(({ gizli, ...x }) => x),
     ucretli: salataAy.ucretli.filter((x) => !x.gizli).map(({ gizli, urunId, urunIdBuyuk, ...x }) => ({ ...x, ...salataUrun({ urunId, urunIdBuyuk }) })),
     soslar: salataAy.soslar.filter((x) => !x.gizli).map(({ gizli, urunId, ...x }) => ({ ...x, ...(urunId != null ? { ucretli: true, ...salataUrun({ urunId }) } : {}) })),
+    // Bugünkü sıcak yemeklerden salatada gösterilecekler (tikli olanlar, tiklenmemişse varsayılan kural)
+    menuden: urunler.filter((u) => u.kat === 'sicak').map((u) => {
+      const k = salataAy.menuden[String(u.key).replace(/^p:/, '')] || {};
+      const v = menudenVarsayilan(u.ad, u.alt, u.azFiyat);
+      const goster = k.goster ?? v.goster;
+      if (!goster) return null;
+      return { urunKey: u.key, adetli: k.adetli ?? v.adetli, ...(k.secim ? { secim: k.secim } : {}), ...(k.kat ? { kat: k.kat } : {}), ...(k.kenar ? { kenar: k.kenar } : {}) };
+    }).filter(Boolean),
   };
   return { surum: MENU_SURUMU, kategoriler, urunler, byo, ekmekKartlari: ekmekKartlariOlustur(byo, ayarlar), tabak, site: siteAyari(ayarlar), mutfakTarihi: ayarlar.mutfak?.tarih || null, yapKartlari: yapKartlari(ayarlar), salata };
 }
@@ -1106,6 +1114,12 @@ export function hazirSalataVarsayilanFoto(ad) {
   const e = HAZIR_SALATA_FOTO.find(([re]) => re.test(ad || ''));
   return e && e[1] ? `/salata/hazir/${e[1]}.webp?v=2` : null;
 }
+// Menüden salataya eklenebilen yemekler (Salata Ayarları'nda tiklenmemiş yemek için varsayılan):
+// zeytinyağlılardan az porsiyonu olanlar ile köfte/şinitzel; köfte, şinitzel, kadınbudu ve pilav üstü adetle satılır.
+export const menudenVarsayilan = (ad, alt, azVar) => ({
+  goster: (alt === 'zeytinyagli' && !!azVar) || /[şs]i?n[ıi]tzel|schn[ıi]tzel|k[öo]fte/i.test(ad || ''),
+  adetli: /[şs]i?n[ıi]tzel|schn[ıi]tzel|k[öo]fte|kad[ıi]nbudu|pilav/i.test(ad || ''),
+});
 // Kayıtlı Salata Ayarları (yoksa bugünkü liste)
 export function salataAyari(ayarlar = {}) {
   const a = ayarlar.salata || {};
@@ -1114,6 +1128,7 @@ export function salataAyari(ayarlar = {}) {
     ucretli: Array.isArray(a.ucretli) ? a.ucretli : SALATA_VARSAYILAN.ucretli,
     soslar: Array.isArray(a.soslar) ? a.soslar : SALATA_VARSAYILAN.soslar,
     hazirFoto: a.hazirFoto && typeof a.hazirFoto === 'object' ? a.hazirFoto : {},
+    menuden: a.menuden && typeof a.menuden === 'object' ? a.menuden : {},
   };
 }
 

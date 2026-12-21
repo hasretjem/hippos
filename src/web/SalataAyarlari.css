@@ -36,3 +36,11 @@
   .sa-orta { order: 3; flex-basis: 100%; }
   .sa-dugmeler { margin-left: auto; grid-template-columns: repeat(4, 1fr); }
 }
+.sa-yemek-ust { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 4px; }
+.sa-ara { height: 38px; border: 1.5px solid #D8CFC4; border-radius: 10px; padding: 0 10px; font-size: 15px; color: #2B2B2B !important; background: #fff; flex: 1; min-width: 160px; }
+.sa-goster input { width: 24px; height: 24px; }
+.sa-yemek-ad { font-size: 16px; color: #2B2B2B !important; }
+.sa-fiyat { font-size: 13px; color: #6B6B6B !important; }
+.sa-rozet { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #E6F4EC; font-size: 11px; font-weight: 800; color: #246A49 !important; vertical-align: middle; }
+.sa-yemek.gizli { opacity: .6; }
+@media (max-width: 560px) { .sa-yemek .sa-orta { order: 0; flex-basis: auto; } }

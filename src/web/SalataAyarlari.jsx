@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Eye, EyeOff, Image as ImageIcon, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { fotoYukle } from './webApi';
-import { SALATA_VARSAYILAN, hazirSalataVarsayilanFoto, salataAyari } from './webMenu';
+import { SALATA_VARSAYILAN, hazirSalataVarsayilanFoto, menudenVarsayilan, salataAyari, varsayilanYer } from './webMenu';
 import './SalataAyarlari.css';
 
 // Site Ayarları › Kendi Salatanı Yap: sitedeki salata ekranının malzemeleri ve fotoğrafları.
@@ -34,6 +34,19 @@ export default function SalataAyarlari({ ayarlar, products, menu, adres, kaydet 
   }, [products]);
   const byId = useMemo(() => new Map(products.map((p) => [String(p.id), p])), [products]);
   const hazirlar = useMemo(() => (menu?.urunler || []).filter((u) => u.kat === 'salata'), [menu]);
+  // Sıcak yemekler (Hippos › YEMEKLER): bugün menüde olanlar önce
+  const [sadeceBugun, setSadeceBugun] = useState(true);
+  const [ara, setAra] = useState('');
+  const yemekler = useMemo(() => products
+    .filter((p) => p.kategori === 'YEMEKLER' && !p.isAzVariant && Number(p.fiyat) > 0)
+    .map((p) => {
+      const ay = ayarlar[`p:${p.id}`] || {};
+      const alt = ay.alt || varsayilanYer(p)?.[1] || null;
+      const azFiyat = p.azPorsiyon && p.azFiyat ? Number(p.azFiyat) : null;
+      return { p, bugun: String(p.durum || '').toUpperCase() === 'AKTIF', azFiyat, v: menudenVarsayilan(p.ad, alt, azFiyat) };
+    })
+    .sort((x, y) => (y.bugun - x.bugun) || String(x.p.ad).localeCompare(String(y.p.ad), 'tr')), [products, ayarlar]);
+  const yemekDegis = (id, v, deg) => setA((x) => ({ ...x, menuden: { ...x.menuden, [id]: { ...v, ...(x.menuden[id] || {}), ...deg } } }));
 
   const satirDegis = (g, i, deg) => setA((x) => ({ ...x, [g]: x[g].map((s, j) => (j === i ? { ...s, ...deg } : s)) }));
   const tasi = (g, i, yon) => setA((x) => {
@@ -63,6 +76,21 @@ export default function SalataAyarlari({ ayarlar, products, menu, adres, kaydet 
       // Kase görselleri şeffaf kalır (PNG yükle); seçim fotoğrafı kare görünür
       const yol = await fotoYukle(f, alan === 'secim' ? 768 : 1024);
       satirDegis(g, i, { [alan]: yol });
+    } catch (err) {
+      setDurum(err.message || 'Fotoğraf yüklenemedi');
+    } finally {
+      setYukleniyor(null);
+    }
+  }
+  async function yemekFotoSec(e, id, v, alan) {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    setYukleniyor(`y${id}${alan}`);
+    setDurum('');
+    try {
+      const yol = await fotoYukle(f, alan === 'secim' ? 768 : 1024);
+      yemekDegis(id, v, { [alan]: yol });
     } catch (err) {
       setDurum(err.message || 'Fotoğraf yüklenemedi');
     } finally {
@@ -155,6 +183,39 @@ export default function SalataAyarlari({ ayarlar, products, menu, adres, kaydet 
       ))}
 
       <div className="sa-grup">
+        <h3>Menüden eklenebilen yemekler</h3>
+        <p className="wm-aciklama">Tikli yemek o gün menüdeyse salatada "Lezzetini artır" bölümünde çıkar. <b>Adetle</b> tikliyse adet adet satılır, değilse az porsiyon fiyatıyla.</p>
+        <div className="sa-yemek-ust">
+          <label className="sa-kutu"><input type="checkbox" checked={sadeceBugun} onChange={(e) => setSadeceBugun(e.target.checked)} /> Sadece bugün menüde olanlar</label>
+          <input className="sa-ara" placeholder="Yemek ara…" value={ara} onChange={(e) => setAra(e.target.value)} />
+        </div>
+        {yemekler.filter(({ p, bugun }) => (!sadeceBugun || bugun) && (!ara.trim() || String(p.ad).toLocaleLowerCase('tr-TR').includes(ara.trim().toLocaleLowerCase('tr-TR')))).map(({ p, bugun, azFiyat, v }) => {
+          const k = { ...v, ...(a.menuden[p.id] || {}) };
+          const fiyatYazi = k.adetli ? `${Number(p.fiyat)} ₺ / adet` : azFiyat ? `az porsiyon ${azFiyat} ₺` : `${Number(p.fiyat)} ₺`;
+          const Yf = ({ alan, src, etiket, yuvarlak }) => (
+            <label className={`sa-foto ${yuvarlak ? 'yuvarlak' : ''}`} title={etiket}>
+              {yukleniyor === `y${p.id}${alan}` ? <span className="sa-foto-bos">…</span>
+                : src ? <img src={adres(src)} alt="" /> : <span className="sa-foto-bos"><ImageIcon size={18} /></span>}
+              <small>{etiket}</small>
+              <input type="file" accept="image/*" hidden onChange={(e) => yemekFotoSec(e, p.id, v, alan)} />
+            </label>
+          );
+          return (
+            <div key={p.id} className={`sa-satir sa-yemek ${k.goster ? '' : 'gizli'}`}>
+              <label className="sa-kutu sa-goster"><input type="checkbox" checked={!!k.goster} onChange={(e) => yemekDegis(p.id, v, { goster: e.target.checked })} /></label>
+              <div className="sa-orta">
+                <b className="sa-yemek-ad">{p.ad} {bugun && <span className="sa-rozet">Bugün menüde</span>}</b>
+                <small className="sa-fiyat">{fiyatYazi}</small>
+                {k.goster && <label className="sa-kutu"><input type="checkbox" checked={!!k.adetli} onChange={(e) => yemekDegis(p.id, v, { adetli: e.target.checked })} /> Adetle satılır</label>}
+              </div>
+              {k.goster && <Yf alan="secim" src={k.secim || ayarlar[`p:${p.id}`]?.foto} etiket="Seçim" yuvarlak />}
+              {k.goster && <Yf alan={k.adetli ? 'kenar' : 'kat'} src={k.adetli ? k.kenar : k.kat} etiket={k.adetli ? 'Kasede 1 adet' : 'Kasede'} />}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="sa-grup">
         <h3>Hazır salataların fotoğrafları</h3>
         <p className="wm-aciklama">Salatalar menüsündeki hazır salatalar. Fotoğrafa dokunup yenisini yükleyebilirsin.</p>
         <div className="sa-hazir">
@@ -183,7 +244,7 @@ export default function SalataAyarlari({ ayarlar, products, menu, adres, kaydet 
         <button type="button" className="wm-kucuk-btn sa-kaydet" disabled={!degisti || kayitta || !!yukleniyor} onClick={kaydetTik}>{kayitta ? 'Kaydediliyor…' : 'Kaydet'}</button>
         {degisti && <button type="button" className="wm-kucuk-btn" onClick={() => { setA(kayitli); setDurum(''); }}>Vazgeç</button>}
         {!degisti && ayarlar.salata && (
-          <button type="button" className="wm-kucuk-btn" onClick={() => { if (window.confirm('Malzeme listesi ilk haline dönsün mü? (Kaydet’e basınca geçerli olur)')) setA({ ...SALATA_VARSAYILAN, hazirFoto: a.hazirFoto }); }}>İlk haline dön</button>
+          <button type="button" className="wm-kucuk-btn" onClick={() => { if (window.confirm('Malzeme listesi ilk haline dönsün mü? (Kaydet’e basınca geçerli olur)')) setA({ ...SALATA_VARSAYILAN, hazirFoto: a.hazirFoto, menuden: a.menuden }); }}>İlk haline dön</button>
         )}
         {durum && <span className="sa-durum">{durum}</span>}
       </div>
