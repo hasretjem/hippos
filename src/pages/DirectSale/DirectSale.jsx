@@ -36,7 +36,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   // Ekmeklerde süreli tükendi (⏱ 5/10/15/20 dk)
   const webSure = (p) => (data.web?.aktif && data.web.tukendiSureVer && ekmekUrunuMu(p) ? data.web.tukendiSureVer : null);
   const webKalan = (p) => (data.web?.aktif && data.web.tukendiKalanDk ? data.web.tukendiKalanDk(p) : null);
-  // Hızlı stok: rozete dokun → 2–7 adet; satışta düşer, adisyondan silinince geri artar
+  // Hızlı stok: rozete dokun → 1–7 adet; satışta düşer, adisyondan silinince geri artar
   const webStok = (p) => (data.web?.aktif && data.web.stokKalan ? data.web.stokKalan(p) : null);
   const webStokSec = data.web?.aktif && data.web.stokSec ? data.web.stokSec : null;
   const webRef = useRef(data.web);

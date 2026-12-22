@@ -92,7 +92,7 @@
 .pb-stok-rozet { background: #B45309; }
 .pb-rozet-tik { pointer-events: auto; cursor: pointer; }
 .pb-az-rozet { top: 2px; left: 2px; right: 2px; font-size: 9px !important; padding: 1px 0; border-radius: 4px; }
-.pb-stok-secenek { grid-template-columns: repeat(3, 1fr); }
+.pb-stok-secenek { grid-template-columns: repeat(4, 1fr); }
 .pb-stok-secenek button { min-height: 58px; font-size: 22px; }
 .pb-stok-secenek button.on { background: #C8102E; color: #fff !important; }
 .pb-sure-alt .pb-stok-sil { display: inline-flex; align-items: center; justify-content: center; min-width: 52px; }

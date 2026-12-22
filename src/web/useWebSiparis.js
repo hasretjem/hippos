@@ -168,7 +168,7 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
     return !!az && tukendiMi(ayarlar, az);
   }, [ayarlar, tik, azlar]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ---- Hızlı stok: tükendi rozetine dokun → 2–7 adet. Kasada her satışta düşer, adisyondan silinince geri artar,
+  // ---- Hızlı stok: tükendi rozetine dokun → 1–7 adet. Kasada her satışta düşer, adisyondan silinince geri artar,
   // web siparişi onaylanınca düşer. 0 olunca ürün kasada ve sitede tükendi olur. Sadece o gün geçerli (Hippos: hizli_stok).
   const [stok, setStok] = useState({});
   const stokRef = useRef({});

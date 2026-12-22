@@ -118,8 +118,8 @@ function SurePenceresi({ ad, tukendi, kalanDk, sec, suresiz, ac, kapat }) {
   );
 }
 
-// Hızlı stok: tükendi / "N kaldı" rozetine dokununca 2–7 adet ya da çöp kutusu (limiti kaldır)
-const STOK_ADETLERI = [2, 3, 4, 5, 6, 7];
+// Hızlı stok: tükendi / "N kaldı" rozetine dokununca 1–7 adet ya da çöp kutusu (limiti kaldır)
+const STOK_ADETLERI = [1, 2, 3, 4, 5, 6, 7];
 function StokPenceresi({ ad, tukendi, kalan, sec, kapat }) {
   return createPortal(
     <div className="pb-sure-perde" onClick={kapat}>
