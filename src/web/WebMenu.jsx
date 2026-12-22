@@ -48,7 +48,7 @@ async function adYeriKategoriyeUygula(web, liste, adYeri) {
 const ODEME_ADLARI = { nakit: 'Nakit', kart: 'Kredi kartı', pluxee: 'Pluxee (Sodexo)', multinet: 'Multinet', edenred: 'Edenred (Ticket)', setcard: 'Setcard', metropol: 'Metropol', tokenflex: 'Tokenflex' };
 
 // Fotoğraflar sipariş sitesinin /foto klasöründen gelir; tam adres de yazılabilir.
-const SITE = 'https://perpasandvic.hasretcem23.workers.dev';
+const SITE = 'https://perpasandvic.com';
 // (yüklenen fotoğraflar '/f/…' yoluyla bu siteden sunulur)
 export const fotoAdres = (f) => (/^https?:\/\//.test(f) ? f : `${SITE}${f.startsWith('/') ? '' : '/foto/'}${f}`);
 

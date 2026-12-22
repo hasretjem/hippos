@@ -38,7 +38,7 @@ export const webMusteriOzet = (telefonlar) => rpc('kasa_musteri_ozet', { p_anaht
 export const webPaketAc = (id, paket) => rpc('kasa_paket_ac', { p_anahtar: KASA_ANAHTARI, p_id: id, p_paket: paket });
 
 // Ürün fotoğrafı: tarayıcıda küçültülüp sıkıştırılır, sipariş sitesinin deposuna (Cloudflare R2) yüklenir.
-export const FOTO_SITE = 'https://perpasandvic.hasretcem23.workers.dev';
+export const FOTO_SITE = 'https://perpasandvic.com';
 export async function fotoKucult(dosya, enUzun = 1200) {
   const url = URL.createObjectURL(dosya);
   try {
