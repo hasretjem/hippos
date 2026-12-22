@@ -289,7 +289,7 @@ export const SITE_VARSAYILAN = {
   acilis: '08:00', kapanis: '17:00', siparisAcik: true, kapaliMesaj: '',
   whatsapp: '905510086248',
   odemeler: ['nakit', 'kart', 'pluxee', 'multinet', 'edenred', 'setcard', 'metropol', 'tokenflex'],
-  bannerGunun: true, bannerYap: true, bannerTabak: true, bannerMetin: '',
+  bannerGunun: true, bannerYap: true, bannerTabak: true, bannerGrup: true, bannerMetin: '',
   yemekSaati: '10:00',
   // Ana sayfa: saate göre büyük kartta öne çıkan kategori (her dilim kendi başlangıç saatinden bir sonrakine kadar).
   // 'sicak' seçiliyse ve mutfak o gün menüyü göndermediyse yedek kategori öne çıkar. 'serit' = en alttaki ince kart.

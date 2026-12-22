@@ -638,6 +638,7 @@ function SiteAyarlari({ site, kapat, kaydet }) {
         </label>
         <label>Ana sayfa bannerları
           <div className="wm-odemeler">
+            <label className="wm-onay"><input type="checkbox" checked={a.bannerGrup !== false} onChange={(e) => set('bannerGrup', e.target.checked)} /> Grup siparişi tanıtımı</label>
             <label className="wm-onay"><input type="checkbox" checked={a.bannerGunun} onChange={(e) => set('bannerGunun', e.target.checked)} /> Günün Menüsü</label>
             <label className="wm-onay"><input type="checkbox" checked={a.bannerYap} onChange={(e) => set('bannerYap', e.target.checked)} /> Kendi sandviçini yap</label>
             <label className="wm-onay"><input type="checkbox" checked={a.bannerTabak} onChange={(e) => set('bannerTabak', e.target.checked)} /> Kendi tabağını yap</label>
