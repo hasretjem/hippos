@@ -189,7 +189,8 @@ export function WebSiparisSerit({ web, paket, cikis }) {
 // Paketler sütununun en üstünde bekleyen web siparişleri
 export function WebSiparisKartlari({ web, ac }) {
   const [mesaj, setMesaj] = useState('');
-  const acikOlmayanlar = web?.bekleyenler || [];
+  // Son gelen sipariş en üstte
+  const acikOlmayanlar = [...(web?.bekleyenler || [])].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   if (!web?.aktif || (!acikOlmayanlar.length && !mesaj)) return null;
   const bildir = (t) => { setMesaj(t); setTimeout(() => setMesaj(''), 5000); };
   return (

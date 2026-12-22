@@ -69,6 +69,12 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
 
   // Telefon görünümü: Salon / Alt Kat / Paketler sekmeli gösterilir (masaüstünde kullanılmaz)
   const mobil = useIsMobile();
+  // Son gelen paket en üstte. Numaralar boşaldıkça yeniden kullanıldığı için sıra numaraya değil
+  // açılış saatine göre; saati henüz gelmemiş paket yeni açılmıştır, en üste konur.
+  const siraliPaketler = useMemo(() => {
+    const an = (p) => tableOpenedAt[p.name] || Number.MAX_SAFE_INTEGER;
+    return [...(packages || [])].sort((a, b) => an(b) - an(a) || b.num - a.num);
+  }, [packages, tableOpenedAt]);
   // Siteden gelen paketlerin müşteri bilgisi (paket notundan) + sipariş sayıları
   const webMusteriler = useMemo(() => {
     const m = {};
@@ -854,7 +860,7 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
           <div className={`tb-package-list ${packages.length > 8 ? 'ultra-compact' : packages.length > 4 ? 'compact' : ''}`}>
             <WebSiparisKartlari web={data.web} ac={openTable} />
             {/* Onay bekleyen web siparişinin açıldığı paket ayrı kart olarak gösterilmez; WEB kartı onu temsil eder */}
-            {packages.filter((p) => !data.web?.paketinSiparisi?.(p.name)).map((p) => renderTableCard(p.name, p.name, true))}
+            {siraliPaketler.filter((p) => !data.web?.paketinSiparisi?.(p.name)).map((p) => renderTableCard(p.name, p.name, true))}
             {bosvarKayitListesi.map((b) => (
               <div key={`bv-${b.id}`} className="tb-bosvar-package-card">
                 <div className="tb-bosvar-package-top">
