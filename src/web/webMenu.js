@@ -935,6 +935,8 @@ export const adresKisalt = (metin) => String(metin || '').replace(/\b([AB]) Blok
 // Numaranın son 10 hanesi: 0532…, +90 532…, 532… aynı kişi sayılır
 export const telAnahtar = (t) => { const d = String(t || '').replace(/\D/g, ''); return d.length >= 10 ? d.slice(-10) : ''; };
 export const telGoster = (t) => { const k = telAnahtar(t); return k ? `0${k.slice(0, 3)} ${k.slice(3, 6)} ${k.slice(6, 8)} ${k.slice(8)}` : String(t || ''); };
+// Müşteri adı: her kelimenin ilk harfi büyük, gerisi küçük (Türkçe i/İ, ı/I doğru)
+export const adDuzelt = (ad) => String(ad || '').trim().split(/\s+/).filter(Boolean).map((k) => k.charAt(0).toLocaleUpperCase('tr-TR') + k.slice(1).toLocaleLowerCase('tr-TR')).join(' ');
 // Paket notundan ("WEB #.. · ad · adres · telefon · ödeme · not") müşteri bilgisi
 export function webMusteriBilgisi(not) {
   const p = String(not || '').split(' · ').map((x) => x.trim());
@@ -947,7 +949,7 @@ export function webMusteriBilgisi(not) {
   const tel = bas.find(telMi) || '';
   const adres = bas.find(adresMi) || '';
   const ad = bas.find((x) => x !== tel && x !== adres) || '';
-  return { kod: p[0].replace(/^WEB #/, ''), ad, adres: adres ? adresKisalt(adres) : '', telefon: tel, odeme: sonu >= 0 ? p[sonu] : '' };
+  return { kod: p[0].replace(/^WEB #/, ''), ad: adDuzelt(ad), adres: adres ? adresKisalt(adres) : '', telefon: tel, odeme: sonu >= 0 ? p[sonu] : '' };
 }
 
 const ODEME_AD = { nakit: 'Nakit', kart: 'Kredi kartı', pluxee: 'Pluxee', multinet: 'Multinet', edenred: 'Edenred', setcard: 'Setcard', metropol: 'Metropol', tokenflex: 'Tokenflex' };
