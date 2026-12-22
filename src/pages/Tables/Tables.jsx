@@ -6,7 +6,7 @@ import MusteriKarti from '../../web/MusteriKarti';
 import FisSablonu from '../../components/FisSablonu';
 import { OTO_YAZDIR_OLAY, yazdirAl, yazdirBekliyor } from '../../web/otoYazdir';
 import useMusteriOzet from '../../web/musteriOzet';
-import { telAnahtar, webMusteriBilgisi, paketSablonu } from '../../web/webMenu';
+import { telAnahtar, webMusteriBilgisi, paketSablonu, paketNotu } from '../../web/webMenu';
 import { SALON_TABLES, ALT_TABLES, TABLE_PAIRS, QUICK_SALE, TL, getElapsedMinutes, getColorTier, EKMEK_TURLERI_STOK } from '../../hooks/useHipposData';
 
 // Masa/paket kartlarında tutar küsuratsız gösterilir (menüde 0,50 ₺ gibi kuruşlu ürün yok) —
@@ -72,9 +72,9 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
   // Siteden gelen paketlerin müşteri bilgisi (paket notundan) + sipariş sayıları
   const webMusteriler = useMemo(() => {
     const m = {};
-    (packages || []).forEach((p) => { const b = webMusteriBilgisi(tableNotes[p.name]); if (b) m[p.name] = b; });
+    (packages || []).forEach((p) => { const b = webMusteriBilgisi(paketNotu(tableNotes[p.name], orders[p.name])); if (b) m[p.name] = b; });
     return m;
-  }, [packages, tableNotes]);
+  }, [packages, tableNotes, orders]);
   const musteriOzet = useMusteriOzet(Object.values(webMusteriler).map((b) => telAnahtar(b.telefon)));
 
   // Web siparişi Masalar'dan onaylanınca: satış ekranına girmeden, satış ekranındaki "Yazdır" fişinin aynısı basılır
@@ -375,7 +375,7 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
     e.stopPropagation();
     setMenuFor(null);
     setEditingNoteFor(table);
-    setNoteDraft(tableNotes[table] || '');
+    setNoteDraft(paketNotu(tableNotes[table], orders[table]));
   }
   function saveNote(e, table) {
     if (e) e.stopPropagation();
@@ -398,7 +398,7 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
     e.stopPropagation();
     setMenuFor(null);
     setEditingNoteFor(table);
-    const current = tableNotes[table] || '';
+    const current = paketNotu(tableNotes[table], orders[table]);
     try {
       const text = await navigator.clipboard.readText();
       setNoteDraft(text ? (current ? `${current} ${text}` : text) : current);
@@ -532,7 +532,7 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
     const elapsed = getElapsedMinutes(openedAt);
     const tier = getColorTier(openedAt);
     const total = getTableTotal(table);
-    const note = tableNotes[table] || '';
+    const note = paketNotu(tableNotes[table], orders[table]);
     const isEditing = editingNoteFor === table;
     const isMenuOpen = menuFor === table;
     const occupiedElsewhere = isTableOccupiedElsewhere(table);

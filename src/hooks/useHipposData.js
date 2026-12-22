@@ -782,6 +782,22 @@ export default function useHipposData(scope = 'full') {
 
   // ---- İlk yükleme + gerçek zamanlı abonelikler ----
   const lastAppliedUpdatedAtRef = useRef({});
+  // Tazeleme (loadAll) yarışı koruması: sorgu sunucudan okunurken bu kasada yazılan ya da canlı bildirimle
+  // değişen masa/paketin üstüne sorgunun eski hali konmaz. masaYaziliyorRef: yanıtı beklenen yazma sayısı,
+  // masaDokunmaRef: son yazma/bildirim zamanı, sonYerelYazmaRef: bu kasanın son yazması.
+  const masaYaziliyorRef = useRef({});
+  const masaDokunmaRef = useRef({});
+  const sonYerelYazmaRef = useRef(0);
+  function masaYazmasiniIzle(table, istek) {
+    const isaretle = () => { masaDokunmaRef.current[table] = Date.now(); sonYerelYazmaRef.current = Date.now(); };
+    isaretle();
+    masaYaziliyorRef.current[table] = (masaYaziliyorRef.current[table] || 0) + 1;
+    const bitti = () => {
+      isaretle();
+      masaYaziliyorRef.current[table] = Math.max(0, (masaYaziliyorRef.current[table] || 1) - 1);
+    };
+    return istek.then((sonuc) => { bitti(); return sonuc; }, (e) => { bitti(); throw e; });
+  }
   useEffect(() => {
     let cancelled = false;
     let yukleniyor = false;
@@ -809,6 +825,7 @@ export default function useHipposData(scope = 'full') {
       }
     }
     async function loadAllIc() {
+      const okumaBaslangici = Date.now();
       const [ts, pk, pm, sh, si, ah, cr, ch, co, cf, cg, pr, cat, sub, pt, ctb, mhn, ss, bv, bvk, cdz] = await Promise.all([
         supabase.from('table_state').select('*'),
         supabase.from('packages').select('*'),
@@ -884,12 +901,34 @@ export default function useHipposData(scope = 'full') {
         if (row.opened_at) oa[row.table_name] = new Date(row.opened_at).getTime();
         if (row.bosvar) bv[row.table_name] = true;
       });
-      setOrders(o);
-      setTableNotes(n);
-      setTableDiscounts(d);
-      setTableOpenedAt(oa);
+      // Okuma sürerken değişen masa/paketlerde ekrandaki (daha yeni) hal kalır, diğerleri sunucudan gelir.
+      const korunan = new Set([
+        ...Object.keys(masaDokunmaRef.current).filter((t) => masaDokunmaRef.current[t] >= okumaBaslangici),
+        ...Object.keys(masaYaziliyorRef.current).filter((t) => masaYaziliyorRef.current[t] > 0),
+      ]);
+      const koru = (yeni) => (prev) => {
+        if (korunan.size === 0) return yeni;
+        const sonuc = { ...yeni };
+        korunan.forEach((t) => { if (t in prev) sonuc[t] = prev[t]; else delete sonuc[t]; });
+        return sonuc;
+      };
+      // Sunucudan gelen not/indirim "zaten kayıtlı" sayılır, geri yazılmaz.
+      noteDiscountLastSentRef.current = {
+        tableNotes: { ...koru(n)(noteDiscountLastSentRef.current.tableNotes) },
+        tableDiscounts: { ...koru(d)(noteDiscountLastSentRef.current.tableDiscounts) },
+      };
+      setOrders(koru(o));
+      setTableNotes(koru(n));
+      setTableDiscounts(koru(d));
+      setTableOpenedAt(koru(oa));
       setTableBosvars(bv);
-      setPackages((pk.data || []).map((r) => ({ name: r.name, num: r.num })));
+      const sunucuPaketleri = (pk.data || []).map((r) => ({ name: r.name, num: r.num }));
+      setPackages((prev) => (korunan.size === 0 ? sunucuPaketleri : [
+        ...sunucuPaketleri.filter((p) => !korunan.has(p.name)),
+        ...prev.filter((p) => korunan.has(p.name)),
+      ]));
+      // Bu kasanın yazmasıyla çakışan okuma: kısa süre sonra bir kez daha okunup son hal kesinleşir.
+      if (korunan.size > 0 && sonYerelYazmaRef.current >= okumaBaslangici - 2000) yenidenDene(2000);
       if (pm.data) setPackageMeta({ date: pm.data.meta_date, next: pm.data.next_num });
       setSalesHistory((sh.data || []).map(rowToSale).sort((a, b) => b.ts - a.ts));
       setSoldItems((si.data || []).map(rowToSoldItem));
@@ -1041,6 +1080,11 @@ export default function useHipposData(scope = 'full') {
         const incomingTs = row.updated_at ? new Date(row.updated_at).getTime() : 0;
         const lastTs = lastAppliedUpdatedAtRef.current[t] || 0;
         lastAppliedUpdatedAtRef.current[t] = Math.max(incomingTs, lastTs);
+        masaDokunmaRef.current[t] = Date.now();
+        // Sunucudan gelen not/indirim "zaten kayıtlı" sayılır: kasa onu değişiklik sanıp geri yazmaz
+        // (22 Aralık: iki kasanın geri yazması web siparişinin notunu siliyordu).
+        noteDiscountLastSentRef.current.tableNotes[t] = row.note || '';
+        noteDiscountLastSentRef.current.tableDiscounts[t] = { type: row.discount_type, value: row.discount_value || 0 };
         setOrders((prev) => ({ ...prev, [t]: row.items || [] }));
         // GEÇİCİ TEŞHİS: guard koşulu kaldırıldı, her update koşulsuz uygulanıyor.
         setTableNotes((prev) => ({ ...prev, [t]: row.note || '' }));
@@ -1282,8 +1326,9 @@ export default function useHipposData(scope = 'full') {
       if (noteDiscountTimersRef.current[t]) clearTimeout(noteDiscountTimersRef.current[t]);
       noteDiscountTimersRef.current[t] = setTimeout(() => {
         delete noteDiscountTimersRef.current[t]; // 600ms'lik "yazma bekliyor" kilidi bitti
-        noteDiscountLastSentRef.current.tableNotes[t] = tableNotes[t];
-        noteDiscountLastSentRef.current.tableDiscounts[t] = tableDiscounts[t];
+        // Sadece bu kasada değiştirilen alan yazılır; diğeri başka kasada değişmiş olabilir.
+        if (noteChanged) noteDiscountLastSentRef.current.tableNotes[t] = tableNotes[t] || '';
+        if (discountChanged) noteDiscountLastSentRef.current.tableDiscounts[t] = d;
 
         // KRİTİK: yazma isteği Supabase'e gidip veritabanına ulaşana kadar geçen sürede
         // (ağ gecikmesi), o masaya ait EN AZ BİR gecikmeli/yankı realtime mesajı gelebilir —
@@ -1296,18 +1341,17 @@ export default function useHipposData(scope = 'full') {
           delete noteDiscountEchoGuardRef.current[t];
         }, 1500);
 
-        supabase
+        masaYazmasiniIzle(t, supabase
           .from('table_state')
           .upsert(
             [{
               table_name: t,
-              note: tableNotes[t] || '',
-              discount_type: (tableDiscounts[t] || {}).type ?? null,
-              discount_value: (tableDiscounts[t] || {}).value ?? 0,
+              ...(noteChanged ? { note: tableNotes[t] || '' } : {}),
+              ...(discountChanged ? { discount_type: d.type ?? null, discount_value: d.value ?? 0 } : {}),
               updated_at: new Date().toISOString(),
             }],
             { onConflict: 'table_name' }
-          )
+          ))
           .then(({ error }) => {
             if (error) console.error('Not/indirim senkronize edilemedi:', error.message);
           });
@@ -1366,7 +1410,7 @@ export default function useHipposData(scope = 'full') {
     setOrders((prev) => ({ ...prev, [table]: [...(prev[table] || []), item] }));
     registerPackageIfNeeded(table);
     console.log(`🟨 [2-RPC GÖNDERİLİYOR] append_order_item — masa: "${table}" — local: ${Date.now()}`);
-    supabase.rpc('append_order_item', { p_table_name: table, p_item: item }).then(({ error }) => {
+    masaYazmasiniIzle(table, supabase.rpc('append_order_item', { p_table_name: table, p_item: item })).then(({ error }) => {
       console.log(`🟩 [3-RPC DÖNDÜ] append_order_item — masa: "${table}" — hata: ${error ? error.message : 'yok'} — local: ${Date.now()}`);
       if (error) console.error('ürün eklenemedi:', error.message);
     });
@@ -1376,7 +1420,7 @@ export default function useHipposData(scope = 'full') {
     console.log(`🟦 [1-ÇAĞRILDI] removeOrderItem — masa: "${table}" — local: ${Date.now()}`);
     setOrders((prev) => ({ ...prev, [table]: (prev[table] || []).filter((i) => i.id !== itemId) }));
     console.log(`🟨 [2-RPC GÖNDERİLİYOR] remove_order_item — masa: "${table}" — local: ${Date.now()}`);
-    supabase.rpc('remove_order_item', { p_table_name: table, p_item_id: itemId }).then(({ error }) => {
+    masaYazmasiniIzle(table, supabase.rpc('remove_order_item', { p_table_name: table, p_item_id: itemId })).then(({ error }) => {
       console.log(`🟩 [3-RPC DÖNDÜ] remove_order_item — masa: "${table}" — hata: ${error ? error.message : 'yok'} — local: ${Date.now()}`);
       if (error) console.error('ürün silinemedi:', error.message);
     });
@@ -1389,7 +1433,7 @@ export default function useHipposData(scope = 'full') {
       [table]: (prev[table] || []).map((i) => (i.id === itemId ? { ...i, ...patch } : i)),
     }));
     console.log(`🟨 [2-RPC GÖNDERİLİYOR] update_order_item — masa: "${table}" — local: ${Date.now()}`);
-    supabase.rpc('update_order_item', { p_table_name: table, p_item_id: itemId, p_patch: patch }).then(({ error }) => {
+    masaYazmasiniIzle(table, supabase.rpc('update_order_item', { p_table_name: table, p_item_id: itemId, p_patch: patch })).then(({ error }) => {
       console.log(`🟩 [3-RPC DÖNDÜ] update_order_item — masa: "${table}" — hata: ${error ? error.message : 'yok'} — local: ${Date.now()}`);
       if (error) console.error('ürün güncellenemedi:', error.message);
     });
@@ -1402,6 +1446,12 @@ export default function useHipposData(scope = 'full') {
     const patch = { table_name: table, items, updated_at: new Date().toISOString() };
     if ('note' in opts) {
       patch.note = opts.note;
+      noteDiscountLastSentRef.current.tableNotes[table] = opts.note || ''; // aşağıda yazılıyor, tekrar gönderilmesin
+      if (noteDiscountTimersRef.current[table]) {
+        // Bekleyen eski not yazması bu yazmanın üstüne binmesin (indirim değiştiyse efekt yeniden kurar)
+        clearTimeout(noteDiscountTimersRef.current[table]);
+        delete noteDiscountTimersRef.current[table];
+      }
       // Notu yerelde de hemen güncelle: canlı bildirim gecikirse satış ekranı boş notu görüp
       // yazdır/kaydet sırasında asıl notun (ör. web siparişinin müşteri bilgisi) üstüne yazmasın
       setTableNotes((prev) => ({ ...prev, [table]: opts.note || '' }));
@@ -1433,7 +1483,7 @@ export default function useHipposData(scope = 'full') {
       clearPaketTeslimatlariFor(table);
       clearBosvarBildirimleriFor(table);
     }
-    return supabase.from('table_state').upsert(patch, { onConflict: 'table_name' }).then((sonuc) => {
+    return masaYazmasiniIzle(table, supabase.from('table_state').upsert(patch, { onConflict: 'table_name' })).then((sonuc) => {
       const { error } = sonuc;
       if (error) {
         console.error('masa durumu yazılamadı:', error.message);
@@ -1489,7 +1539,7 @@ export default function useHipposData(scope = 'full') {
       delete noteDiscountEchoGuardRef.current[table];
     }, 1500);
 
-    const { error } = await supabase
+    const { error } = await masaYazmasiniIzle(table, supabase
       .from('table_state')
       .upsert(
         [{
@@ -1500,48 +1550,7 @@ export default function useHipposData(scope = 'full') {
           updated_at: new Date().toISOString(),
         }],
         { onConflict: 'table_name' }
-      );
-
-    if (error) {
-      console.error('Not anlık kaydedilemedi:', error.message);
-      return { success: false, error: error.message };
-    }
-    return { success: true };
-  }
-
-  async function saveTableNoteNow(table, note) {
-    setTableNotes((prev) => ({ ...prev, [table]: note }));
-
-    const zatenBekleyenTimerYok = !noteDiscountTimersRef.current[table];
-    const zatenGuncelGonderilmis = noteDiscountLastSentRef.current.tableNotes[table] === note;
-    if (zatenBekleyenTimerYok && zatenGuncelGonderilmis) return { success: true };
-
-    if (noteDiscountTimersRef.current[table]) {
-      clearTimeout(noteDiscountTimersRef.current[table]);
-      delete noteDiscountTimersRef.current[table];
-    }
-
-    const discountForTable = tableDiscounts[table] || { type: null, value: 0 };
-    noteDiscountLastSentRef.current.tableNotes[table] = note;
-    noteDiscountLastSentRef.current.tableDiscounts[table] = discountForTable;
-
-    if (noteDiscountEchoGuardRef.current[table]) clearTimeout(noteDiscountEchoGuardRef.current[table]);
-    noteDiscountEchoGuardRef.current[table] = setTimeout(() => {
-      delete noteDiscountEchoGuardRef.current[table];
-    }, 1500);
-
-    const { error } = await supabase
-      .from('table_state')
-      .upsert(
-        [{
-          table_name: table,
-          note: note || '',
-          discount_type: discountForTable.type ?? null,
-          discount_value: discountForTable.value ?? 0,
-          updated_at: new Date().toISOString(),
-        }],
-        { onConflict: 'table_name' }
-      );
+      ));
 
     if (error) {
       console.error('Not anlık kaydedilemedi:', error.message);
@@ -1586,7 +1595,7 @@ export default function useHipposData(scope = 'full') {
     setPackages((prev) => {
       if (prev.some((p) => p.name === table)) return prev;
       const num = parseInt(table.replace('Paket ', ''), 10) || 0;
-      supabase.from('packages').insert({ name: table, num }).then(({ error }) => {
+      masaYazmasiniIzle(table, supabase.from('packages').insert({ name: table, num })).then(({ error }) => {
         if (error) console.error('paket eklenemedi:', error.message);
       });
       return [...prev, { name: table, num }];
@@ -1601,7 +1610,7 @@ export default function useHipposData(scope = 'full') {
       delete n[name];
       return n;
     });
-    supabase.from('packages').delete().eq('name', name).then(({ error }) => {
+    masaYazmasiniIzle(name, supabase.from('packages').delete().eq('name', name)).then(({ error }) => {
       if (error) console.error('paket silinemedi:', error.message);
     });
     supabase.from('table_state').delete().eq('table_name', name).then(({ error }) => {

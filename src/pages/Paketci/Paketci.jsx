@@ -1,3 +1,4 @@
+import { paketNotu } from '../../web/webMenu';
 import React, { useState, useMemo, useRef } from 'react';
 import './Paketci.css';
 import BosVarPaketci from '../../components/bosvar/BosVarPaketci';
@@ -92,7 +93,7 @@ export default function Paketci({ data }) {
     ? {
         name: selectedPaket,
         items: orders[selectedPaket] || [],
-        not: tableNotes[selectedPaket] || '',
+        not: paketNotu(tableNotes[selectedPaket], orders[selectedPaket]),
         tutar: paketTutar(selectedPaket),
         acilis: tableOpenedAt[selectedPaket],
         hareketler: paketTeslimatlari.filter((h) => h.paketAdi === selectedPaket).sort((a, b) => b.ts - a.ts),
@@ -198,10 +199,10 @@ export default function Paketci({ data }) {
               return (
                 <button key={p.name} className="pk-list-item" onClick={() => setSelectedPaket(p.name)}>
                   <div className="pk-list-item-top">
-                    <span className="pk-list-item-name">{tableNotes[p.name] || p.name}</span>
+                    <span className="pk-list-item-name">{paketNotu(tableNotes[p.name], orders[p.name]) || p.name}</span>
                     <span className="pk-list-item-total">{TL(paketTutar(p.name))}</span>
                   </div>
-                  {tableNotes[p.name] && <div className="pk-list-item-note"><StickyNote size={11} /> {p.name}</div>}
+                  {paketNotu(tableNotes[p.name], orders[p.name]) && <div className="pk-list-item-note"><StickyNote size={11} /> {p.name}</div>}
                   {p.hasIcecek && <div className="pk-drink-warning"><CupSoda size={13} /> Siparişte İçecek Var!</div>}
                   <BosVarPaketci mod="ikaz" paketAdi={p.name} bosvarTikliler={Object.keys(tableBosvars)} />
                   {durumEtiketi && <div className={`pk-status-tag ${durumEtiketi.cls}`}>{durumEtiketi.text}</div>}

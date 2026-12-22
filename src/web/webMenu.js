@@ -952,6 +952,9 @@ export function webMusteriBilgisi(not) {
   return { kod: p[0].replace(/^WEB #/, ''), ad: adDuzelt(ad), adres: adres ? adresKisalt(adres) : '', telefon: tel, odeme: sonu >= 0 ? p[sonu] : '' };
 }
 
+// Paketin notu: boşalmışsa web siparişinin kalemlerinde saklanan yedek müşteri notu
+export const paketNotu = (not, items) => (String(not || '').trim() ? not : (items || []).find((i) => i.web?.m)?.web.m || '');
+
 const ODEME_AD = { nakit: 'Nakit', kart: 'Kredi kartı', pluxee: 'Pluxee', multinet: 'Multinet', edenred: 'Edenred', setcard: 'Setcard', metropol: 'Metropol', tokenflex: 'Tokenflex' };
 export const odemeAdi = (id) => ODEME_AD[id] || id || '';
 // Paket şablonu (kopyala): "A5 497 | Hasret Cem Arslan | Pos" — adres, isim, ödeme (kredi kartı = Pos)
