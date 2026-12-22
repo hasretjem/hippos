@@ -782,6 +782,7 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
   const items = [];
   const eksikler = [];
   // Fiş için: her kasa kalemine hangi web kalemine (s: sıra), hangi adede (n) ait olduğu ve başlığı yazılır.
+  // k: müşteri sepette grupladıysa bu adet kimin ("1. Kişi (Ayşe)", "Ortaya", "Tek kişilik").
   // Böylece fişte sandviçler ayrı kutuda, yemekler müşterinin girdiği sırayla, notlar ait olduğu ürünün yanında basılır.
   let isaretli = 0;
   const etiketle = (k, s, n) => {
@@ -789,7 +790,8 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
     const t = k.tip === 'sandvic' || k.tip === 'byo' || k.tip === 'tabak' ? k.tip : k.salata ? 'salata' : 'urun';
     const ekmek = k.ekmek?.ad && !String(k.ad || '').includes(k.ekmek.ad) ? ` · ${k.ekmek.ad}` : '';
     const b = t === 'tabak' ? (k.ad || 'Kendi Tabağın') : `${k.ad || (t === 'byo' ? 'Kendi Sandviçin' : '')}${t === 'urun' ? '' : ekmek}`;
-    for (; isaretli < items.length; isaretli++) items[isaretli].web = { s, n, t, b };
+    const kisi = kimeOf(k, n);
+    for (; isaretli < items.length; isaretli++) items[isaretli].web = { s, n, t, b, ...(kisi ? { k: kisi } : {}) };
   };
   (siparis.kalemler || []).forEach((k, sira) => { donustur(k, sira); etiketle(k, sira, 0); });
   return { items, eksikler };
@@ -918,9 +920,35 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
         else if (e.urunId != null) { if (n === 0) eksikler.push(e.ad || 'seçenek'); }
         else items.push(notKalemi(`${e.grup ? `${e.grup}: ` : ''}${e.ad}${ea > 1 ? ` ×${ea}` : ''}`));
       });
+      // Gruplu siparişte her adet kendi kişisine yazılır; ürün notu her kişide bir kez görünür
+      if (kimeOf(k, n)) {
+        let sonu = true;
+        for (let j = n + 1; j < adet; j++) if (kimeOf(k, j) === kimeOf(k, n)) sonu = false;
+        if (k.not && sonu) items.push(notKalemi(`Not: ${k.not}`));
+        etiketle(k, sira, n);
+      }
     }
-    if (k.not) items.push(notKalemi(`Not: ${k.not}`));
+    if (k.not && !kimeOf(k, 0)) items.push(notKalemi(`Not: ${k.not}`));
   }
+}
+
+// ---- Siparişini grupla (müşteri sepette hangi ürünün kime ait olduğunu seçer) ----
+// kalem.kime = adet sayısı kadar etiket. Sorulmamış / eski siparişlerde yoktur.
+export const TEK_KISILIK = 'Tek kişilik';
+export const kimeOf = (k, n) => (Array.isArray(k?.kime) && k.kime.length ? String(k.kime[n] ?? k.kime[0] ?? '').slice(0, 40) : '');
+const kisiSira = (e) => parseInt(e, 10) || 999; // "Ortaya" en sonda
+export const kisiSirala = (adlar) => [...adlar].sort((a, b) => kisiSira(a) - kisiSira(b));
+// Web kalemlerini kişi kişi ayırır: [{ ad, kalemler }]; gruplama yoksa tek grup (ad boş)
+export function kisiGruplari(kalemler) {
+  const m = new Map();
+  (kalemler || []).forEach((k) => {
+    const adet = Math.max(1, Math.min(50, Number(k.adet) || 1));
+    const say = new Map();
+    if (!kimeOf(k, 0)) say.set('', Number(k.adet) || 1);
+    else for (let n = 0; n < adet; n++) say.set(kimeOf(k, n), (say.get(kimeOf(k, n)) || 0) + 1);
+    say.forEach((a, e) => { if (!m.has(e)) m.set(e, []); m.get(e).push({ ...k, adet: a }); });
+  });
+  return kisiSirala(m.keys()).map((ad) => ({ ad, kalemler: m.get(ad) }));
 }
 
 export function siparisNotu(s) {

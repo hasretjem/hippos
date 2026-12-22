@@ -79,6 +79,7 @@
   box-sizing: border-box;
 }
 .web-pop-baslik { font-family: 'Geom-BlackItalic', sans-serif; font-size: 28px; color: #E94F37 !important; margin-bottom: 8px; }
+.web-pop-kisi { margin-top: 10px; padding: 4px 10px; border-radius: 8px; background: #FFF1D6 !important; border-left: 5px solid #E94F37; font-weight: 800; color: #1E1E1E !important; }
 .web-pop-satir { padding: 6px 0; border-bottom: 1px dashed #E3D6C6; }
 .web-pop-ust { display: flex; justify-content: space-between; gap: 12px; color: #1E1E1E !important; }
 .web-pop-ust span, .web-pop-ust b { color: #1E1E1E !important; }

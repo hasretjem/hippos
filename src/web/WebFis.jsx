@@ -2,6 +2,9 @@
 // içecek uyarısı → genel sipariş notu (kutu) → müşterinin girdiği sırayla bloklar
 // (her sandviç / kendi tabağın ayrı kutu, notu kutunun üstünde; yemekler tek kutuda, ürün notu ürünün altında)
 // → içecekler → sonradan kasada eklenenler.
+import { Fragment } from 'react';
+import { TEK_KISILIK, kisiSirala } from './webMenu';
+
 const TLf = (n) => `${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n) || 0)} ₺`;
 const notMetni = (ad) => String(ad || '').replace(/^Not:\s*/, '');
 const icecekMi = (i) => !i.note && i.kategori === 'İÇECEKLER';
@@ -47,13 +50,12 @@ export function webFisMi(items) {
   return (items || []).some((i) => i.web);
 }
 
-export default function WebFis({ items, genelNot }) {
+// Bir kişinin (ya da gruplanmamış siparişin tamamının) blokları
+function Govde({ items }) {
   const bloklar = [];
   const icecekler = [];
-  const digerleri = [];
   const gruplar = new Map(); // s → bu web kalemine ait kasa kalemleri
-  (items || []).forEach((i) => {
-    if (!i.web) { digerleri.push(i); return; }
+  items.forEach((i) => {
     const k = `${i.web.s}`;
     if (!gruplar.has(k)) gruplar.set(k, []);
     gruplar.get(k).push(i);
@@ -73,16 +75,9 @@ export default function WebFis({ items, genelNot }) {
     g.forEach((i) => { const n = i.web.n || 0; if (!adetler.has(n)) adetler.set(n, []); adetler.get(n).push(i); });
     adetler.forEach((liste) => bloklar.push({ tur: 'kutu', baslik: liste[0].web.b, items: liste, salata: t === 'salata' }));
   });
-  const icecekAdet = icecekler.filter((i) => !i.note).length;
-  const icecekAdlari = [...icecekler.filter((i) => !i.note).reduce((m, i) => m.set(i.satisAdi || i.ad, (m.get(i.satisAdi || i.ad) || 0) + 1), new Map())]
-    .map(([ad, n]) => `${n} ${ad}`).join(', ');
 
   return (
-    <div className="print-items wfis">
-      {icecekAdet > 0 && <div className="wfis-icecek">🥤 SİPARİŞTE İÇECEK VAR ({icecekAdlari})</div>}
-      {genelNot && (
-        <div className="wfis-genel-not"><small>SİPARİŞ NOTU</small>"{genelNot}"</div>
-      )}
+    <>
       {bloklar.map((b, bi) => {
         if (b.tur === 'yemek') {
           return (
@@ -110,6 +105,35 @@ export default function WebFis({ items, genelNot }) {
           {icecekler.map((i) => (i.note ? <NotSatiri key={i.id} item={i} /> : <Satir key={i.id} item={i} />))}
         </div>
       )}
+    </>
+  );
+}
+
+export default function WebFis({ items, genelNot }) {
+  const digerleri = (items || []).filter((i) => !i.web);
+  const kisiler = new Map(); // müşterinin gruplaması: kişi → kalemler ('' = gruplanmamış)
+  (items || []).filter((i) => i.web).forEach((i) => {
+    const k = i.web.k || '';
+    if (!kisiler.has(k)) kisiler.set(k, []);
+    kisiler.get(k).push(i);
+  });
+  const icecekler = (items || []).filter((i) => i.web?.t === 'urun' && icecekMi(i));
+  const icecekAdet = icecekler.length;
+  const icecekAdlari = [...icecekler.reduce((m, i) => m.set(i.satisAdi || i.ad, (m.get(i.satisAdi || i.ad) || 0) + 1), new Map())]
+    .map(([ad, n]) => `${n} ${ad}`).join(', ');
+
+  return (
+    <div className="print-items wfis">
+      {icecekAdet > 0 && <div className="wfis-icecek">🥤 SİPARİŞTE İÇECEK VAR ({icecekAdlari})</div>}
+      {genelNot && (
+        <div className="wfis-genel-not"><small>SİPARİŞ NOTU</small>"{genelNot}"</div>
+      )}
+      {kisiSirala(kisiler.keys()).map((k) => (
+        <Fragment key={k}>
+          {k && <div className={k === TEK_KISILIK ? 'wfis-tek' : 'wfis-kisi'}>{k === TEK_KISILIK ? 'TEK KİŞİLİK SİPARİŞ' : k.toLocaleUpperCase('tr-TR')}</div>}
+          <Govde items={kisiler.get(k)} />
+        </Fragment>
+      ))}
       {digerleri.length > 0 && (
         <div className="wfis-kutu">
           <div className="wfis-baslik"><span>Kasada eklenen</span></div>

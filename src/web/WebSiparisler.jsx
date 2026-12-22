@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BellOff, Eye, Check, X, Globe } from 'lucide-react';
-import { kisaAdres, odemeAdi, telGoster } from './webMenu';
+import { kisaAdres, kisiGruplari, odemeAdi, telGoster } from './webMenu';
 import './web.css';
 
 const TL = (n) => `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(Number(n) || 0)} ₺`;
@@ -28,7 +28,10 @@ function Icerik({ s, konum }) {
   return createPortal(
     <div className="web-pop" style={konum}>
       <div className="web-pop-baslik">Web #{s.kod} · {s.musteri?.ad}</div>
-      {(s.kalemler || []).map((k, i) => (
+      {kisiGruplari(s.kalemler).map((g) => (
+        <Fragment key={g.ad}>
+      {g.ad && <div className="web-pop-kisi">{g.ad}</div>}
+      {g.kalemler.map((k, i) => (
         <div key={i} className="web-pop-satir">
           <div className="web-pop-ust">
             <span>{k.adet}× {k.ad}</span>
@@ -42,6 +45,8 @@ function Icerik({ s, konum }) {
           )}
           {k.not && <div className="web-pop-not">Not: {k.not}</div>}
         </div>
+      ))}
+        </Fragment>
       ))}
       {s.not_metni && <div className="web-pop-not">Sipariş notu: {s.not_metni}</div>}
       <div className="web-pop-toplam"><span>Toplam</span><b>{TL(s.toplam)}</b></div>
