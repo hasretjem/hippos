@@ -6,7 +6,7 @@ import MusteriKarti from '../../web/MusteriKarti';
 import FisSablonu from '../../components/FisSablonu';
 import { OTO_YAZDIR_OLAY, yazdirAl, yazdirBekliyor } from '../../web/otoYazdir';
 import useMusteriOzet from '../../web/musteriOzet';
-import { telAnahtar, webMusteriBilgisi } from '../../web/webMenu';
+import { telAnahtar, webMusteriBilgisi, paketSablonu } from '../../web/webMenu';
 import { SALON_TABLES, ALT_TABLES, TABLE_PAIRS, QUICK_SALE, TL, getElapsedMinutes, getColorTier, EKMEK_TURLERI_STOK } from '../../hooks/useHipposData';
 
 // Masa/paket kartlarında tutar küsuratsız gösterilir (menüde 0,50 ₺ gibi kuruşlu ürün yok) —
@@ -515,7 +515,8 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
   function isimKopyala(e, table, note) {
     e.stopPropagation();
     const parca = String(note || '').split(' · ');
-    const metin = (/^WEB #/.test(parca[0] || '') && parca[1] ? parca[1] : note).trim();
+    // Perpa app siparişi: paket şablonu (adres isim ödeme), diğerlerinde notun tamamı
+    const metin = (/^WEB #/.test(parca[0] || '') ? paketSablonu(webMusteriler[table] || webMusteriBilgisi(note)) || parca[1] || note : note).trim();
     if (!metin) return;
     panoyaKopyala(metin).then((ok) => {
       if (!ok) return;

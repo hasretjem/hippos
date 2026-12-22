@@ -952,6 +952,9 @@ export function webMusteriBilgisi(not) {
 
 const ODEME_AD = { nakit: 'Nakit', kart: 'Kredi kartı', pluxee: 'Pluxee', multinet: 'Multinet', edenred: 'Edenred', setcard: 'Setcard', metropol: 'Metropol', tokenflex: 'Tokenflex' };
 export const odemeAdi = (id) => ODEME_AD[id] || id || '';
+// Paket şablonu (kopyala): "A5 497 Hasret Cem Arslan Pos" — adres, isim, ödeme (kredi kartı = Pos)
+export const paketOdemeAdi = (o) => (/kredi kart/i.test(String(o || '')) ? 'Pos' : String(o || '').trim());
+export const paketSablonu = (b) => (b ? [b.adres, b.ad, paketOdemeAdi(b.odeme)].map((x) => String(x || '').trim()).filter(Boolean).join(' ') : '');
 // Kasadaki "WEB #.. · ad · adres · telefon · ödeme · not" paket notunu fiş için ayırır: üst satır (telefonsuz) ve sipariş notu
 export function webNotunuAyir(not) {
   const parcalar = String(not || '').split(' · ');

@@ -157,6 +157,7 @@
 .mk-kompakt .mk-kopyala svg { color: #FFFFFF !important; stroke: #FFFFFF !important; }
 .mk-kompakt .mk-sayi { font-size: 13px; padding: 2px 8px; background: rgba(255, 255, 255, 0.16); color: #FFFFFF !important; }
 .mk-kompakt .mk-sayi.ilk { background: #2E9E5B; }
+.mk-kompakt .mk-odeme-rozet { font-size: 13px; font-weight: 800; padding: 2px 9px; border-radius: 999px; background: #F5B93B; color: #2B2B2B !important; }
 .tb-package-list.ultra-compact .mk-kompakt { display: none; }
 
 /* ---- Satış ekranı üst panel: web müşteri kutusu (krem zemin, sıkışık kalın yazı, sol kenara kaynaşık) ---- */

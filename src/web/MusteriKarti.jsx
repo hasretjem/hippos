@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Copy, Check, Phone, MapPin, User, BookUser } from 'lucide-react';
 import { panoyaKopyala } from '../hooks/useIsMobile';
-import { telAnahtar, telGoster } from './webMenu';
+import { telAnahtar, telGoster, paketSablonu, paketOdemeAdi } from './webMenu';
 import '@fontsource/barlow-condensed/700.css';
 import '@fontsource/barlow-condensed/800.css';
 import './web.css';
@@ -52,6 +52,7 @@ export default function MusteriKarti({ bilgi, ozet, kompakt = false, sure = null
         {bilgi.adres && (
           <span className="mk-parca">{bilgi.adres}<Kopyala metin={bilgi.adres} baslik="Adresi kopyala" /></span>
         )}
+        {bilgi.odeme && <span className="mk-odeme-rozet">{paketOdemeAdi(bilgi.odeme)}</span>}
         {sayi && <span className={`mk-sayi ${sayi.ilk ? 'ilk' : ''}`}>{sayi.yazi}</span>}
         {sure}
       </div>
@@ -96,7 +97,7 @@ export function MusteriKutusu({ bilgi, ozet, cari, cariAc, mobil }) {
         </div>
         <div className="mk-kutu-alt">
           {tel && <span className="mk-parca"><Phone size={15} />{telGoster(tel)}<Kopyala metin={`0${tel}`} baslik="Numarayı kopyala" /></span>}
-          {bilgi.adres && <span className="mk-parca"><MapPin size={15} />{bilgi.adres}<Kopyala metin={bilgi.adres} baslik="Adresi kopyala" /></span>}
+          {bilgi.adres && <span className="mk-parca"><MapPin size={15} />{bilgi.adres}<Kopyala metin={paketSablonu(bilgi) || bilgi.adres} baslik="Adres · isim · ödeme kopyala" /></span>}
         </div>
         {sayi && <div className="mk-kutu-alt2"><span className={`mk-kutu-sayi ${sayi.ilk ? 'ilk' : ''}`}>{sayi.yazi}</span></div>}
       </div>
