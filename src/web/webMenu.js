@@ -951,13 +951,33 @@ export function kisiGruplari(kalemler) {
   return kisiSirala(m.keys()).map((ad) => ({ ad, kalemler: m.get(ad) }));
 }
 
+// Paketçi: kasa kalemlerinden kişi başı tutarlar [{ ad, tutar }]; gruplanmamış / tek kişilik siparişte null
+export function kisiTutarlari(items) {
+  const m = new Map();
+  let ek = 0;
+  (items || []).forEach((i) => {
+    const t = i.note ? 0 : Number(i.fiyat) || 0;
+    const k = i.web?.k;
+    if (k) m.set(k, (m.get(k) || 0) + t);
+    else ek += t;
+  });
+  if (!m.size || [...m.keys()].every((k) => k === TEK_KISILIK)) return null;
+  const l = kisiSirala(m.keys()).map((ad) => ({ ad, tutar: m.get(ad) }));
+  if (ek) l.push({ ad: 'Kasada eklenen', tutar: ek });
+  return l;
+}
+
 export function siparisNotu(s) {
   const m = s.musteri || {};
   return [`WEB #${s.kod}`, m.ad, kisaAdres(m), m.telefon, odemeAdi(s.odeme), s.not_metni].filter(Boolean).join(' · ');
 }
 
 // Adres formatımız: "A5 497" = A Blok, 5. kat, No 497
-export const kisaAdres = (m) => `${m?.blok || ''}${m?.kat ?? ''} ${m?.daire || ''}`.trim();
+// Perpa dışı adres: "PERPA DIŞI: Tabela adı, açık adres" (ayırıcı · ve | adreste kullanılmaz)
+export const DIS_ON = 'PERPA DIŞI: ';
+const disMi = (x) => String(x || '').startsWith(DIS_ON);
+const adresParca = (s) => String(s || '').replace(/[·|\s]+/g, ' ').trim();
+export const kisaAdres = (m) => (m?.dis ? `${DIS_ON}${[adresParca(m.tabela), adresParca(m.adres)].filter(Boolean).join(', ')}` : `${m?.blok || ''}${m?.kat ?? ''} ${m?.daire || ''}`.trim());
 // Eski uzun adres yazımını ("A Blok 5. Kat No 497") kısa formata çevirir
 export const adresKisalt = (metin) => String(metin || '').replace(/\b([AB]) Blok,? (\d{1,2})\. Kat,? No ?(\S*)/g, (_, b, k, d) => `${b}${k} ${d}`.trim());
 // Numaranın son 10 hanesi: 0532…, +90 532…, 532… aynı kişi sayılır
@@ -975,9 +995,10 @@ export function webMusteriBilgisi(not) {
   const sonu = p.findIndex((x, i) => i > 0 && odemeler.includes(x));
   const bas = sonu >= 0 ? p.slice(1, sonu) : p.slice(1);
   const tel = bas.find(telMi) || '';
-  const adres = bas.find(adresMi) || '';
+  const dis = bas.find(disMi) || '';
+  const adres = dis || bas.find(adresMi) || '';
   const ad = bas.find((x) => x !== tel && x !== adres) || '';
-  return { kod: p[0].replace(/^WEB #/, ''), ad: adDuzelt(ad), adres: adres ? adresKisalt(adres) : '', telefon: tel, odeme: sonu >= 0 ? p[sonu] : '' };
+  return { kod: p[0].replace(/^WEB #/, ''), ad: adDuzelt(ad), adres: dis ? dis.slice(DIS_ON.length) : adres ? adresKisalt(adres) : '', telefon: tel, odeme: sonu >= 0 ? p[sonu] : '' };
 }
 
 // Paketin notu: boşalmışsa web siparişinin kalemlerinde saklanan yedek müşteri notu
@@ -996,7 +1017,7 @@ export function webNotunuAyir(not) {
   const oi = parcalar.findIndex((x, i) => i > 0 && odemeler.includes(x));
   const telMi = (x) => /^[\d\s()+-]{10,}$/.test(x.trim());
   const ust = (oi >= 0 ? parcalar.slice(0, oi + 1) : parcalar).filter((x) => !telMi(x));
-  return { ust: adresKisalt(ust.join(' · ')), not: oi >= 0 ? parcalar.slice(oi + 1).join(' · ').trim() : '' };
+  return { ust: ust.map((x) => (disMi(x) ? x : adresKisalt(x))).join(' · '), not: oi >= 0 ? parcalar.slice(oi + 1).join(' · ').trim() : '' };
 }
 
 

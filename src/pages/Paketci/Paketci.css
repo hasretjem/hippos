@@ -230,3 +230,14 @@
 @keyframes pk-uyari-nabiz { 0%, 100% { box-shadow: 0 0 0 0 rgba(233, 79, 55, 0.45); } 50% { box-shadow: 0 0 0 7px rgba(233, 79, 55, 0); } }
 .pk-odeme-tarih-kutu { border: 1px solid #E3DFCF; border-radius: 14px; padding: 12px; background: #FBFAF4; }
 .pk-primary:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* Gruplu web siparişi: kişi başı tutar */
+.pk-kisi-btn {
+  width: 100%; min-height: 50px; margin-top: 14px; border-radius: 14px; border: 2px solid #E94F37; background: #FFF4F1;
+  color: #B3261E !important; font-weight: 800; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.pk-kisi-liste { margin-top: 10px; border: 1px solid #E3D6C6; border-radius: 14px; background: #FFFDF8; padding: 2px 14px; }
+.pk-kisi-satir { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; font-size: 18px; font-weight: 700; color: #1E1E1E !important; }
+.pk-kisi-satir + .pk-kisi-satir { border-top: 1px dashed #E3D6C6; }
+.pk-kisi-satir span { color: #1E1E1E !important; overflow-wrap: anywhere; }
+.pk-kisi-satir b { color: #1E1E1E !important; font-size: 21px; white-space: nowrap; }

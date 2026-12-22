@@ -1,4 +1,4 @@
-import { paketNotu } from '../../web/webMenu';
+import { kisiTutarlari, paketNotu } from '../../web/webMenu';
 import React, { useState, useMemo, useRef } from 'react';
 import './Paketci.css';
 import BosVarPaketci from '../../components/bosvar/BosVarPaketci';
@@ -306,6 +306,8 @@ export default function Paketci({ data }) {
 
 function PaketDetay({ paket, onBack, onAction, paketciAdi, bosvarBildirimleri, submitBosvarBildirim, deleteBosvarBildirim, showToast, tableBosvars, setBosvarTik }) {
   const hasIcecek = paket.items.some((i) => i.kategori === 'İÇECEKLER');
+  const kisiler = kisiTutarlari(paket.items);
+  const [kisiAcik, setKisiAcik] = useState(false);
   return (
     <div className="pk-detail">
       <button className="pk-back-btn" onClick={onBack}><ChevronLeft size={16} /> Listeye dön</button>
@@ -338,6 +340,20 @@ function PaketDetay({ paket, onBack, onAction, paketciAdi, bosvarBildirimleri, s
           <span>TOPLAM</span>
           <span>{TL(paket.tutar)}</span>
         </div>
+        {kisiler && (
+          <>
+            <button type="button" className="pk-kisi-btn" aria-expanded={kisiAcik} onClick={() => setKisiAcik((a) => !a)}>
+              <Users size={18} /> {kisiAcik ? 'Kişi fiyatını gizle' : 'Kişi fiyatı gör'}
+            </button>
+            {kisiAcik && (
+              <div className="pk-kisi-liste">
+                {kisiler.map((k) => (
+                  <div key={k.ad} className="pk-kisi-satir"><span>{k.ad}</span><b>{TL(k.tutar)}</b></div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
       </div>
 
       {paket.hareketler.length > 0 && (

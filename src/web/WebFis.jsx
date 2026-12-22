@@ -111,12 +111,14 @@ function Govde({ items }) {
 
 export default function WebFis({ items, genelNot }) {
   const digerleri = (items || []).filter((i) => !i.web);
+  const tutar = (l) => l.reduce((t, i) => t + (i.note ? 0 : Number(i.fiyat) || 0), 0);
   const kisiler = new Map(); // müşterinin gruplaması: kişi → kalemler ('' = gruplanmamış)
   (items || []).filter((i) => i.web).forEach((i) => {
     const k = i.web.k || '';
     if (!kisiler.has(k)) kisiler.set(k, []);
     kisiler.get(k).push(i);
   });
+  const gruplu = [...kisiler.keys()].some((k) => k && k !== TEK_KISILIK);
   const icecekler = (items || []).filter((i) => i.web?.t === 'urun' && icecekMi(i));
   const icecekAdet = icecekler.length;
   const icecekAdlari = [...icecekler.reduce((m, i) => m.set(i.satisAdi || i.ad, (m.get(i.satisAdi || i.ad) || 0) + 1), new Map())]
@@ -130,13 +132,13 @@ export default function WebFis({ items, genelNot }) {
       )}
       {kisiSirala(kisiler.keys()).map((k) => (
         <Fragment key={k}>
-          {k && <div className={k === TEK_KISILIK ? 'wfis-tek' : 'wfis-kisi'}>{k === TEK_KISILIK ? 'TEK KİŞİLİK SİPARİŞ' : k.toLocaleUpperCase('tr-TR')}</div>}
+          {k && <div className={k === TEK_KISILIK ? 'wfis-tek' : 'wfis-kisi'}>{k === TEK_KISILIK ? 'TEK KİŞİLİK SİPARİŞ' : <><span>{k.toLocaleUpperCase('tr-TR')}</span><span>{TLf(tutar(kisiler.get(k)))}</span></>}</div>}
           <Govde items={kisiler.get(k)} />
         </Fragment>
       ))}
       {digerleri.length > 0 && (
         <div className="wfis-kutu">
-          <div className="wfis-baslik"><span>Kasada eklenen</span></div>
+          <div className="wfis-baslik"><span>Kasada eklenen</span>{gruplu && <span>{TLf(tutar(digerleri))}</span>}</div>
           {digerleri.map((i) => (i.note ? <NotSatiri key={i.id} item={i} /> : <Satir key={i.id} item={i} />))}
         </div>
       )}
