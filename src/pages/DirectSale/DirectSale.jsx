@@ -25,6 +25,7 @@ import { webNotunuAyir, webMusteriBilgisi, telAnahtar } from '../../web/webMenu'
 import { MusteriKutusu } from '../../web/MusteriKarti';
 import { cariAcIste } from '../../utils/cariAc';
 import useMusteriOzet from '../../web/musteriOzet';
+import { mesgulAyarla } from '../../services/surum';
 import { OTO_YAZDIR_OLAY, yazdirAl, yazdirBekliyor } from '../../web/otoYazdir';
 import { ONLINE_KATEGORI, ONLINE_ETIKET, kurus, netDagit, notaSiparisNoEkle, onlineFiyatla, onlineOzet, siparisNoBul } from '../OnlineSiparis/olSatis';
 
@@ -153,6 +154,12 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   useEffect(() => {
     draftItemsRef.current = draftItems;
   }, [draftItems]);
+  // Yarım sepet (gönderilmemiş / ödenmemiş) varken Hippos yeni sürüm için kendini yenilemesin
+  useEffect(() => {
+    const yuklenen = yuklenenRef.current || [];
+    mesgulAyarla('satis', draftItems !== yuklenenRef.current && !(draftItems.length === 0 && yuklenen.length === 0));
+  }, [draftItems]);
+  useEffect(() => () => mesgulAyarla('satis', false), []);
 
   const tableNotesRef = useRef(tableNotes);
   useEffect(() => {

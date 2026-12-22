@@ -1,12 +1,20 @@
 // Web sipariş sitesinin (Perpa Sandviç müşteri sitesi) ayrı Supabase projesine bağlantı.
 // Adres ve "publishable" anahtar herkese açıktır; kasa işlemleri ayrıca kasa anahtarı ister
 // (Vercel ortam değişkeni: VITE_WEB_KASA_ANAHTARI).
+import { surumKontrol } from '../services/surum';
 const WEB_URL = 'https://vbammudduwqspiwxwudn.supabase.co';
 const WEB_KEY = 'sb_publishable_U4oYzn_pN5JSiYdr9-yd7A_-Jqzn2H2';
 export const KASA_ANAHTARI = import.meta.env.VITE_WEB_KASA_ANAHTARI || '';
 export const webAktif = !!KASA_ANAHTARI;
 
+// Siteye menü/ayar YAZAN çağrılar: yazmadan önce Hippos'un sürümüne bakılır. Yeni sürüm canlıya çıkmışsa
+// bu ekran eski koddadır, yeni verinin üstüne yazmaz (17 ve 21 Aralık olayları). Sipariş onay/red etkilenmez.
+const SURUM_KONTROLLU = new Set(['kasa_menu_yayinla', 'kasa_ayar_kaydet']);
+
 async function rpc(ad, govde) {
+  if (SURUM_KONTROLLU.has(ad) && (await surumKontrol(5000))) {
+    throw new Error("Hippos'un yeni sürümü var, kaydedilmedi. Ekran yenilenince tekrar dene.");
+  }
   const r = await fetch(`${WEB_URL}/rest/v1/rpc/${ad}`, {
     method: 'POST',
     headers: { apikey: WEB_KEY, Authorization: `Bearer ${WEB_KEY}`, 'Content-Type': 'application/json' },

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import BaglantiSeridi from './components/BaglantiSeridi';
+import SurumSeridi from './components/SurumSeridi';
 import DirectSale from './pages/DirectSale/DirectSale';
 import Tables from './pages/Tables/Tables';
 import Settings from './pages/Settings/Settings';
@@ -91,10 +92,10 @@ export default function App() {
   }, []);
 
   if (isPaketciRoute) {
-    return <Paketci data={data} />;
+    return <><SurumSeridi /><Paketci data={data} /></>;
   }
   if (isMutfakRoute) {
-    return <MutfakPaneli data={data} />;
+    return <><SurumSeridi /><MutfakPaneli data={data} /></>;
   }
 
   function handleNavigate(page, opts) {
@@ -120,6 +121,7 @@ export default function App() {
   return (
     <>
       <BaglantiSeridi />
+      <SurumSeridi />
       {mobil && <MobilTabloYoneticisi />}
       {activePage === 'pos' && (
         <DirectSale
