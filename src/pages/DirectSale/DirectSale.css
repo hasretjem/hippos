@@ -1182,74 +1182,51 @@
 .ds-pay-grid .cash, .ds-pay-grid .cash * { color: #2b2b06 !important; stroke: #2b2b06; }
 .ds-pay-grid .card, .ds-pay-grid .card * { color: #06303a !important; stroke: #06303a; }
 
+/* Paketçi Bildirimi: seçim şeridiyle (.ds-selection-bar) aynı kırık beyaz zemin, koyu kalın yazı */
 .ds-courier-panel {
-  border-top: 1px solid var(--border-soft);
-  padding: 12px 16px 16px;
+  margin: 8px 16px 14px;
+  padding: 12px 14px;
+  background: #F6F7EB;
+  border-radius: var(--r-card);
   flex-shrink: 1;
   overflow-y: auto;
   min-height: 0;
+  color: #393E41 !important;
 }
 .ds-courier-panel h4 {
-  display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 800;
-  color: var(--danger); margin: 0 0 8px; text-transform: uppercase; letter-spacing: 0.03em;
+  display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 800;
+  color: #E94F37 !important; margin: 0 0 8px;
 }
-.ds-courier-pending {
-  background: var(--panel-2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 10px;
+.ds-courier-pending { padding-bottom: 12px; margin-bottom: 8px; border-bottom: 2px solid #D8D6C4; }
+.ds-courier-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; font-size: 16px; font-weight: 800; color: #393E41 !important; margin-bottom: 6px; }
+.ds-courier-vurgu { font-weight: 900; color: #B53A26 !important; }
+.ds-courier-meta { font-size: 15px; color: #393E41 !important; font-weight: 800; display: flex; align-items: center; gap: 5px; margin-bottom: 6px; }
+.ds-courier-note { font-size: 15px; color: #393E41 !important; font-weight: 800; margin-bottom: 8px; overflow-wrap: anywhere; }
+.ds-courier-foto-link {
+  display: block; width: 100%; height: 44px; margin: 4px 0 10px; border: none; border-radius: 10px; cursor: pointer;
+  background: #393E41; color: #FFFFFF !important; font: inherit; font-size: 16px; font-weight: 800;
 }
-.ds-courier-row { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
-.ds-courier-meta { font-size: 12px; color: var(--ink); font-weight: 800; display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
-.ds-courier-note { font-size: 13px; color: var(--ink); font-weight: 800; font-style: italic; margin-bottom: 8px; }
-.ds-courier-foto-link { display: inline-block; font-size: 12px; color: var(--olive); font-weight: 700; margin-bottom: 8px; }
 .ds-courier-actions { display: flex; gap: 8px; }
 .ds-courier-approve, .ds-courier-reject {
-  flex: 1; height: 38px; border-radius: 10px; border: none; font-weight: 700; font-size: 13px;
+  flex: 1; height: 44px; border-radius: 10px; border: none; font: inherit; font-weight: 800; font-size: 16px; cursor: pointer;
   display: flex; align-items: center; justify-content: center; gap: 5px;
 }
-.ds-courier-approve { background: #74d600; color: var(--ink); }
-.ds-courier-reject { background: var(--danger); color: #F3EEE0; }
-.ds-courier-history { display: flex; flex-direction: column; gap: 6px; max-height: 140px; overflow-y: auto; }
-.ds-courier-history-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--danger); font-weight: 700; flex-wrap: wrap; }
-.ds-courier-reject-note { color: var(--danger); font-style: italic; }
-.ds-courier-tag {
-  font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 999px; flex-shrink: 0;
-}
-.ds-courier-tag.wait, .ds-courier-tag.bekliyor { background: #FDF3D0; color: #B8860B; }
-.ds-courier-tag.onaylandi { background: #CFF5E1; color: var(--olive); }
-.ds-courier-tag.reddedildi { background: #FDE2E2; color: var(--danger); }
+.ds-courier-approve, .ds-courier-approve svg { color: #1c3d00 !important; }
+.ds-courier-approve { background: #74d600; }
+.ds-courier-reject, .ds-courier-reject svg { color: #FFFFFF !important; }
+.ds-courier-reject { background: #B53A26; }
+.ds-courier-history { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; }
+.ds-courier-history-row { display: flex; align-items: center; gap: 6px 8px; padding: 7px 0; font-size: 16px; color: #393E41 !important; font-weight: 800; flex-wrap: wrap; flex-shrink: 0; }
+.ds-courier-history-row + .ds-courier-history-row { border-top: 1px solid #D8D6C4; }
+.ds-courier-reject-note { font-size: 15px; color: #B53A26 !important; }
+.ds-courier-tag { font-size: 14px; font-weight: 800; padding: 3px 10px; border-radius: 999px; flex-shrink: 0; }
+.ds-courier-tag.wait, .ds-courier-tag.bekliyor { background: #FFD75E; color: #3D2C00 !important; }
+.ds-courier-tag.onaylandi { background: #1F6B45; color: #FFFFFF !important; }
+.ds-courier-tag.reddedildi { background: #B53A26; color: #FFFFFF !important; }
 .ds-courier-history-foto {
-  font-size: 10px; font-weight: 700; color: var(--olive); background: var(--olive-soft);
-  border: none; border-radius: 999px; padding: 2px 8px;
+  height: 34px; padding: 0 14px; border: none; border-radius: 9px; cursor: pointer; margin-left: auto;
+  background: #393E41; color: #FFFFFF !important; font: inherit; font-size: 15px; font-weight: 800;
 }
-.ds-photo-modal {
-  position: relative; max-width: min(90vw, 520px); max-height: 85vh;
-  background: #000; border-radius: 16px; overflow: hidden;
-  display: flex; align-items: center; justify-content: center;
-}
-.ds-photo-zoom-container {
-  position: relative; width: 100%; height: 85vh; max-height: 85vh;
-  overflow: hidden; display: flex; align-items: center; justify-content: center;
-  touch-action: none;
-}
-.ds-photo-zoom-container img {
-  max-width: 100%; max-height: 85vh; display: block;
-  transition: transform 0.05s linear;
-  user-select: none;
-}
-.ds-photo-modal .ds-modal-x {
-  position: absolute; top: 10px; right: 10px; z-index: 2;
-  background: rgba(0,0,0,0.55); color: #fff; border-radius: 50%; width: 34px; height: 34px;
-  display: flex; align-items: center; justify-content: center; border: none;
-}
-.ds-photo-zoom-controls {
-  position: absolute; top: 50%; right: 10px; transform: translateY(-50%); z-index: 2;
-  display: flex; flex-direction: column; gap: 8px;
-}
-.ds-photo-zoom-controls button {
-  width: 36px; height: 36px; border-radius: 10px; border: none;
-  background: rgba(0,0,0,0.55); color: #fff;
-  display: flex; align-items: center; justify-content: center; cursor: pointer;
-}
-.ds-photo-zoom-controls button:hover { background: rgba(0,0,0,0.75); }
 .ds-bottom-actions { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; padding: 0 16px 16px; }
 .ds-bottom-actions button {
   display: flex;

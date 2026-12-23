@@ -134,7 +134,7 @@
 
   /* Paketler */
   .tb-packages { width: auto; padding: 10px; overflow: visible; border-radius: 18px; }
-  .tb-packages-header { position: static; }
+  .tb-packages-header { position: static; margin: 0 0 10px; padding: 0 0 4px; }
   .tb-add-package { min-height: 52px; }
   .tb-bosvar-header-btn { min-height: 52px; padding: 0 14px; }
   .tb-card-compact { min-height: 64px; padding: 10px 12px; }
@@ -252,7 +252,7 @@
   }
   .ds-msepet-ode svg { color: #fff !important; }
   .ds-msepet-ode:disabled { opacity: 0.4; }
-  .ds-msepet .ds-courier-panel { flex-shrink: 0; max-height: 34dvh; }
+  .ds-msepet .ds-courier-panel { flex-shrink: 0; max-height: 40dvh; margin: 8px 12px 10px; }
 
   /* Alt şerit: sepeti aç + Ödeme Al */
   .ds-mserit {

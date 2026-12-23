@@ -577,7 +577,7 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
     );
 
     const deliveryTag = sonTeslimat && (
-      <div className={`tb-delivery-tag ${sonTeslimat.durum}`}>
+      <div className={`tb-delivery-tag ${sonTeslimat.durum} ${sonTeslimat.tip === 'teslim_edildi' ? '' : 'kismi'}`}>
         {sonTeslimat.tip === 'teslim_edildi'
           ? sonTeslimat.durum === 'onaylandi' ? '✓ Teslim edildi'
           : sonTeslimat.durum === 'reddedildi' ? '✕ Teslimat reddedildi'
