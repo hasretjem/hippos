@@ -1,0 +1,44 @@
+// Balık Günü (Site Ayarları › Balık Günü) — site ayarları anahtarı 'balik'.
+// Salı "yarın", çarşamba "bugün" banner'ı ve WhatsApp'tan ayırtma formu Perpa sitesinde bu bilgiyle çıkar.
+const temiz = (s) => String(s || '').replace(/\u0307/g, '').replace(/\s+/g, ' ').trim();
+export const BALIK_GUNLERI = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
+export const BALIK_VARSAYILAN = {
+  acik: true, gun: 2, foto: '', saatBas: '11:00', saatSon: '15:00', hafta: null, urunler: null,
+  yarinBaslik: 'Yarın Balık Günü', yarinAlt: 'Taze hamsi, sınırlı sayıda. Ayırtmayı unutmayın!',
+  bugunBaslik: 'Bugün Balık Günü', bugunAlt: 'Taze hamsi, sınırlı sayıda. Mevsim salata dahil.',
+};
+export const balikAyari = (ayarlar = {}) => ({ ...BALIK_VARSAYILAN, ...(ayarlar.balik || {}) });
+export const balikYemekleri = (products = []) => products.filter((p) => p.kategori === 'YEMEKLER' && !p.isAzVariant && Number(p.fiyat) > 0);
+// Hiç seçim yapılmadıysa adında "hamsi" geçen yemekler (önce tava)
+export function balikUrunIdleri(ayar, products) {
+  if (Array.isArray(ayar.urunler)) return ayar.urunler.map(String);
+  return balikYemekleri(products).filter((p) => /hamsi/i.test(temiz(p.ad))).sort((a, b) => Number(/bu[ğg]/i.test(temiz(a.ad))) - Number(/bu[ğg]/i.test(temiz(b.ad)))).slice(0, 4).map((p) => String(p.id));
+}
+// Siteye giden hâli: yemeklerin adı ve fiyatı kasadaki güncel bilgiden (o gün menüde olmasa bile salı günü görünsün)
+export function balikYayini(ayarlar, products) {
+  const a = balikAyari(ayarlar);
+  const byId = new Map(products.map((p) => [String(p.id), p]));
+  return {
+    ...a,
+    urunler: balikUrunIdleri(a, products).map((id) => byId.get(id)).filter(Boolean).map((p) => ({
+      key: `p:${p.id}`, ad: temiz(p.ad), fiyat: Number(p.fiyat) || 0, foto: ayarlar[`p:${p.id}`]?.foto || null,
+    })),
+  };
+}
+// Sıradaki balık gününün tarihi (bugünse bugün), 'YYYY-MM-DD', İstanbul'a göre
+export function siradakiBalikGunu(gun, simdi = new Date()) {
+  const bugun = simdi.toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
+  const d = new Date(`${bugun}T12:00:00Z`);
+  const bugunGun = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() + ((Number(gun) - bugunGun + 7) % 7));
+  return d.toISOString().slice(0, 10);
+}
+// 'acik' | 'dolu' | 'yok' | 'kapali' — dolu / yok sadece o tarihteki balık günü içindir, sonra kendiliğinden açılır
+export function balikHali(a, simdi = new Date()) {
+  if (a.acik === false) return 'kapali';
+  return a.hafta?.tarih === siradakiBalikGunu(a.gun, simdi) ? a.hafta.durum : 'acik';
+}
+export function balikHaliYaz(a, hal, simdi = new Date()) {
+  if (hal === 'kapali') return { ...a, acik: false, hafta: null };
+  return { ...a, acik: true, hafta: hal === 'acik' ? null : { tarih: siradakiBalikGunu(a.gun, simdi), durum: hal } };
+}

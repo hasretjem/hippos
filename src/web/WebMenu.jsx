@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import YapVideoDuzenle from './YapVideoDuzenle';
 import SalataAyarlari from './SalataAyarlari';
 import EkmekKartlari from './EkmekKartlari';
+import BalikGunu from './BalikGunu';
 import { AlertTriangle, ArrowLeft, ArrowUpNarrowWide, ListTree, Eye, EyeOff, Image as ImageIcon, Plus, Settings2, Upload, X } from 'lucide-react';
 import '../pages/Muhasebe2/Muhasebe2.css';
 import './webMenu.css';
@@ -214,6 +215,7 @@ export default function WebMenu({ data, onNavigate }) {
           <li><span className="etk etk-site">Sadece site</span> Buradaki her şey sadece Perpa Sandviç sitesini değiştirir. Kasadaki ad, fiyat ve satış etkilenmez.</li>
           <li><b>Ürünün adı, fiyatı, açık/kapalı:</b> <button type="button" className="pr-link" onClick={() => onNavigate('products')}>Menü Düzenleme</button> sayfasında (kasa + site). Bir ürünün sitedeki ayarlarını orada her ürünün altındaki “Sitede…” düğmesinden de açabilirsin.</li>
           <li><b>Site ayarları (dişli düğme):</b> sipariş alımı açık/kapalı, saatler, ödeme yolları, ana sayfada saate göre öne çıkan kategori, banner ve duyuru.</li>
+          <li><b>Balık Günü:</b> sitedeki banner ve ayırtma formu. O hafta balık yoksa “Bu hafta balık yok”a bas, haftaya kendiliğinden açılır.</li>
           <li><b>Kategori kutuları:</b> dokununca ana sayfa kartının fotoğrafı ve alt başlığı; ⋮⋮ tutamaktan sürükleyince sitedeki kategori sırası.</li>
           <li><b>Hippos'tan otomatik al:</b> açıkken o Hippos kategorisindeki ürünler siteye kendiliğinden gelir; kapalıysa sadece “Hippos'tan ürün ekle” ile seçtiklerin görünür.</li>
           <li><b>Alt kategoriler:</b> sitedeki alt başlıkları ekle, adlandır, sil. Ürünün alt kategorisini satırındaki açılır listeden seçersin.</li>
@@ -248,6 +250,8 @@ export default function WebMenu({ data, onNavigate }) {
         <button className="wm-kucuk-btn" onClick={async () => { await web.ayarlariYenile(); setSiteAcik(true); }}><Settings2 size={16} /> Site ayarları</button>
         {!site.siparisAcik && <span className="wm-rozet-kirmizi">Sipariş alımı KAPALI</span>}
       </div>
+
+      <BalikGunu ayarlar={ayarlar} products={products} fotoAdres={fotoAdres} kaydet={(v) => kaydet('balik', v)} />
 
       <section className="wm-bolum">
         <h2>Kategoriler</h2>

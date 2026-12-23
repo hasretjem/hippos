@@ -189,3 +189,19 @@
 .wm-emojiler { display: flex; flex-wrap: wrap; gap: 4px; margin: -2px 0 4px; }
 .wm-emojiler button { width: 36px; height: 36px; border-radius: 8px; border: 1.5px solid #E5DED5; background: #fff; font-size: 18px; line-height: 1; cursor: pointer; color: #2B2B2B !important; }
 .wm-emojiler button:hover { background: #FDF2F2; border-color: #9E2A2B; }
+
+/* Balık Günü kutusu */
+.bgn-haller { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.bgn-hal { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 64px; padding: 10px 14px; border: 2px solid #D8CFC4; border-radius: 12px; background: #fff; text-align: left; cursor: pointer; }
+.bgn-hal b { font-size: 17px; color: #2B2B2B !important; }
+.bgn-hal small { font-size: 13px; color: #6B6B6B !important; }
+.bgn-hal.on { border-color: #9E2A2B; background: #9E2A2B; }
+.bgn-hal.on.acik { border-color: #1B5238; background: #1B5238; }
+.bgn-hal.on b, .bgn-hal.on small { color: #fff !important; }
+.bgn-hal:disabled { cursor: wait; }
+.bgn-hata { margin: 6px 0 0; font-weight: 700; font-size: 15px; color: #9E2A2B !important; }
+.bgn-foto { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; }
+.wm-pencere .bgn-yukle { flex-direction: row; align-items: center; align-self: flex-start; }
+.bgn-saat { display: flex; align-items: center; gap: 8px; }
+.bgn-saat span { color: #393E41 !important; }
+.bgn-yemekler { display: flex; flex-wrap: wrap; gap: 6px; }
