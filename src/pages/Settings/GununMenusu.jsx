@@ -1,4 +1,5 @@
 import React, { useState, useRef, useMemo } from 'react';
+import { urunAdetMi } from '../../web/webMenu';
 import './GununMenusu.css';
 import sablonUrl from '../../assets/gunun-menusu-sablon.png';
 import { X, Plus, Search, Download, Image as ImageIcon, AlertTriangle } from 'lucide-react';
@@ -47,14 +48,14 @@ function turkishTitleCase(raw) {
     .join(' ');
 }
 
-function formatPrice(fiyat, azPorsiyon) {
+function formatPrice(fiyat, adet) {
   const sayi = Math.round(fiyat);
-  return azPorsiyon ? `${sayi} TL` : `${sayi} TL/ADET`;
+  return adet ? `${sayi} TL/ADET` : `${sayi} TL`;
 }
 
 // İki ürünün aynı slota girmesi için fiyat ve format ikisi de eşit olmalı.
 function birlesebilirMi(a, b) {
-  return Math.round(a.fiyat) === Math.round(b.fiyat) && !!a.azPorsiyon === !!b.azPorsiyon;
+  return Math.round(a.fiyat) === Math.round(b.fiyat) && !!a.adet === !!b.adet;
 }
 
 // İlk max ürünü tekli slotlara koy.
@@ -160,7 +161,7 @@ async function renderMenuCanvas({ tarihText, corbaSlots, anaSlots, yardimciSlots
 
   // Bir slot çizer: tek ürünse normal, çiftse "Ad1 / Ad2" sol, fiyat sağ.
   function drawSlot(slot, x, y, priceRightX) {
-    const price = formatPrice(slot[0].fiyat, slot[0].azPorsiyon);
+    const price = formatPrice(slot[0].fiyat, slot[0].adet);
     const nameRaw = slot.length === 2
       ? `${turkishTitleCase(slot[0].gorunumAdi || slot[0].ad)} / ${turkishTitleCase(slot[1].gorunumAdi || slot[1].ad)}`
       : turkishTitleCase(slot[0].gorunumAdi || slot[0].ad);
@@ -227,7 +228,13 @@ function initialSlotsFor(products, sectionKey) {
 }
 
 export default function GununMenusu({ data, onClose }) {
-  const { products } = data;
+  // "TL/ADET" yazısı Menü penceresindeki Porsiyon | Adet seçimine bakar (Perpa sitesiyle aynı kayıt).
+  // Az porsiyonu olan yemek adet değildir. Site ayarları okunamadıysa ya da ürün yemek değilse eski kural: az porsiyonu yoksa adet.
+  const siteAyar = data.web?.ayarlar;
+  const products = useMemo(() => {
+    const okundu = !!siteAyar && Object.keys(siteAyar).length > 0;
+    return data.products.map((p) => ({ ...p, adet: !p.azPorsiyon && (!okundu || p.kategori !== 'YEMEKLER' || urunAdetMi(siteAyar, p)) }));
+  }, [data.products, siteAyar]);
 
   const [tarihText, setTarihText] = useState(todayTr());
 
@@ -288,7 +295,7 @@ export default function GununMenusu({ data, onClose }) {
     if (!pickerFor) return;
     const { section, slotIdx, pozisyon } = pickerFor;
     const max = SECTIONS[section].max;
-    const urun = { id: product.id, ad: product.ad, gorunumAdi: product.satisAdi || product.ad, fiyat: product.fiyat, azPorsiyon: product.azPorsiyon, gununMenusuSira: product.gununMenusuSira };
+    const urun = { id: product.id, ad: product.ad, gorunumAdi: product.satisAdi || product.ad, fiyat: product.fiyat, azPorsiyon: product.azPorsiyon, adet: product.adet, gununMenusuSira: product.gununMenusuSira };
 
     sectionSetters[section]((prev) => {
       let next = [...prev];
@@ -430,7 +437,7 @@ export default function GununMenusu({ data, onClose }) {
                             </>
                           )}
                         </div>
-                        <span className="gm-adet-badge">{formatPrice(slot[0].fiyat, slot[0].azPorsiyon)}</span>
+                        <span className="gm-adet-badge">{formatPrice(slot[0].fiyat, slot[0].adet)}</span>
                         {/* Slotu tamamen kaldır */}
                         <button className="gm-item-remove" onClick={() => removeSlot(key, slotIdx)}><X size={13} /></button>
                       </div>
@@ -494,7 +501,7 @@ export default function GununMenusu({ data, onClose }) {
               {pickerResults.map((p) => (
                 <button key={p.id} className="gm-picker-item" onClick={() => addItem(p)}>
                   <span>{turkishTitleCase(p.ad)}</span>
-                  <span className="gm-picker-price">{formatPrice(p.fiyat, p.azPorsiyon)}</span>
+                  <span className="gm-picker-price">{formatPrice(p.fiyat, p.adet)}</span>
                 </button>
               ))}
               {pickerResults.length === 0 && <p className="gm-empty">Ürün bulunamadı.</p>}

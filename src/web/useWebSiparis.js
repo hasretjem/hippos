@@ -110,6 +110,21 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', gorunur); window.removeEventListener('focus', gorunur); };
   }, [calis, ayarlariEsitle]);
 
+  // Tek ürünün site ayarında sadece verilen alanları değiştirir (ör. { adet: true }); fotoğraf, yazı gibi diğerleri kalır.
+  // Önce sunucudan taze okunur: başka kasada az önce yapılan değişiklik ezilmez. Yazmalar sıraya girer.
+  const urunAyarSirasi = useRef(Promise.resolve());
+  const urunAyarYaz = useCallback((key, patch) => {
+    const is = urunAyarSirasi.current.catch(() => {}).then(async () => {
+      const taze = await webAyarlar();
+      if (!taze || typeof taze !== 'object') throw new Error('Site ayarları okunamadı');
+      const yeni = Object.fromEntries(Object.entries({ ...(taze[key] || {}), ...patch }).filter(([, v]) => v !== '' && v != null));
+      await webAyarKaydet(key, yeni);
+      setAyarlar((a) => ({ ...(a || taze), [key]: yeni }));
+    });
+    urunAyarSirasi.current = is;
+    return is;
+  }, []);
+
   // ---- Tükendi (sadece Perpa Sandviç sitesi; kasada satış serbest). Sabah kendiliğinden açılır. ----
   // dk verilirse süreli tükendi (ekmekler): o kadar dakika sonra sitede kendiliğinden açılır. dk === 0: süreyi kaldır.
   // Soğuk Sandviç malzemesi Büyük/Küçük tarafta ayrı ürün: birinde tükendi yapınca eşi de aynı olur (ekmekler hariç)
@@ -417,6 +432,7 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
     menu,
     ayarlar: ayarlar || {},
     ayarlariYenile,
+    urunAyarYaz,
     tukendi,
     tukendiDegis,
     tukendiSureVer,

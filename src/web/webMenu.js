@@ -19,6 +19,13 @@ const buyukMu = (alt) => /büyük/i.test(alt || '');
 export const noktaTemizle = (s) => String(s || '').replace(/\u0307/g, '').replace(/\s+/g, ' ').trim();
 
 // Kasadaki ürünün web'de hangi kategoride görüneceği (varsayılan eşleme)
+// Ürün adetle mi satılır? Kayıt: site ayarları `p:<id>`.adet (Menü penceresi ve Menü Düzenleme aynı kaydı yazar).
+// Hiç seçilmediyse kasadaki adın sonundaki "ADET" sayılır. Günün Menüsü görseli de buna bakar.
+export function urunAdetMi(ayarlar, p) {
+  const ay = ayarlar?.[`p:${p?.id}`] || {};
+  return ay.adet != null ? !!ay.adet : /\sADET$/i.test(String(p?.satisAdi || p?.ad || '').trim());
+}
+
 export function varsayilanYer(p) {
   const k = p.kategori;
   const a = p.altKategori || '';
@@ -645,7 +652,7 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null, stok = {}) {
       key,
       // Kasadaki adın sonundaki "ADET" sitede yazmaz; o ürün adetle satılır sayılır (Site Ayarları'ndan değiştirilebilir)
       ad: ay.ad || (es ? es.ad : noktaTemizle(p.satisAdi || p.ad).replace(/\s+ADET$/i, '')),
-      adet: ay.adet != null ? !!ay.adet : /\sADET$/i.test(String(p.satisAdi || p.ad || '').trim()),
+      adet: urunAdetMi(ayarlar, p),
       fiyat,
       ...(es ? { porsiyonlar: [
         { key: 'kucuk', ad: 'Küçük boy', fiyat: Number(es.kucuk.fiyat) || 0 },
