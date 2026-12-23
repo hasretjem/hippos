@@ -18,14 +18,14 @@ export function balikUrunIdleri(ayar, products) {
   if (Array.isArray(ayar.urunler)) return ayar.urunler.map(String);
   return balikYemekleri(products).filter((p) => /hamsi/i.test(temiz(p.ad))).sort((a, b) => Number(/bu[ğg]/i.test(temiz(a.ad))) - Number(/bu[ğg]/i.test(temiz(b.ad)))).slice(0, 4).map((p) => String(p.id));
 }
-// Siteye giden hâli: yemeklerin adı ve fiyatı kasadaki güncel bilgiden (o gün menüde olmasa bile salı günü görünsün)
+// Siteye giden hâli: ad sitedeki menüyle aynı (Menü Düzenleme'deki site adı, yoksa kasadaki ad), fiyat kasadaki güncel fiyat (o gün menüde olmasa bile salı günü görünsün)
 export function balikYayini(ayarlar, products) {
   const a = balikAyari(ayarlar);
   const byId = new Map(products.map((p) => [String(p.id), p]));
   return {
     ...a,
     urunler: balikUrunIdleri(a, products).map((id) => byId.get(id)).filter(Boolean).map((p) => ({
-      key: `p:${p.id}`, ad: temiz(p.ad), fiyat: Number(p.fiyat) || 0, foto: ayarlar[`p:${p.id}`]?.foto || null,
+      key: `p:${p.id}`, ad: ayarlar[`p:${p.id}`]?.ad || temiz(p.satisAdi || p.ad).replace(/\s+ADET$/i, ''), fiyat: Number(p.fiyat) || 0, foto: ayarlar[`p:${p.id}`]?.foto || null,
     })),
   };
 }
