@@ -754,12 +754,13 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null, stok = {}) {
     soslar: salataAy.soslar.filter((x) => !x.gizli).map(({ gizli, urunId, ...x }) => ({ ...x, ...(urunId != null ? { ucretli: true, ...salataUrun({ urunId }) } : {}) })),
     // Bugünkü sıcak yemeklerden salatada gösterilecekler (tikli olanlar, tiklenmemişse varsayılan kural)
     menuden: urunler.filter((u) => u.kat === 'sicak').map((u) => {
-      const k = salataAy.menuden[String(u.key).replace(/^p:/, '')] || {};
+      const k0 = salataAy.menuden[String(u.key).replace(/^p:/, '')] || {};
       const v = menudenVarsayilan(u.ad, u.alt, u.azFiyat);
-      const goster = k.goster ?? v.goster;
+      const goster = k0.goster ?? v.goster;
       if (!goster) return null;
+      const adetli = k0.adetli ?? v.adetli;
+      const k = eskiYigin({ ...k0, adetli }) ? { ...k0, kenar: null, kenarBoy: null } : k0;
       const g = (a) => k[a] || v[a];
-      const adetli = k.adetli ?? v.adetli;
       return { urunKey: u.key, adetli, ...(g('secim') ? { secim: g('secim') } : {}), ...(g('kat') ? { kat: g('kat') } : {}), ...(g('kenar') ? { kenar: g('kenar'), kenarBoy: k.kenar ? (k.kenarBoy || v.kenarBoy || (adetli ? 34 : 46)) : v.kenarBoy } : {}) };
     }).filter(Boolean),
   };
@@ -1205,9 +1206,13 @@ const MENUDEN_GORSEL = [
   [/f[ıi]r[ıi]n.*tavuk|pirzola/i, { secim: '/salata/secim-menu-firin-tavuk.webp?v=1', kenar: '/salata/menu-firin-tavuk-1.webp?v=1', kenarBoy: 34 }],
   [/[şs]i?n[ıi]t[sz]el|schn[ıi]tzel/i, { secim: '/salata/secim-menu-sinitsel.webp?v=1', kenar: '/salata/menu-sinitsel-1.webp?v=1', kenarBoy: 42 }],
   [/ev k[öo]fte/i, { secim: '/salata/secim-menu-ev-koftesi.webp?v=1', kenar: '/salata/kofte-6-dilim.webp?v=7', kenarBoy: 38 }],
-  // Az porsiyonlu (adetsiz) yemek: kasenin köşesine dökülmüş tek yığın
-  [/pancar/i, { secim: '/salata/secim-menu-pancar.webp?v=1', kenar: '/salata/menu-pancar.webp?v=1', kenarBoy: 46 }],
+  // Az porsiyonlu (adetsiz) zeytinyağlı: kasenin ortasına dökülmüş tam kat (ton balığı gibi), sosların altında
+  [/pancar/i, { secim: '/salata/secim-menu-pancar.webp?v=1', kat: '/salata/menu-kat-pancar.webp?v=1' }],
+  [/br[üu]ksel/i, { kat: '/salata/menu-kat-bruksel.webp?v=1' }],
+  [/mercimek/i, { kat: '/salata/menu-kat-mercimek.webp?v=1' }],
 ];
+// Eski sürümün porsiyonlu yemeğe kaydettiği hazır köşe yığını (/salata/menu-…): artık dökülmüş kat geçer
+export const eskiYigin = (k) => !k?.adetli && !k?.kat && String(k?.kenar || '').startsWith('/salata/menu-');
 const menudenGorsel = (ad) => (MENUDEN_GORSEL.find(([r]) => r.test(ad || '')) || [null, {}])[1];
 // Kayıtlı Salata Ayarları (yoksa bugünkü liste)
 export function salataAyari(ayarlar = {}) {

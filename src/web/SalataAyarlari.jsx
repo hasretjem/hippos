@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Eye, EyeOff, Image as ImageIcon, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { fotoYukle } from './webApi';
-import { SALATA_VARSAYILAN, hazirSalataVarsayilanFoto, menudenVarsayilan, salataAyari, varsayilanYer } from './webMenu';
+import { SALATA_VARSAYILAN, eskiYigin, hazirSalataVarsayilanFoto, menudenVarsayilan, salataAyari, varsayilanYer } from './webMenu';
 import './SalataAyarlari.css';
 
 // Site Ayarları › Kendi Salatanı Yap: sitedeki salata ekranının malzemeleri ve fotoğrafları.
@@ -90,7 +90,7 @@ export default function SalataAyarlari({ ayarlar, products, menu, adres, kaydet 
     setDurum('');
     try {
       const yol = await fotoYukle(f, alan === 'secim' ? 768 : 1024);
-      yemekDegis(id, v, alan === 'kenar' ? { kenar: yol, kat: null } : { [alan]: yol });
+      yemekDegis(id, v, alan === 'kenar' ? { kenar: yol, kat: null } : alan === 'kat' ? { kat: yol, kenar: null } : { [alan]: yol });
     } catch (err) {
       setDurum(err.message || 'Fotoğraf yüklenemedi');
     } finally {
@@ -190,7 +190,8 @@ export default function SalataAyarlari({ ayarlar, products, menu, adres, kaydet 
           <input className="sa-ara" placeholder="Yemek ara…" value={ara} onChange={(e) => setAra(e.target.value)} />
         </div>
         {yemekler.filter(({ p, bugun }) => (!sadeceBugun || bugun) && (!ara.trim() || String(p.ad).toLocaleLowerCase('tr-TR').includes(ara.trim().toLocaleLowerCase('tr-TR')))).map(({ p, bugun, azFiyat, v }) => {
-          const k = { ...v, ...(a.menuden[p.id] || {}) };
+          const k0 = { ...v, ...(a.menuden[p.id] || {}) };
+          const k = eskiYigin(k0) || (!k0.adetli && k0.kat) ? { ...k0, kenar: null } : k0;
           const fiyatYazi = k.adetli ? `${Number(p.fiyat)} ₺ / adet` : azFiyat ? `az porsiyon ${azFiyat} ₺` : `${Number(p.fiyat)} ₺`;
           const Yf = ({ alan, src, etiket, yuvarlak }) => (
             <label className={`sa-foto ${yuvarlak ? 'yuvarlak' : ''}`} title={etiket}>
@@ -209,7 +210,9 @@ export default function SalataAyarlari({ ayarlar, products, menu, adres, kaydet 
                 {k.goster && <label className="sa-kutu"><input type="checkbox" checked={!!k.adetli} onChange={(e) => yemekDegis(p.id, v, { adetli: e.target.checked })} /> Adetle satılır</label>}
               </div>
               {k.goster && <Yf alan="secim" src={k.secim || ayarlar[`p:${p.id}`]?.foto} etiket="Seçim" yuvarlak />}
-              {k.goster && <Yf alan="kenar" src={k.kenar || k.kat} etiket={k.adetli ? 'Kasede 1 adet' : 'Kasede yığın'} />}
+              {k.goster && (k.adetli
+                ? <Yf alan="kenar" src={k.kenar} etiket="Kasede 1 adet" />
+                : <Yf alan="kat" src={k.kat || k.kenar} etiket="Kasede kat" />)}
             </div>
           );
         })}
