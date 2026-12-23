@@ -136,4 +136,3 @@
 .tb-hm { align-self: stretch; height: auto; min-height: 40px; padding: 0 14px; font-size: 15px; }
 @media (max-width: 700px) { .tb-hm span, .ds-hm span { display: none; } .tb-hm { padding: 0 10px; } }
 .hm-sure { height: 34px; padding: 0 6px; border-radius: 8px; border: 1.5px solid #C8102E; background: #fff; color: #C8102E !important; font-weight: 700; font-size: 13px; }
-.hm-tk-etiket { color: #C8102E !important; }
