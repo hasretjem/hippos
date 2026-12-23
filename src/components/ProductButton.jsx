@@ -160,7 +160,7 @@ function ProductButton({ product, category, isFav, onAdd, pairPosition, pairColo
   // Ekmeklerde basılı tutunca seçenek penceresi (süre / süresiz / kaldır), diğerlerinde doğrudan tükendi
   const bt = useBasiliTut(onSure ? () => setSureAcik(true) : onTukendi ? () => onTukendi(product) : null);
   const tikla = () => { if (bt.tiklamayiYut()) return; onAdd(product); };
-  const ekSinif = `${bt.basili ? 'pb-basili' : ''} ${tukendi ? 'pb-tukendi' : ''}`;
+  const ekSinif = `${bt.basili ? 'pb-basili' : ''} ${tukendi ? 'pb-tukendi' : ''} ${tukendi || stokKalan != null ? 'pb-rozetli' : ''}`;
   const style = resolveButtonStyle(product, category);
   const isSvgIcon = typeof style.icon === 'string' && style.icon.endsWith('.svg');
   const svgMarkup = useSvgIcon(isSvgIcon ? style.icon : null);
