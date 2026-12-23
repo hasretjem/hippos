@@ -1,12 +1,16 @@
 // Balık Günü (Site Ayarları › Balık Günü) — site ayarları anahtarı 'balik'.
-// Salı "yarın", çarşamba "bugün" banner'ı ve WhatsApp'tan ayırtma formu Perpa sitesinde bu bilgiyle çıkar.
+// Perpa sitesinde: bir gün önce "yarın" (WhatsApp'tan ayırtma sadece o gün), o gün "bugün", kalan günler "her çarşamba".
 const temiz = (s) => String(s || '').replace(/\u0307/g, '').replace(/\s+/g, ' ').trim();
 export const BALIK_GUNLERI = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
 export const BALIK_VARSAYILAN = {
-  acik: true, gun: 2, foto: '', saatBas: '11:00', saatSon: '15:00', hafta: null, urunler: null,
+  acik: true, gun: 2, foto: '', saatBas: '11:00', saatSon: '15:30', hafta: null, urunler: null,
+  herBaslik: 'Her Çarşamba Balık Günü', herAlt: 'Taze hamsi var, çarşambaya söz vermeyin!',
   yarinBaslik: 'Yarın Balık Günü', yarinAlt: 'Taze hamsi, sınırlı sayıda. Ayırtmayı unutmayın!',
   bugunBaslik: 'Bugün Balık Günü', bugunAlt: 'Taze hamsi, sınırlı sayıda. Mevsim salata dahil.',
 };
+// Grup siparişi banner'ı — anahtar 'grupBanner' (açık/kapalı: Site ayarları › bannerGrup)
+export const GRUP_VARSAYILAN = { foto: '', baslik: 'Ofisçe mi yiyorsunuz?', alt: 'Kim ne yiyecek seçin, herkesinkini ayrı koyalım.' };
+export const grupAyari = (ayarlar = {}) => ({ ...GRUP_VARSAYILAN, ...(ayarlar.grupBanner || {}) });
 export const balikAyari = (ayarlar = {}) => ({ ...BALIK_VARSAYILAN, ...(ayarlar.balik || {}) });
 export const balikYemekleri = (products = []) => products.filter((p) => p.kategori === 'YEMEKLER' && !p.isAzVariant && Number(p.fiyat) > 0);
 // Hiç seçim yapılmadıysa adında "hamsi" geçen yemekler (önce tava)

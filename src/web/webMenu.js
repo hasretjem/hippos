@@ -1,4 +1,4 @@
-import { balikYayini } from './balikAyar.js';
+import { balikYayini, grupAyari } from './balikAyar.js';
 // Hippos ürünlerinden web sitesinin menüsünü (tek JSON) üretir. Saf fonksiyonlar — test edilebilir.
 // Ürün başına ayarlar (gizle, fotoğraf, içerik, malzeme hapları, yanına iyi gider, kategori değiştirme)
 // "Web Menü" sayfasından girilir ve web_urun_ayar'da tutulur; anahtar 'p:<ürün id>'.
@@ -765,7 +765,7 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null, stok = {}) {
       return { urunKey: u.key, adetli, ...(g('secim') ? { secim: g('secim') } : {}), ...(g('kat') ? { kat: g('kat') } : {}), ...(g('kenar') ? { kenar: g('kenar'), kenarBoy: k.kenar ? (k.kenarBoy || v.kenarBoy || (adetli ? 34 : 46)) : v.kenarBoy } : {}) };
     }).filter(Boolean),
   };
-  return { surum: MENU_SURUMU, kategoriler, urunler, byo, ekmekKartlari: ekmekKartlariOlustur(byo, ayarlar), tabak, site: { ...siteAyari(ayarlar), balik: balikYayini(ayarlar, products) }, mutfakTarihi: ayarlar.mutfak?.tarih || null, yapKartlari: yapKartlari(ayarlar), salata };
+  return { surum: MENU_SURUMU, kategoriler, urunler, byo, ekmekKartlari: ekmekKartlariOlustur(byo, ayarlar), tabak, site: { ...siteAyari(ayarlar), balik: balikYayini(ayarlar, products), grup: grupAyari(ayarlar) }, mutfakTarihi: ayarlar.mutfak?.tarih || null, yapKartlari: yapKartlari(ayarlar), salata };
 }
 
 // ---- Onaylanan web siparişini kasa kalemlerine çevirir (fiyatlar kasadaki güncel fiyattan) ----
