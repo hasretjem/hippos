@@ -5,7 +5,7 @@
 import { Fragment } from 'react';
 import '@fontsource/archivo-black/400.css';
 import { TEK_KISILIK, kisiSirala } from './webMenu';
-import { FisSatir, KUTU_GENISLIK, isaretSutunu } from '../components/FisSatir';
+import { FIS_GENISLIK, FisSatir, KUTU_GENISLIK, isaretSutunu, tekSatir } from '../components/FisSatir';
 
 const TLf = (n) => `${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n) || 0)} ₺`;
 const notMetni = (ad) => String(ad || '').replace(/^Not:\s*/, '');
@@ -75,6 +75,10 @@ export function tezgahOf(kalemler) {
   return 'diger';
 }
 
+// Salataya eklenen günün yemeği (köfte, şinitzel…): salata kutusunda fiyatıyla durur, ama fiş önce yemek tezgahına
+// gittiği için orada da fiyatsız "1× Ev Köftesi → salataya" satırı çıkar. Ad kasadaki addır ("Az …" görünsün).
+const salatayaMetni = (ad, n) => `${n}× ${ad} → salataya`;
+
 // Bir kişinin (ya da gruplanmamış siparişin tamamının) bölümleri
 function Govde({ items }) {
   const gruplar = new Map(); // s → bu web kalemine ait kasa kalemleri
@@ -84,9 +88,11 @@ function Govde({ items }) {
   });
   // Bölüm içinde müşterinin sırası korunur; ardışık düz ürünler tek listede, sandviç/tabak/salata her adet ayrı kutuda
   const bolumler = new Map();
+  const salataya = new Map(); // yemek adı → adet
   [...gruplar.values()].sort((a, b) => a[0].web.s - b[0].web.s).forEach((g) => {
     const tz = tezgahOf(g);
     if (!bolumler.has(tz)) bolumler.set(tz, []);
+    if (tz === 'salata') g.forEach((i) => { if (!i.note && i.kategori === 'YEMEKLER') salataya.set(i.ad, (salataya.get(i.ad) || 0) + 1); });
     const bloklar = bolumler.get(tz);
     const t = g[0].web.t;
     if (t === 'urun') {
@@ -100,10 +106,16 @@ function Govde({ items }) {
     adetler.forEach((liste) => bloklar.push({ tur: 'kutu', baslik: liste[0].web.b, items: liste, salata: t === 'salata' }));
   });
 
+  if (salataya.size) {
+    if (!bolumler.has('yemek')) bolumler.set('yemek', []);
+    bolumler.get('yemek').push({ tur: 'salataya', satirlar: [...salataya].map(([ad, n]) => salatayaMetni(ad, n)) });
+  }
+
   return TEZGAHLAR.filter((tz) => bolumler.has(tz.id)).map((tz) => (
     <div className="wfis-bolum" key={tz.id}>
       <div className="wfis-tezgah">{tz.emoji && <span className="wfis-emoji"><i>{tz.emoji}</i></span>}<b>{tz.ad}</b></div>
       {bolumler.get(tz.id).map((b, bi) => {
+        if (b.tur === 'salataya') return b.satirlar.map((m) => <div className="wfis-salataya" key={m}><span style={tekSatir(m, FIS_GENISLIK, { kalin: 800 }) || undefined}>{m}</span></div>);
         if (b.tur === 'liste') {
           return (
             <div className="wfis-liste" key={bi}>

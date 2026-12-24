@@ -1481,6 +1481,7 @@
   .wfis-emoji i { font-style: normal; font-size: 17px; line-height: 1; display: block; }
   .wfis-tezgah b { flex: 1; display: flex; align-items: center; background: #000 !important; font-family: "Archivo Black", "Arial Black", Arial, sans-serif; font-weight: 400; font-size: 15px; line-height: 1; letter-spacing: .05em; padding: 0 9px; }
   #print-receipt .wfis-tezgah b { color: #fff !important; }
+  .wfis-salataya { font-weight: 800; }
   .wfis-bolum .wfis-kutu:last-child { margin-bottom: 0; }
   .wfis-kutu { border: 2px solid #000; border-radius: 4px; padding: 3px 4px 4px; margin-bottom: 6px; }
   .wfis-baslik span:last-child { white-space: nowrap; flex-shrink: 0; }
