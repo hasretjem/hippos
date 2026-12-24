@@ -3,9 +3,10 @@
 // Fiş 72 mm; buradaki ölçüler DirectSale.css'teki yazdırma stilleriyle aynı olmalı.
 const FONT = '"SF Mono", monospace';
 export const FIS_GENISLIK = 272; // 72 mm
-export const KUTU_GENISLIK = 256; // 2 px çerçeve + 6 px iç boşluk (iki yanda)
+export const KUTU_GENISLIK = 260; // 2 px çerçeve + 4 px iç boşluk (iki yanda)
 const EN_KUCUK = 9; // bundan küçüğü okunmaz: sığmıyorsa normal puntoda ikinci satıra iner
-const ISARET = 32; // 🔪 / 🥖: 20 px emoji + boşluk
+const ISARET = 20; // 🔪 / 🥖: 14 px emoji + boşluk
+const ARALIK = 6; // ad ile fiyat arası
 
 let tuval;
 function genislik(metin, punto, kalin) {
@@ -26,14 +27,19 @@ export function tekSatir(metin, yer, { punto = 12, kalin = 600 } = {}) {
   return p >= EN_KUCUK ? { whiteSpace: 'nowrap', fontSize: `${p}px` } : null;
 }
 
-export function FisSatir({ item, ad, tutar, en = FIS_GENISLIK }) {
-  const isaretler = (item.bicakGerekli ? ISARET : 0) + (item.ekmekGerekli ? ISARET : 0);
-  const yer = en - 8 - genislik(tutar, 12, 600) - isaretler;
+// Listede ekmek/bıçak işaretli ürün varsa solda sabit işaret sütunu açılır (kaç işaretlik: 0, 1, 2);
+// işaretsiz satırlarda boş kalır, böylece bütün adlar aynı çizgiden başlar.
+export const isaretSutunu = (items) => Math.max(0, ...(items || []).map((i) => (i.bicakGerekli ? 1 : 0) + (i.ekmekGerekli ? 1 : 0)));
+export const Isaretler = ({ item, sutun }) => (sutun > 0 && (
+  <span className="print-isaret" style={{ width: `${sutun * ISARET}px` }}>{item.bicakGerekli ? '🔪' : ''}{item.ekmekGerekli ? '🥖' : ''}</span>
+));
+
+export function FisSatir({ item, ad, tutar, en = FIS_GENISLIK, sutun = 0 }) {
+  const yer = en - ARALIK - genislik(tutar, 12, 600) - sutun * ISARET;
   return (
     <div className="print-row">
-      <span>
-        {item.bicakGerekli && <span className="print-bicak-mark">🔪</span>}
-        {item.ekmekGerekli && <span className="print-ekmek-mark">🥖</span>}
+      <span className="print-ad">
+        <Isaretler item={item} sutun={sutun} />
         <span style={tekSatir(ad, yer) || undefined}>{ad}</span>
       </span>
       <span>{tutar}</span>

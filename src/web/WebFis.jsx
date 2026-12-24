@@ -5,13 +5,13 @@
 import { Fragment } from 'react';
 import '@fontsource/archivo-black/400.css';
 import { TEK_KISILIK, kisiSirala } from './webMenu';
-import { FisSatir, KUTU_GENISLIK } from '../components/FisSatir';
+import { FisSatir, KUTU_GENISLIK, isaretSutunu } from '../components/FisSatir';
 
 const TLf = (n) => `${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n) || 0)} ₺`;
 const notMetni = (ad) => String(ad || '').replace(/^Not:\s*/, '');
 const icecekMi = (i) => !i.note && i.kategori === 'İÇECEKLER';
 
-const Satir = ({ item, en }) => <FisSatir item={item} ad={`${item.fisAdet > 1 ? `${item.fisAdet}× ` : ''}${item.fisAdi || item.ad}`} tutar={TLf(item.fiyat)} en={en} />;
+const Satir = ({ item, en, sutun }) => <FisSatir item={item} ad={`${item.fisAdet > 1 ? `${item.fisAdet}× ` : ''}${item.fisAdi || item.ad}`} tutar={TLf(item.fiyat)} en={en} sutun={sutun} />;
 const NotSatiri = ({ item }) => <div className="wfis-urun-not">"{notMetni(item.ad)}"</div>;
 
 // Kendi salatan kutusu: "Ekstra:" notu altındaki fiyatlı satırları tekrar ettiği için basılmaz; "Sos:" notunda
@@ -107,7 +107,7 @@ function Govde({ items }) {
         if (b.tur === 'liste') {
           return (
             <div className="wfis-liste" key={bi}>
-              {b.items.map((i) => (i.note ? <NotSatiri key={i.id} item={i} /> : <Satir key={i.id} item={i} />))}
+              {b.items.map((i) => (i.note ? <NotSatiri key={i.id} item={i} /> : <Satir key={i.id} item={i} sutun={isaretSutunu(b.items)} />))}
             </div>
           );
         }
@@ -119,7 +119,7 @@ function Govde({ items }) {
           <div className="wfis-kutu" key={bi}>
             <div className="wfis-baslik"><span>{b.baslik}</span><span>{toplam}</span></div>
             {kutuNotlari.map((i) => <div className="wfis-kutu-not" key={i.id}><small>NOT</small>"{notMetni(i.ad)}"</div>)}
-            {satirlar.map((i) => (i.note ? <NotSatiri key={i.id} item={i} /> : <Satir key={i.id} item={i} en={KUTU_GENISLIK} />))}
+            {satirlar.map((i) => (i.note ? <NotSatiri key={i.id} item={i} /> : <Satir key={i.id} item={i} en={KUTU_GENISLIK} sutun={isaretSutunu(satirlar)} />))}
           </div>
         );
       })}
@@ -157,7 +157,7 @@ export default function WebFis({ items, genelNot }) {
       {digerleri.length > 0 && (
         <div className="wfis-kutu">
           <div className="wfis-baslik"><span>Kasada eklenen</span>{gruplu && <span>{TLf(tutar(digerleri))}</span>}</div>
-          {digerleri.map((i) => (i.note ? <NotSatiri key={i.id} item={i} /> : <Satir key={i.id} item={i} en={KUTU_GENISLIK} />))}
+          {digerleri.map((i) => (i.note ? <NotSatiri key={i.id} item={i} /> : <Satir key={i.id} item={i} en={KUTU_GENISLIK} sutun={isaretSutunu(digerleri)} />))}
         </div>
       )}
     </div>
