@@ -827,7 +827,9 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
     // Ekmek kutunun ilk satırında kendi adıyla yazıyorsa başlıkta tekrarlanmaz
     const ekmekSatiri = items.slice(isaretli).some((i) => !i.note && /ekmek/i.test(i.ad));
     const ekmek = !ekmekSatiri && k.ekmek?.ad && !String(k.ad || '').includes(k.ekmek.ad) ? ` · ${k.ekmek.ad}` : '';
-    const b = t === 'tabak' ? (k.ad || 'Kendi Tabağın') : `${k.ad || (t === 'byo' ? 'Kendi Sandviçin' : '')}${t === 'urun' ? '' : ekmek}`;
+    // Hazır sandviç: "Şaşkın Bakkal (Büyük Beyaz)" → "Şaşkın Bakkal (Büyük)"
+    const kAd = t === 'sandvic' && ekmekSatiri && k.ekmek?.ad ? String(k.ad || '').replace(`(${k.ekmek.ad})`, k.boy === 'normal' ? '(Küçük)' : '(Büyük)') : k.ad;
+    const b = t === 'tabak' ? (k.ad || 'Kendi Tabağın') : `${kAd || (t === 'byo' ? 'Kendi Sandviçin' : '')}${t === 'urun' ? '' : ekmek}`;
     const kisi = kimeOf(k, n);
     const c = t === 'urun' ? siteKat(k) : null;
     for (; isaretli < items.length; isaretli++) {

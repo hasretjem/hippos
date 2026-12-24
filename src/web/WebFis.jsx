@@ -6,12 +6,13 @@ import { Fragment } from 'react';
 import '@fontsource/archivo-black/400.css';
 import { TEK_KISILIK, kisiSirala } from './webMenu';
 import { FIS_GENISLIK, FisSatir, KUTU_GENISLIK, ISARET_GENISLIK, Isaretler, isaretSutunu, tekSatir } from '../components/FisSatir';
+import { ayniUrunleriBirlestir, fisAdiDuzelt } from '../utils/fisAd';
 
 const TLf = (n) => `${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n) || 0)} ₺`;
 const notMetni = (ad) => String(ad || '').replace(/^Not:\s*/, '');
 const icecekMi = (i) => !i.note && i.kategori === 'İÇECEKLER';
 
-const Satir = ({ item, en, sutun }) => <FisSatir item={item} ad={`${item.fisAdet > 1 ? `${item.fisAdet}× ` : ''}${item.fisAdi || item.ad}`} tutar={TLf(item.fiyat)} en={en} sutun={sutun} />;
+const Satir = ({ item, en, sutun }) => <FisSatir item={item} ad={`${item.fisAdet > 1 ? `${item.fisAdet}× ` : ''}${fisAdiDuzelt(item.fisAdi || item.ad)}`} tutar={TLf(item.fiyat)} en={en} sutun={sutun} />;
 const NotSatiri = ({ item }) => <div className="wfis-urun-not">"{notMetni(item.ad)}"</div>;
 
 // Kendi salatan kutusu: "Ekstra:" notu altındaki fiyatlı satırları tekrar ettiği için basılmaz; "Sos:" notunda
@@ -35,6 +36,16 @@ function salataSatirlari(items) {
     out.push({ ...i });
   });
   return out;
+}
+
+// Sandviç kutusu: ekmek → sürmeliler (bıçak gerektirenler; ekmeğe önce onlar sürülür) → diğer malzemeler → notlar
+function sandvicSirasi(items) {
+  const sira = (i) => {
+    if (i.note) return /^Ekmek:/.test(i.ad) ? 0 : 3;
+    if (i.ekmekGerekli || /ekmek/i.test(i.ad)) return 0;
+    return i.bicakGerekli ? 1 : 2;
+  };
+  return [...items].sort((a, b) => sira(a) - sira(b));
 }
 
 export function webFisMi(items) {
@@ -77,7 +88,7 @@ export function tezgahOf(kalemler) {
 
 // Salataya eklenen günün yemeği (köfte, şinitzel…): salata kutusunda fiyatıyla durur, ama fiş önce yemek tezgahına
 // gittiği için orada da fiyatsız "1× Ev Köftesi → salataya" satırı çıkar. Ad kasadaki addır ("Az …" görünsün).
-const salatayaMetni = (ad, n) => `${n}× ${ad} → salataya`;
+const salatayaMetni = (ad, n) => `${n}× ${fisAdiDuzelt(ad)} → salataya`;
 
 // Bir kişinin (ya da gruplanmamış siparişin tamamının) bölümleri
 function Govde({ items }) {
@@ -103,7 +114,7 @@ function Govde({ items }) {
     }
     const adetler = new Map();
     g.forEach((i) => { const n = i.web.n || 0; if (!adetler.has(n)) adetler.set(n, []); adetler.get(n).push(i); });
-    adetler.forEach((liste) => bloklar.push({ tur: 'kutu', baslik: liste[0].web.b, items: liste, salata: t === 'salata' }));
+    adetler.forEach((liste) => bloklar.push({ tur: 'kutu', baslik: liste[0].web.b, items: liste, salata: t === 'salata', sandvic: t === 'byo' || t === 'sandvic' }));
   });
 
   if (salataya.size) {
@@ -117,15 +128,17 @@ function Govde({ items }) {
       {bolumler.get(tz.id).map((b, bi) => {
         if (b.tur === 'salataya') return b.satirlar.map((m) => <div className="print-row wfis-salataya" key={m}><span className="print-ad"><Isaretler item={{}} sutun={1} /><span style={tekSatir(m, FIS_GENISLIK - ISARET_GENISLIK, { kalin: 800 }) || undefined}>{m}</span></span></div>);
         if (b.tur === 'liste') {
+          const satirlar = ayniUrunleriBirlestir(b.items);
           return (
             <div className="wfis-liste" key={bi}>
-              {b.items.map((i) => (i.note ? <NotSatiri key={i.id} item={i} /> : <Satir key={i.id} item={i} sutun={isaretSutunu(b.items)} />))}
+              {satirlar.map((i) => (i.note ? <NotSatiri key={i.id} item={i} /> : <Satir key={i.id} item={i} sutun={isaretSutunu(satirlar)} />))}
             </div>
           );
         }
         // Kutunun notu ("Not: …") en üstte; diğer notlar (seçimler, ekmek) yerinde
         const kutuNotlari = b.items.filter((i) => i.note && /^Not:/.test(i.ad));
-        const satirlar = b.salata ? salataSatirlari(b.items.filter((i) => !kutuNotlari.includes(i))) : b.items.filter((i) => !kutuNotlari.includes(i));
+        const kalan = b.items.filter((i) => !kutuNotlari.includes(i));
+        const satirlar = b.salata ? salataSatirlari(kalan) : ayniUrunleriBirlestir(b.sandvic ? sandvicSirasi(kalan) : kalan);
         const toplam = TLf(b.items.reduce((t, i) => t + (i.note ? 0 : Number(i.fiyat) || 0), 0));
         return (
           <div className="wfis-kutu" key={bi}>
@@ -141,6 +154,7 @@ function Govde({ items }) {
 
 export default function WebFis({ items, genelNot }) {
   const digerleri = (items || []).filter((i) => !i.web);
+  const digerSatirlar = ayniUrunleriBirlestir(digerleri);
   const tutar = (l) => l.reduce((t, i) => t + (i.note ? 0 : Number(i.fiyat) || 0), 0);
   const kisiler = new Map(); // müşterinin gruplaması: kişi → kalemler ('' = gruplanmamış)
   (items || []).filter((i) => i.web).forEach((i) => {
@@ -152,11 +166,16 @@ export default function WebFis({ items, genelNot }) {
   const icecekler = (items || []).filter((i) => i.web?.t === 'urun' && icecekMi(i));
   const icecekAdet = icecekler.length;
   const icecekAdlari = [...icecekler.reduce((m, i) => m.set(i.satisAdi || i.ad, (m.get(i.satisAdi || i.ad) || 0) + 1), new Map())]
-    .map(([ad, n]) => `${n} ${ad}`).join(', ');
+    .map(([ad, n]) => `${n} ${fisAdiDuzelt(ad)}`).join(', ');
 
   return (
     <div className="print-items wfis">
-      {icecekAdet > 0 && <div className="wfis-icecek">🥤 SİPARİŞTE İÇECEK VAR ({icecekAdlari})</div>}
+      {icecekAdet > 0 && (
+        <div className="wfis-icecek">
+          <span className="wfis-icecek-emoji">🥤</span>
+          <span className="wfis-icecek-yazi"><b>SİPARİŞTE İÇECEK VAR</b><span>({icecekAdlari})</span></span>
+        </div>
+      )}
       {genelNot && (
         <div className="wfis-genel-not"><small>SİPARİŞ NOTU</small>"{genelNot}"</div>
       )}
@@ -169,7 +188,7 @@ export default function WebFis({ items, genelNot }) {
       {digerleri.length > 0 && (
         <div className="wfis-kutu">
           <div className="wfis-baslik"><span>Kasada eklenen</span>{gruplu && <span>{TLf(tutar(digerleri))}</span>}</div>
-          {digerleri.map((i) => (i.note ? <NotSatiri key={i.id} item={i} /> : <Satir key={i.id} item={i} en={KUTU_GENISLIK} sutun={isaretSutunu(digerleri)} />))}
+          {digerSatirlar.map((i) => (i.note ? <NotSatiri key={i.id} item={i} /> : <Satir key={i.id} item={i} en={KUTU_GENISLIK} sutun={isaretSutunu(digerSatirlar)} />))}
         </div>
       )}
     </div>
