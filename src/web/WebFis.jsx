@@ -1,26 +1,16 @@
 // Siteden gelen siparişin mutfak/paket fişi gövdesi:
-// içecek uyarısı → genel sipariş notu (kutu) → müşterinin girdiği sırayla bloklar
-// (her sandviç / kendi tabağın ayrı kutu, notu kutunun üstünde; yemekler tek kutuda, ürün notu ürünün altında)
-// → içecekler → sonradan kasada eklenenler.
+// içecek uyarısı → genel sipariş notu (kutu) → tezgah sırasıyla bölümler (gruplu siparişte önce kişi, içinde bölümler)
+// (her sandviç / kendi tabağın ayrı kutu, notu kutunun üstünde; ürün notu ürünün altında)
+// → sonradan kasada eklenenler. Kağıt pahalı: fiş kısa kalsın, uzun adlar tek satıra küçülür.
 import { Fragment } from 'react';
 import { TEK_KISILIK, kisiSirala } from './webMenu';
+import { FisSatir, KUTU_GENISLIK } from '../components/FisSatir';
 
 const TLf = (n) => `${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n) || 0)} ₺`;
 const notMetni = (ad) => String(ad || '').replace(/^Not:\s*/, '');
 const icecekMi = (i) => !i.note && i.kategori === 'İÇECEKLER';
 
-function Satir({ item }) {
-  return (
-    <div className="print-row">
-      <span>
-        {item.bicakGerekli && <span className="print-bicak-mark">🔪</span>}
-        {item.ekmekGerekli && <span className="print-ekmek-mark">🥖</span>}
-        {item.fisAdet > 1 ? `${item.fisAdet}× ` : ''}{item.fisAdi || item.ad}
-      </span>
-      <span>{TLf(item.fiyat)}</span>
-    </div>
-  );
-}
+const Satir = ({ item, en }) => <FisSatir item={item} ad={`${item.fisAdet > 1 ? `${item.fisAdet}× ` : ''}${item.fisAdi || item.ad}`} tutar={TLf(item.fiyat)} en={en} />;
 const NotSatiri = ({ item }) => <div className="wfis-urun-not">"{notMetni(item.ad)}"</div>;
 
 // Kendi salatan kutusu: "Ekstra:" notu altındaki fiyatlı satırları tekrar ettiği için basılmaz; "Sos:" notunda
@@ -50,39 +40,65 @@ export function webFisMi(items) {
   return (items || []).some((i) => i.web);
 }
 
-// Bir kişinin (ya da gruplanmamış siparişin tamamının) blokları
+// Fiş dükkanda elden ele geçer: sıcak yemek barı → salata barı → sandviç & kahvaltı barı → paketçi (içecek).
+// Bölümler bu sırayla basılır; her tezgah kendi başlığına bakar.
+const TEZGAHLAR = [
+  { id: 'yemek', ad: 'SICAK YEMEK', emoji: '🍲' },
+  { id: 'salata', ad: 'SALATA', emoji: '🥗' },
+  { id: 'sandvic', ad: 'SANDVİÇ', emoji: '🥪' },
+  { id: 'kahvalti', ad: 'KAHVALTI', emoji: '🍳' },
+  { id: 'icecek', ad: 'İÇECEK', emoji: '🥤' },
+  { id: 'diger', ad: 'DİĞER', emoji: '' },
+];
+const TIP_TEZGAH = { sandvic: 'sandvic', byo: 'sandvic', tabak: 'kahvalti', salata: 'salata' };
+
+export function tezgahOf(kalemler) {
+  const tip = TIP_TEZGAH[kalemler[0]?.web?.t];
+  if (tip) return tip;
+  const u = kalemler.find((i) => !i.note);
+  if (!u) return 'diger'; // sadece not: menüde bulunamayan ürün
+  const kat = String(u.kategori || '');
+  if (kat === 'İÇECEKLER') return 'icecek';
+  if (kat === 'KAHVALTI' || kat === 'SICAK YUMURTA') return 'kahvalti';
+  if (/SANDV/.test(kat)) return 'sandvic';
+  // Günün menüsündeki salatalar (Mevsim Salata, Çoban Salata, Patates Salatası…) Hippos'ta YEMEKLER içinde durur
+  if (kat === 'SALATALAR' || /salata/i.test(u.ad)) return 'salata';
+  if (kat === 'YEMEKLER') return 'yemek';
+  return 'diger';
+}
+
+// Bir kişinin (ya da gruplanmamış siparişin tamamının) bölümleri
 function Govde({ items }) {
-  const bloklar = [];
-  const icecekler = [];
   const gruplar = new Map(); // s → bu web kalemine ait kasa kalemleri
   items.forEach((i) => {
-    const k = `${i.web.s}`;
-    if (!gruplar.has(k)) gruplar.set(k, []);
-    gruplar.get(k).push(i);
+    if (!gruplar.has(i.web.s)) gruplar.set(i.web.s, []);
+    gruplar.get(i.web.s).push(i);
   });
-  // Bloklar web kalemlerinin sırasıyla; ardışık yemekler tek "Yemekler" kutusunda
+  // Bölüm içinde müşterinin sırası korunur; ardışık düz ürünler tek listede, sandviç/tabak/salata her adet ayrı kutuda
+  const bolumler = new Map();
   [...gruplar.values()].sort((a, b) => a[0].web.s - b[0].web.s).forEach((g) => {
+    const tz = tezgahOf(g);
+    if (!bolumler.has(tz)) bolumler.set(tz, []);
+    const bloklar = bolumler.get(tz);
     const t = g[0].web.t;
     if (t === 'urun') {
-      if (g.some(icecekMi)) { icecekler.push(...g); return; }
       const son = bloklar[bloklar.length - 1];
-      if (son && son.tur === 'yemek') son.items.push(...g);
-      else bloklar.push({ tur: 'yemek', items: [...g] });
+      if (son && son.tur === 'liste') son.items.push(...g);
+      else bloklar.push({ tur: 'liste', items: [...g] });
       return;
     }
-    // Sandviç / kendi sandviçin / kendi tabağın: her adet ayrı kutu
     const adetler = new Map();
     g.forEach((i) => { const n = i.web.n || 0; if (!adetler.has(n)) adetler.set(n, []); adetler.get(n).push(i); });
     adetler.forEach((liste) => bloklar.push({ tur: 'kutu', baslik: liste[0].web.b, items: liste, salata: t === 'salata' }));
   });
 
-  return (
-    <>
-      {bloklar.map((b, bi) => {
-        if (b.tur === 'yemek') {
+  return TEZGAHLAR.filter((tz) => bolumler.has(tz.id)).map((tz) => (
+    <div className="wfis-bolum" key={tz.id}>
+      <div className="wfis-tezgah">{tz.emoji && <span className="wfis-emoji">{tz.emoji}</span>}<b>{tz.ad}</b></div>
+      {bolumler.get(tz.id).map((b, bi) => {
+        if (b.tur === 'liste') {
           return (
-            <div className="wfis-kutu" key={bi}>
-              <div className="wfis-baslik"><span>Yemekler</span></div>
+            <div className="wfis-liste" key={bi}>
               {b.items.map((i) => (i.note ? <NotSatiri key={i.id} item={i} /> : <Satir key={i.id} item={i} />))}
             </div>
           );
@@ -90,23 +106,17 @@ function Govde({ items }) {
         // Kutunun notu ("Not: …") en üstte; diğer notlar (seçimler, ekmek) yerinde
         const kutuNotlari = b.items.filter((i) => i.note && /^Not:/.test(i.ad));
         const satirlar = b.salata ? salataSatirlari(b.items.filter((i) => !kutuNotlari.includes(i))) : b.items.filter((i) => !kutuNotlari.includes(i));
-        const toplam = b.items.reduce((t, i) => t + (i.note ? 0 : Number(i.fiyat) || 0), 0);
+        const toplam = TLf(b.items.reduce((t, i) => t + (i.note ? 0 : Number(i.fiyat) || 0), 0));
         return (
           <div className="wfis-kutu" key={bi}>
-            <div className="wfis-baslik"><span>{b.baslik}</span><span>{TLf(toplam)}</span></div>
+            <div className="wfis-baslik"><span>{b.baslik}</span><span>{toplam}</span></div>
             {kutuNotlari.map((i) => <div className="wfis-kutu-not" key={i.id}><small>NOT</small>"{notMetni(i.ad)}"</div>)}
-            {satirlar.map((i) => (i.note ? <NotSatiri key={i.id} item={i} /> : <Satir key={i.id} item={i} />))}
+            {satirlar.map((i) => (i.note ? <NotSatiri key={i.id} item={i} /> : <Satir key={i.id} item={i} en={KUTU_GENISLIK} />))}
           </div>
         );
       })}
-      {icecekler.length > 0 && (
-        <div className="wfis-kutu">
-          <div className="wfis-baslik"><span>İçecekler</span></div>
-          {icecekler.map((i) => (i.note ? <NotSatiri key={i.id} item={i} /> : <Satir key={i.id} item={i} />))}
-        </div>
-      )}
-    </>
-  );
+    </div>
+  ));
 }
 
 export default function WebFis({ items, genelNot }) {
@@ -132,14 +142,14 @@ export default function WebFis({ items, genelNot }) {
       )}
       {kisiSirala(kisiler.keys()).map((k) => (
         <Fragment key={k}>
-          {k && <div className={k === TEK_KISILIK ? 'wfis-tek' : 'wfis-kisi'}>{k === TEK_KISILIK ? 'TEK KİŞİLİK SİPARİŞ' : <><span>{k.toLocaleUpperCase('tr-TR')}</span><span>{TLf(tutar(kisiler.get(k)))}</span></>}</div>}
+          {k && k !== TEK_KISILIK && <div className="wfis-kisi"><span>{k.toLocaleUpperCase('tr-TR')}</span><span>{TLf(tutar(kisiler.get(k)))}</span></div>}
           <Govde items={kisiler.get(k)} />
         </Fragment>
       ))}
       {digerleri.length > 0 && (
         <div className="wfis-kutu">
           <div className="wfis-baslik"><span>Kasada eklenen</span>{gruplu && <span>{TLf(tutar(digerleri))}</span>}</div>
-          {digerleri.map((i) => (i.note ? <NotSatiri key={i.id} item={i} /> : <Satir key={i.id} item={i} />))}
+          {digerleri.map((i) => (i.note ? <NotSatiri key={i.id} item={i} /> : <Satir key={i.id} item={i} en={KUTU_GENISLIK} />))}
         </div>
       )}
     </div>

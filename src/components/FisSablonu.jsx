@@ -4,6 +4,7 @@ import WebFis, { webFisMi } from '../web/WebFis';
 import { webNotunuAyir } from '../web/webMenu';
 import { siparisNoBul } from '../pages/OnlineSiparis/olSatis';
 import { TL } from '../hooks/useHipposData';
+import { FisSatir } from './FisSatir';
 
 export default function FisSablonu({ masa, items, not = '', indirim = null, fisRef }) {
   const liste = items || [];
@@ -27,16 +28,16 @@ export default function FisSablonu({ masa, items, not = '', indirim = null, fisR
       </div>
       {fisOnline ? <OnlineFis items={liste} /> : fisWeb ? <WebFis items={liste} genelNot={webNot?.not} /> : (
         <div className="print-items">
-          {liste.map((item) => (
-            <div key={item.id} className={`print-row${item.note ? ' note-row' : ''}`}>
+          {liste.map((item) => (item.note ? (
+            <div key={item.id} className="print-row note-row">
               <span>
                 {item.bicakGerekli && <span className="print-bicak-mark">🔪</span>}
                 {item.ekmekGerekli && <span className="print-ekmek-mark">🥖</span>}
-                {item.note ? `"${item.ad}"` : item.ad}
+                {`"${item.ad}"`}
               </span>
-              <span>{item.note ? '' : TL(item.fiyat)}</span>
+              <span />
             </div>
-          ))}
+          ) : <FisSatir key={item.id} item={item} ad={item.ad} tutar={TL(item.fiyat)} />))}
         </div>
       )}
       <div className="print-total-box">
