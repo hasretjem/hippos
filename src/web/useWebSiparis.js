@@ -351,8 +351,9 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
     const not = siparisNotu(siparis);
     // Müşteri bilgisi kalemlerde de dursun: paket notu silinse/üstüne yazılsa bile fişte çıkar
     items.forEach((i) => { if (i.web) i.web.m = not; });
-    await setOrderItemsRemote(ad, items, { note: not });
-    return { ad, eksikler };
+    const yazma = await setOrderItemsRemote(ad, items, { note: not, yerel: true });
+    if (yazma && !yazma.success) console.error('web siparişi pakete yazılamadı:', yazma.error);
+    return { ad, eksikler, items, not };
   }
 
   async function ac(siparis) {
@@ -387,10 +388,14 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
       }
       let ad = siparis.acik_paket;
       let eksikler = [];
-      if (!paketVarMi(ad)) ({ ad, eksikler } = await pakeDok(siparis, true));
-      else stokDusKalemler(siparisiKalemlereCevir(siparis, products, menuRef.current, { ol, ayarlar }).items, false);
+      let fis = {}; // pakete şimdi döküldüyse fiş siparişin kendi ürünlerinden basılır
+      if (!paketVarMi(ad)) {
+        const d = await pakeDok(siparis, true);
+        ({ ad, eksikler } = d);
+        fis = { items: d.items, not: d.not };
+      } else stokDusKalemler(siparisiKalemlereCevir(siparis, products, menuRef.current, { ol, ayarlar }).items, false);
       setBekleyenler((l) => l.filter((x) => x.id !== siparis.id));
-      yazdirIste(ad);
+      yazdirIste(ad, { kod: siparis.kod, ...fis });
       return { ok: true, paket: ad, eksikler };
     } catch (e) {
       return { ok: false, mesaj: e.message || 'Onaylanamadı' };

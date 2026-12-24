@@ -4,7 +4,7 @@ import './Tables.css';
 import { WebZilKutusu, WebSiparisKartlari } from '../../web/WebSiparisler';
 import MusteriKarti from '../../web/MusteriKarti';
 import FisSablonu from '../../components/FisSablonu';
-import { OTO_YAZDIR_OLAY, yazdirAl, yazdirBekliyor } from '../../web/otoYazdir';
+import { OTO_YAZDIR_OLAY, yazdirSiradaki } from '../../web/otoYazdir';
 import useMusteriOzet from '../../web/musteriOzet';
 import { telAnahtar, webMusteriBilgisi, paketSablonu, paketNotu } from '../../web/webMenu';
 import { SALON_TABLES, ALT_TABLES, TABLE_PAIRS, QUICK_SALE, TL, getElapsedMinutes, getColorTier, EKMEK_TURLERI_STOK } from '../../hooks/useHipposData';
@@ -84,19 +84,17 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
   const musteriOzet = useMusteriOzet(Object.values(webMusteriler).map((b) => telAnahtar(b.telefon)));
 
   // Web siparişi Masalar'dan onaylanınca: satış ekranına girmeden, satış ekranındaki "Yazdır" fişinin aynısı basılır
-  const [otoFis, setOtoFis] = useState(null); // paket adı
+  const [otoFis, setOtoFis] = useState(null); // { paket, items, not }: basılacak fişin kendi içeriği
   useEffect(() => {
     const dene = () => {
       if (otoFis) return;
-      const bekleyen = (packages || []).map((p) => p.name).find((ad) => yazdirBekliyor(ad) && (orders[ad] || []).length > 0);
-      if (!bekleyen) return;
-      yazdirAl(bekleyen);
-      setOtoFis(bekleyen);
+      const fis = yazdirSiradaki(orders);
+      if (fis) setOtoFis(fis);
     };
     dene();
     window.addEventListener(OTO_YAZDIR_OLAY, dene);
     return () => window.removeEventListener(OTO_YAZDIR_OLAY, dene);
-  }, [packages, orders, otoFis]);
+  }, [orders, otoFis]);
   useEffect(() => {
     if (!otoFis) return undefined;
     document.body.classList.add('oto-fis-yazdir');
@@ -726,7 +724,7 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
     <div className="tb-shell" data-msekme={mobil ? mSekme : undefined}>
       {otoFis && createPortal(
         <div className="oto-fis-kok">
-          <FisSablonu masa={otoFis} items={orders[otoFis] || []} not={tableNotes[otoFis] || ''} indirim={data.tableDiscounts?.[otoFis] || null} />
+          <FisSablonu masa={otoFis.paket} items={otoFis.items} not={otoFis.not ?? (tableNotes[otoFis.paket] || '')} indirim={data.tableDiscounts?.[otoFis.paket] || null} />
         </div>,
         document.body,
       )}

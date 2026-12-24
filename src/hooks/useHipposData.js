@@ -1492,6 +1492,8 @@ export default function useHipposData(scope = 'full') {
       // Normalde masa listesi Supabase'in canlı bildirimiyle güncellenir. Supabase yokken bu bildirim
       // gelmez: masanın son hali burada yerelde işlenir ki Masalar ekranı doğru görünsün ve sonraki
       // işlem eski (boş) listeye göre yazıp öncekinin üzerine yazmasın.
+      // opts.yerel (web siparişi): canlı bildirim kaçsa bile ürünler bu kasada hemen görünsün.
+      if (opts.yerel) setOrders((prev) => ({ ...prev, [table]: items }));
       if (kuyrugaAlindi(sonuc)) {
         setOrders((prev) => ({ ...prev, [table]: items }));
         if ('note' in opts) setTableNotes((prev) => ({ ...prev, [table]: opts.note || '' }));
@@ -1583,6 +1585,8 @@ export default function useHipposData(scope = 'full') {
     let num = 1;
     while (acikNumaralar.has(num)) num++;
     const name = `Paket ${num}`;
+    // Numara yeniden kullanılıyor: önceki paketin ürünleri ekranda kalmışsa (kapanış bildirimi kaçtıysa) temizle
+    setOrders((prev) => (prev[name]?.length ? { ...prev, [name]: [] } : prev));
     setTableNotes((prev) => ({ ...prev, [name]: '' }));
     setTableDiscounts((prev) => ({ ...prev, [name]: { type: null, value: 0 } }));
     noteDiscountLastSentRef.current.tableNotes[name] = '';

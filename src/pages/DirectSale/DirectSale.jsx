@@ -27,7 +27,7 @@ import { MusteriKutusu } from '../../web/MusteriKarti';
 import { cariAcIste } from '../../utils/cariAc';
 import useMusteriOzet from '../../web/musteriOzet';
 import { mesgulAyarla } from '../../services/surum';
-import { OTO_YAZDIR_OLAY, yazdirAl, yazdirBekliyor } from '../../web/otoYazdir';
+import { OTO_YAZDIR_OLAY, yazdirAl } from '../../web/otoYazdir';
 import { ONLINE_KATEGORI, ONLINE_ETIKET, kurus, netDagit, notaSiparisNoEkle, onlineFiyatla, onlineOzet, siparisNoBul } from '../OnlineSiparis/olSatis';
 
 export default function DirectSale({ data, selectedTable, setSelectedTable, onNavigate }) {
@@ -1027,14 +1027,14 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   // Web siparişi onaylandıysa fiş kendiliğinden basılır (Yazdır'daki fişin aynısı), sipariş ekranında kalınır
   useEffect(() => {
     const dene = () => {
-      if (currentOrder.length === 0 || !yazdirBekliyor(selectedTable)) return;
-      yazdirAl(selectedTable);
+      // Sadece ekrandaki ürünler onaylanan siparişe aitse basar (önceki paketten kalanlar basılmaz)
+      if (!yazdirAl(selectedTable, currentOrder)) return;
       setTimeout(() => window.print(), 400);
     };
     dene();
     window.addEventListener(OTO_YAZDIR_OLAY, dene);
     return () => window.removeEventListener(OTO_YAZDIR_OLAY, dene);
-  }, [selectedTable, currentOrder.length]);
+  }, [selectedTable, currentOrder]);
 
   const printRef = useRef(null);
   const orderListRef = useRef(null);
