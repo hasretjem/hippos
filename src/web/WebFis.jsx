@@ -4,39 +4,33 @@
 // → sonradan kasada eklenenler. Kağıt pahalı: fiş kısa kalsın, uzun adlar tek satıra küçülür.
 import { Fragment } from 'react';
 import '@fontsource/archivo-black/400.css';
+import '@fontsource/cinzel/900.css';
 import { TEK_KISILIK, kisiSirala } from './webMenu';
 import { FIS_GENISLIK, FisSatir, KUTU_GENISLIK, ISARET_GENISLIK, Isaretler, isaretSutunu, tekSatir } from '../components/FisSatir';
-import { ayniMalzemeleriBirlestir, fisAdiDuzelt } from '../utils/fisAd';
+import { fisAdiDuzelt } from '../utils/fisAd';
 import { porsiyonYaz } from './porsiyon';
 
 const TLf = (n) => `${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n) || 0)} ₺`;
 const notMetni = (ad) => String(ad || '').replace(/^Not:\s*/, '');
 const icecekMi = (i) => !i.note && i.kategori === 'İÇECEKLER';
 
-const Satir = ({ item, en, sutun }) => <FisSatir item={item} ad={`${item.fisAdet > 1 ? `${item.fisAdet}× ` : ''}${fisAdiDuzelt(item.fisAdi || item.ad)}`} ek={item.prs ? `(${porsiyonYaz(item.prs, item.fisAdet > 1)})` : ''} tutar={TLf(item.fiyat)} en={en} sutun={sutun} />;
+// Aynı üründen birkaç tane varsa alt alta tek tek yazar; başta "2×" hiçbir yerde yok, tezgahta kafa karıştırıyordu (24 Aralık kararı).
+// Sandviç malzemesinin yanındaki "×4" o satırın miktarıdır.
+const Satir = ({ item, en, sutun }) => <FisSatir item={item} ad={fisAdiDuzelt(item.fisAdi || item.ad)} ek={porsiyonYaz(item.prs)} tutar={TLf(item.fiyat)} en={en} sutun={sutun} />;
 const NotSatiri = ({ item }) => <div className="wfis-urun-not">"{notMetni(item.ad)}"</div>;
 
 // Kendi salatan kutusu: "Ekstra:" notu altındaki fiyatlı satırları tekrar ettiği için basılmaz; "Sos:" notunda
-// fiyatlı satırı olan soslar yazılmaz; aynı ürün art arda geldiyse tek satırda "2× Yumurta" olur.
+// fiyatlı satırı olan soslar yazılmaz.
 function salataSatirlari(items) {
   const urunAdlari = new Set(items.filter((i) => !i.note).map((i) => i.fisAdi || i.ad));
-  const out = [];
-  items.forEach((i) => {
-    if (i.note && /^Ekstra:/.test(i.ad)) return;
+  return items.flatMap((i) => {
+    if (i.note && /^Ekstra:/.test(i.ad)) return [];
     if (i.note && /^Sos:/.test(i.ad)) {
       const kalan = i.ad.replace(/^Sos:\s*/, '').split(',').map((x) => x.trim()).filter((x) => x && !urunAdlari.has(x));
-      if (kalan.length) out.push({ ...i, ad: `Sos: ${kalan.join(', ')}` });
-      return;
+      return kalan.length ? [{ ...i, ad: `Sos: ${kalan.join(', ')}` }] : [];
     }
-    const son = out[out.length - 1];
-    if (!i.note && son && !son.note && (son.fisAdi || son.ad) === (i.fisAdi || i.ad) && son.pid === i.pid) {
-      son.fisAdet = (son.fisAdet || 1) + 1;
-      son.fiyat = (Number(son.fiyat) || 0) + (Number(i.fiyat) || 0);
-      return;
-    }
-    out.push({ ...i });
+    return [i];
   });
-  return out;
 }
 
 // Sandviç kutusu: ekmek → sürmeliler (bıçak gerektirenler; ekmeğe önce onlar sürülür) → diğer malzemeler → notlar
@@ -65,7 +59,8 @@ const TEZGAHLAR = [
   { id: 'diger', ad: 'DİĞER', emoji: '' },
 ];
 // Fiş ekranda görünmediği için tarayıcı başlık yazı tipini kendiliğinden indirmez: önceden yüklenir
-if (typeof document !== 'undefined' && document.fonts?.load) document.fonts.load('400 14px "Archivo Black"', 'MUTFAK SICAK YEMEK SANDVİÇ SİPARİŞTE İÇECEK VAR!').catch(() => { /* yoksa kalın standart yazı */ });
+if (typeof document !== 'undefined' && document.fonts?.load) document.fonts.load('400 14px "Archivo Black"', 'MUTFAK SICAK YEMEK SANDVİÇ İÇECEK').catch(() => { /* yoksa kalın standart yazı */ });
+if (typeof document !== 'undefined' && document.fonts?.load) document.fonts.load('900 14px "Cinzel"', 'SİPARİŞTE İÇECEK VAR!').catch(() => { /* yoksa tırnaklı standart yazı */ });
 // Sitedeki kategori → tezgah: sitede Sıcak Yemekler'de olan her şey (çoban, patates salatası, cacık dahil) yemek tezgahından çıkar
 const SITE_TEZGAH = { sicak: 'yemek', salata: 'salata', sandvic: 'sandvic', kahvalti: 'kahvalti', sahanda: 'mutfak', icecek: 'icecek' };
 const TIP_TEZGAH = { sandvic: 'sandvic', byo: 'sandvic', tabak: 'kahvalti', salata: 'salata' };
@@ -88,8 +83,8 @@ export function tezgahOf(kalemler) {
 }
 
 // Salataya eklenen günün yemeği (köfte, şinitzel…): salata kutusunda fiyatıyla durur, ama fiş önce yemek tezgahına
-// gittiği için orada da fiyatsız "1× Ev Köftesi → salataya" satırı çıkar. Ad kasadaki addır ("Az …" görünsün).
-const salatayaMetni = (ad, n) => `${n}× ${fisAdiDuzelt(ad)} → salataya`;
+// gittiği için orada da her biri için fiyatsız "Ev Köftesi → salataya" satırı çıkar. Ad kasadaki addır ("Az …" görünsün).
+const salatayaMetni = (ad) => `${fisAdiDuzelt(ad)} → salataya`;
 
 // Bir kişinin (ya da gruplanmamış siparişin tamamının) bölümleri
 function Govde({ items }) {
@@ -100,11 +95,11 @@ function Govde({ items }) {
   });
   // Bölüm içinde müşterinin sırası korunur; ardışık düz ürünler tek listede, sandviç/tabak/salata her adet ayrı kutuda
   const bolumler = new Map();
-  const salataya = new Map(); // yemek adı → adet
+  const salataya = []; // yemek adları
   [...gruplar.values()].sort((a, b) => a[0].web.s - b[0].web.s).forEach((g) => {
     const tz = tezgahOf(g);
     if (!bolumler.has(tz)) bolumler.set(tz, []);
-    if (tz === 'salata') g.forEach((i) => { if (!i.note && i.kategori === 'YEMEKLER') salataya.set(i.ad, (salataya.get(i.ad) || 0) + 1); });
+    if (tz === 'salata') g.forEach((i) => { if (!i.note && i.kategori === 'YEMEKLER') salataya.push(i.ad); });
     const bloklar = bolumler.get(tz);
     const t = g[0].web.t;
     if (t === 'urun') {
@@ -118,16 +113,16 @@ function Govde({ items }) {
     adetler.forEach((liste) => bloklar.push({ tur: 'kutu', baslik: liste[0].web.b, items: liste, salata: t === 'salata', sandvic: t === 'byo' || t === 'sandvic' }));
   });
 
-  if (salataya.size) {
+  if (salataya.length) {
     if (!bolumler.has('yemek')) bolumler.set('yemek', []);
-    bolumler.get('yemek').push({ tur: 'salataya', satirlar: [...salataya].map(([ad, n]) => salatayaMetni(ad, n)) });
+    bolumler.get('yemek').push({ tur: 'salataya', satirlar: salataya.map(salatayaMetni) });
   }
 
   return TEZGAHLAR.filter((tz) => bolumler.has(tz.id)).map((tz) => (
     <div className="wfis-bolum" key={tz.id}>
       <div className="wfis-tezgah">{tz.emoji && <span className="wfis-emoji"><i>{tz.emoji}</i></span>}<b>{tz.ad}</b></div>
       {bolumler.get(tz.id).map((b, bi) => {
-        if (b.tur === 'salataya') return b.satirlar.map((m) => <div className="print-row wfis-salataya" key={m}><span className="print-ad"><Isaretler item={{}} sutun={1} /><span style={tekSatir(m, FIS_GENISLIK - ISARET_GENISLIK, { kalin: 800 }) || undefined}>{m}</span></span></div>);
+        if (b.tur === 'salataya') return b.satirlar.map((m, mi) => <div className="print-row wfis-salataya" key={mi}><span className="print-ad"><Isaretler item={{}} sutun={1} /><span style={tekSatir(m, FIS_GENISLIK - ISARET_GENISLIK, { kalin: 800 }) || undefined}>{m}</span></span></div>);
         if (b.tur === 'liste') {
           const satirlar = b.items;
           return (
@@ -139,7 +134,7 @@ function Govde({ items }) {
         // Kutunun notu ("Not: …") en üstte; diğer notlar (seçimler, ekmek) yerinde
         const kutuNotlari = b.items.filter((i) => i.note && /^Not:/.test(i.ad));
         const kalan = b.items.filter((i) => !kutuNotlari.includes(i));
-        const satirlar = b.salata ? salataSatirlari(kalan) : b.sandvic ? ayniMalzemeleriBirlestir(sandvicSirasi(kalan)) : kalan;
+        const satirlar = b.salata ? salataSatirlari(kalan) : b.sandvic ? sandvicSirasi(kalan) : kalan;
         const toplam = TLf(b.items.reduce((t, i) => t + (i.note ? 0 : Number(i.fiyat) || 0), 0));
         return (
           <div className="wfis-kutu" key={bi}>
@@ -172,8 +167,7 @@ export default function WebFis({ items, genelNot }) {
     <div className="print-items wfis">
       {icecekAdet > 0 && (
         <div className="wfis-icecek">
-          <span className="wfis-icecek-emoji">📢</span>
-          <span className="wfis-icecek-yazi"><b>SİPARİŞTE İÇECEK VAR!</b><span>({icecekAdlari})</span></span>
+          <div><b>SİPARİŞTE İÇECEK VAR!</b><span>({icecekAdlari})</span></div>
         </div>
       )}
       {genelNot && (

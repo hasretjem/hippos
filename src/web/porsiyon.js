@@ -1,32 +1,29 @@
-// Sandviç malzemelerinin fişte yazan porsiyonu ("Kaşar (4 dilim)").
+// Sandviç malzemelerinin fişte yazan miktarı ("Kaşar ×4").
 // Sayılar Online Sipariş'teki kayıtlardan gelir: hazır sandviçte reçetesi, Kendi Sandviçin'de ve ekstralarda "Ekstralar" listesi.
 // Orada bir sayı değişince fiş de değişir. Listede olmayan malzemede kasadaki addaki sayı ("Helva 2 Dlm"), o da yoksa hiçbir şey yazmaz.
-// [ad kalıbı, birim, çarpan] — sıra önemli (eski kaşar kaşardan, sosis/patates sosisten önce).
-// Jambonlar listede YARIM dilim sayılır (3 yarım dilim = 1,5 dilim); kaşar ve çedar kasada da kesilmiş dilimle anılır.
+// Birim yazılmaz (dilim, tutam, ölçek); jambonlarda sayı yarım dilimdir (dana jambon ×3 = 1,5 dilim).
+// [ad kalıbı] — sıra önemli (eski kaşar kaşardan, sosis/patates sosisten önce).
 const TURLER = [
-  ['eskiKasar', /eski ka[şs]ar/, 'dilim'], ['kasar', /ka[şs]ar/, 'dilim'], ['cedar', /çedar/, 'dilim'],
-  ['beyazPeynir', /ezine|beyaz pey/, 'dilim'], ['kremPeynir', /krem peynir/, 'ölçek'],
-  ['sosisPatates', /sosis.*pat/, 'kaşık'], ['sosis', /sosis/, 'adet'], ['patates', /patates/, 'tutam'],
-  ['danaJambon', /dana jam/, 'dilim', 0.5], ['tavukJambon', /tavuk jam/, 'dilim', 0.5], ['salam', /salam/, 'dilim'], ['kavurma', /kavurma/, 'dilim'],
-  ['yumurta', /yumurta/, 'adet'], ['zeytinEzmesi', /zeytin ezme/, 'ölçek'], ['ezme', /(acılı|kahvaltılık) ezme/, 'ölçek'], ['amerikan', /amerikan/, 'ölçek'],
-  ['cekSiyah', /çekirdekli siyah/, 'ölçek'], ['cekYesil', /çekirdekli yeşil/, 'ölçek'],
-  ['kesikSiyah', /kesik siyah/, 'ölçek'], ['kesikYesil', /kesik yeşil/, 'ölçek'], ['kesik', /kesik zeytin/, 'ölçek'],
-  ['tursu', /turşu/, 'ölçek'], ['salatalik', /salatalık/, 'dilim'], ['domates', /domates/, 'dilim'],
-  ['biber', /biber/, 'porsiyon'], ['kivircik', /kıvırcık/, 'tutam'], ['roka', /roka/, 'tutam'], ['maydanoz', /maydanoz/, 'tutam'],
-  ['havuc', /havuç/, 'tutam'], ['lahana', /lahana/, 'tutam'],
+  ['eskiKasar', /eski ka[şs]ar/], ['kasar', /ka[şs]ar/], ['cedar', /çedar/],
+  ['beyazPeynir', /ezine|beyaz pey/], ['kremPeynir', /krem peynir/],
+  ['sosisPatates', /sosis.*pat/], ['sosis', /sosis/], ['patates', /patates/],
+  ['danaJambon', /dana jam/], ['tavukJambon', /tavuk jam/], ['salam', /salam/], ['kavurma', /kavurma/],
+  ['yumurta', /yumurta/], ['zeytinEzmesi', /zeytin ezme/], ['ezme', /(acılı|kahvaltılık) ezme/], ['amerikan', /amerikan/],
+  ['cekSiyah', /çekirdekli siyah/], ['cekYesil', /çekirdekli yeşil/],
+  ['kesikSiyah', /kesik siyah/], ['kesikYesil', /kesik yeşil/], ['kesik', /kesik zeytin/],
+  ['tursu', /turşu/], ['salatalik', /salatalık/], ['domates', /domates/],
+  ['biber', /biber/], ['kivircik', /kıvırcık/], ['roka', /roka/], ['maydanoz', /maydanoz/],
+  ['havuc', /havuç/], ['lahana', /lahana/],
 ];
 const turBul = (ad) => {
   const s = String(ad || '').normalize('NFC').replace(/\u0307/g, '').toLocaleLowerCase('tr-TR');
   return /ekmek/.test(s) ? null : TURLER.find(([, re]) => re.test(s)) || null;
 };
-const birimle = (tur, adet) => ({ sayi: adet * (tur[3] || 1), birim: tur[2] });
 
-// Kasadaki addaki sayı: "B. Helva 2 Dlm" → 2 dilim
+// Kasadaki addaki sayı: "B. Helva 2 Dlm" → 2
 function addan(ad) {
   const m = String(ad || '').match(/(\d+(?:[.,]\d+)?)\s*(dlm|adt|ad|kşk)\b/i);
-  if (!m) return null;
-  const b = m[2].toLocaleLowerCase('tr-TR');
-  return { sayi: Number(m[1].replace(',', '.')), birim: b === 'dlm' ? 'dilim' : b === 'kşk' ? 'kaşık' : 'adet' };
+  return m ? Number(m[1].replace(',', '.')) : null;
 }
 
 export function porsiyonBulucu(ol) {
@@ -37,12 +34,12 @@ export function porsiyonBulucu(ol) {
     const t = turBul(urun.satisAdi || urun.ad);
     if (!t) return addan(urun.ad);
     const n = Number(ekstra.get(t[0])?.[boy === 'normal' ? 'adet_kucuk' : 'adet_buyuk']);
-    return n > 0 ? birimle(t, n) : addan(urun.ad);
+    return n > 0 ? n : addan(urun.ad);
   };
   return {
     // Tek malzeme (Kendi Sandviçin, hazır sandviçe eklenen ekstra)
     tek,
-    // Hazır sandviç: reçetedeki toplam, o malzemenin kasadaki satırlarına eşit bölünür (2 satır kaşar + reçete 8 → 4 + 4)
+    // Hazır sandviç: reçetedeki toplam, o malzemenin kasadaki satırlarına bölünür (2 satır kaşar + reçete 8 → ×4 ve ×4)
     recete(sandvic, boy, urunler) {
       const toplam = new Map();
       (sandvic?.[boy]?.kalemler || []).forEach((k) => {
@@ -55,11 +52,15 @@ export function porsiyonBulucu(ol) {
       return urunler.map((u, i) => {
         const t = turler[i];
         const n = t ? say(t) : 0;
-        return n > 0 ? birimle(t, n / turler.filter((x) => x && x[0] === t[0]).length) : tek(u, boy);
+        if (!(n > 0)) return tek(u, boy);
+        // Tam bölünmezse artan ilk satırlara yazılır (5 → ×3 ve ×2)
+        const satirlar = turler.flatMap((x, j) => (x && x[0] === t[0] ? [j] : []));
+        const taban = Math.floor(n / satirlar.length);
+        return taban + (satirlar.indexOf(i) < n - taban * satirlar.length ? 1 : 0);
       });
     },
   };
 }
 
-// → "4 dilim" · birleşmiş satırda "toplam 8 dilim"
-export const porsiyonYaz = (p, birlesik) => (p?.sayi > 0 ? `${birlesik ? 'toplam ' : ''}${String(Math.round(p.sayi * 10) / 10).replace('.', ',')} ${p.birim}` : '');
+// → "×4"
+export const porsiyonYaz = (n) => (n > 0 ? `×${String(n).replace('.', ',')}` : '');

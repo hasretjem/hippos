@@ -27,21 +27,3 @@ export function fisAdiDuzelt(ad) {
     .replace(/\(\s+/g, '(').replace(/\s+\)/g, ')')
     .replace(/\s+/g, ' ').replace(/[\s,]+$/, '').trim();
 }
-
-// Sandviç kutusunda art arda gelen aynı malzemeler tek satırda, porsiyonları toplanır: "2× Kaşar (toplam 8 dilim)".
-// Diğer bölümlerde ve elle girilen fişlerde ürünler alt alta tek tek yazar (24 Aralık kararı).
-export function ayniMalzemeleriBirlestir(items) {
-  const out = [];
-  (items || []).forEach((i) => {
-    const son = out[out.length - 1];
-    if (!i.note && son && !son.note && (son.fisAdi || son.ad) === (i.fisAdi || i.ad)) {
-      out[out.length - 1] = {
-        ...son,
-        fisAdet: (son.fisAdet || 1) + 1,
-        fiyat: Math.round(((Number(son.fiyat) || 0) + (Number(i.fiyat) || 0)) * 100) / 100,
-        prs: son.prs && i.prs && son.prs.birim === i.prs.birim ? { ...son.prs, sayi: son.prs.sayi + i.prs.sayi } : null,
-      };
-    } else out.push(i);
-  });
-  return out;
-}
