@@ -3,6 +3,7 @@
 // (her sandviç / kendi tabağın ayrı kutu, notu kutunun üstünde; ürün notu ürünün altında)
 // → sonradan kasada eklenenler. Kağıt pahalı: fiş kısa kalsın, uzun adlar tek satıra küçülür.
 import { Fragment } from 'react';
+import '@fontsource/archivo-black/400.css';
 import { TEK_KISILIK, kisiSirala } from './webMenu';
 import { FisSatir, KUTU_GENISLIK } from '../components/FisSatir';
 
@@ -40,9 +41,10 @@ export function webFisMi(items) {
   return (items || []).some((i) => i.web);
 }
 
-// Fiş dükkanda elden ele geçer: sıcak yemek barı → salata barı → sandviç & kahvaltı barı → paketçi (içecek).
+// Fiş dükkanda elden ele geçer: (menemen/omlet varsa mutfak) → sıcak yemek barı → salata barı → sandviç & kahvaltı barı → paketçi (içecek).
 // Bölümler bu sırayla basılır; her tezgah kendi başlığına bakar.
 const TEZGAHLAR = [
+  { id: 'mutfak', ad: 'MUTFAK', emoji: '👨‍🍳' }, // menemen, sahanda, omlet: pişmesi zaman alır, en üstte
   { id: 'yemek', ad: 'SICAK YEMEK', emoji: '🍲' },
   { id: 'salata', ad: 'SALATA', emoji: '🥗' },
   { id: 'sandvic', ad: 'SANDVİÇ', emoji: '🥪' },
@@ -50,19 +52,25 @@ const TEZGAHLAR = [
   { id: 'icecek', ad: 'İÇECEK', emoji: '🥤' },
   { id: 'diger', ad: 'DİĞER', emoji: '' },
 ];
+// Fiş ekranda görünmediği için tarayıcı başlık yazı tipini kendiliğinden indirmez: önceden yüklenir
+if (typeof document !== 'undefined' && document.fonts?.load) document.fonts.load('400 14px "Archivo Black"', 'MUTFAK SICAK YEMEK SANDVİÇ İÇECEK').catch(() => { /* yoksa kalın standart yazı */ });
+// Sitedeki kategori → tezgah: sitede Sıcak Yemekler'de olan her şey (çoban, patates salatası, cacık dahil) yemek tezgahından çıkar
+const SITE_TEZGAH = { sicak: 'yemek', salata: 'salata', sandvic: 'sandvic', kahvalti: 'kahvalti', sahanda: 'mutfak', icecek: 'icecek' };
 const TIP_TEZGAH = { sandvic: 'sandvic', byo: 'sandvic', tabak: 'kahvalti', salata: 'salata' };
 
 export function tezgahOf(kalemler) {
   const tip = TIP_TEZGAH[kalemler[0]?.web?.t];
   if (tip) return tip;
+  const site = SITE_TEZGAH[kalemler[0]?.web?.c];
+  if (site) return site;
   const u = kalemler.find((i) => !i.note);
   if (!u) return 'diger'; // sadece not: menüde bulunamayan ürün
   const kat = String(u.kategori || '');
   if (kat === 'İÇECEKLER') return 'icecek';
-  if (kat === 'KAHVALTI' || kat === 'SICAK YUMURTA') return 'kahvalti';
+  if (kat === 'SICAK YUMURTA') return 'mutfak';
+  if (kat === 'KAHVALTI') return 'kahvalti';
   if (/SANDV/.test(kat)) return 'sandvic';
-  // Günün menüsündeki salatalar (Mevsim Salata, Çoban Salata, Patates Salatası…) Hippos'ta YEMEKLER içinde durur
-  if (kat === 'SALATALAR' || /salata/i.test(u.ad)) return 'salata';
+  if (kat === 'SALATALAR') return 'salata';
   if (kat === 'YEMEKLER') return 'yemek';
   return 'diger';
 }
@@ -94,7 +102,7 @@ function Govde({ items }) {
 
   return TEZGAHLAR.filter((tz) => bolumler.has(tz.id)).map((tz) => (
     <div className="wfis-bolum" key={tz.id}>
-      <div className="wfis-tezgah">{tz.emoji && <span className="wfis-emoji">{tz.emoji}</span>}<b>{tz.ad}</b></div>
+      <div className="wfis-tezgah">{tz.emoji && <span className="wfis-emoji"><i>{tz.emoji}</i></span>}<b>{tz.ad}</b></div>
       {bolumler.get(tz.id).map((b, bi) => {
         if (b.tur === 'liste') {
           return (

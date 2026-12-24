@@ -784,6 +784,24 @@ function kasaKalemi(p) {
     ekmekGerekli: !!p.ekmekGerekli,
   };
 }
+// Fişte yazan ad = sitedeki ad (sadece sandviç ve kahvaltı ürünleri; kasadaki ad ve raporlar değişmez).
+// Ekmek kartının uzun adı tek satıra sığsın diye kısalır: "Domatesli Fesleğenli Tam Tahıllı Baget Ekmeği" → "Domatesli Fesleğenli Ekmek"
+export const fisEkmekAdi = (ad) => noktaTemizle(String(ad || '').replace(/tam tahıllı/giu, ' ').replace(/baget\s+ekme(ği|k)/giu, 'Ekmek'));
+function siteAdiBulucu(menu) {
+  const adlar = new Map();
+  (menu?.urunler || []).forEach((u) => { if (String(u.key).startsWith('p:')) adlar.set(String(u.key).slice(2), u.ad); });
+  (menu?.tabak?.malzemeler || []).forEach((m) => adlar.set(String(m.id), m.ad));
+  (menu?.byo?.malzemeler || []).forEach((m) => Object.values(m.id || {}).forEach((id) => adlar.set(String(id), m.ad)));
+  (menu?.byo?.ekmekler || []).forEach((e) => Object.entries(e.id || {}).forEach(([boy, id]) => {
+    const kart = (menu.ekmekKartlari || []).find((x) => x.ekmekKey === e.key && x.boy === boy)
+      || EKMEK_KARTLARI.find((x) => x.tur === ekmekTuru(e) && x.boy === boy);
+    adlar.set(String(id), fisEkmekAdi(kart?.ad || e.ad));
+  }));
+  return (i) => {
+    if (i.note || i.fisAdi || !(/SANDV/.test(i.kategori || '') || i.kategori === 'KAHVALTI' || i.kategori === 'SICAK YUMURTA')) return null;
+    return adlar.get(String(i.pid)) || (i.satisAdi ? noktaTemizle(i.satisAdi) : null);
+  };
+}
 const notKalemi = (metin) => ({ id: Date.now() + Math.random(), ad: metin, fiyat: 0, selected: false, note: true });
 
 export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
@@ -793,14 +811,31 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
   // Fiş için: her kasa kalemine hangi web kalemine (s: sıra), hangi adede (n) ait olduğu ve başlığı yazılır.
   // k: müşteri sepette grupladıysa bu adet kimin ("1. Kişi (Ayşe)", "Ortaya", "Tek kişilik").
   // Böylece fişte sandviçler ayrı kutuda, yemekler müşterinin girdiği sırayla, notlar ait olduğu ürünün yanında basılır.
+  // c: ürünün sitedeki kategorisi (sicak, salata, kahvalti…); fişteki tezgah bölümü buna göre seçilir.
   let isaretli = 0;
+  const siteAdi = siteAdiBulucu(menu);
+  const siteKat = (k) => {
+    const key = String(k.key || '');
+    if (key.startsWith('p:oli:') || key.startsWith('oli:')) return 'icecek';
+    const id = key.replace(/^p:/, '');
+    const p = byId.get(id);
+    return ctx.ayarlar?.[`p:${id}`]?.kat || (p && varsayilanYer(p)?.[0]) || null;
+  };
   const etiketle = (k, s, n) => {
     // Kendi Salatanı Yap: fişte sandviçler gibi kendi başlıklı kutusunda basılır
     const t = k.tip === 'sandvic' || k.tip === 'byo' || k.tip === 'tabak' ? k.tip : k.salata ? 'salata' : 'urun';
-    const ekmek = k.ekmek?.ad && !String(k.ad || '').includes(k.ekmek.ad) ? ` · ${k.ekmek.ad}` : '';
+    // Ekmek kutunun ilk satırında kendi adıyla yazıyorsa başlıkta tekrarlanmaz
+    const ekmekSatiri = items.slice(isaretli).some((i) => !i.note && /ekmek/i.test(i.ad));
+    const ekmek = !ekmekSatiri && k.ekmek?.ad && !String(k.ad || '').includes(k.ekmek.ad) ? ` · ${k.ekmek.ad}` : '';
     const b = t === 'tabak' ? (k.ad || 'Kendi Tabağın') : `${k.ad || (t === 'byo' ? 'Kendi Sandviçin' : '')}${t === 'urun' ? '' : ekmek}`;
     const kisi = kimeOf(k, n);
-    for (; isaretli < items.length; isaretli++) items[isaretli].web = { s, n, t, b, ...(kisi ? { k: kisi } : {}) };
+    const c = t === 'urun' ? siteKat(k) : null;
+    for (; isaretli < items.length; isaretli++) {
+      const i = items[isaretli];
+      i.web = { s, n, t, b, ...(c ? { c } : {}), ...(kisi ? { k: kisi } : {}) };
+      const ad = siteAdi(i);
+      if (ad) i.fisAdi = ad;
+    }
   };
   (siparis.kalemler || []).forEach((k, sira) => { donustur(k, sira); etiketle(k, sira, 0); });
   return { items, eksikler };

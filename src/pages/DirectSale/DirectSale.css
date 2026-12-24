@@ -1470,11 +1470,12 @@
   .wfis-kisi { display: flex; justify-content: space-between; gap: 8px; background: #000 !important; color: #fff !important; font-weight: 900; font-size: 15px; padding: 4px 6px; border-radius: 3px; margin: 8px 0 5px; overflow-wrap: anywhere; break-after: avoid; }
   #print-receipt .wfis-kisi, #print-receipt .wfis-kisi span { color: #fff !important; }
   .wfis-kisi span:last-child { white-space: nowrap; flex-shrink: 0; }
-  /* Tezgah başlığı: emoji beyaz zeminde (siyah üstünde termal yazıcıda leke olur), ad siyah şeritte */
-  .wfis-bolum { margin-bottom: 7px; }
-  .wfis-tezgah { display: flex; align-items: center; gap: 5px; margin-bottom: 2px; break-after: avoid; }
-  .wfis-emoji { font-size: 18px; line-height: 20px; flex-shrink: 0; }
-  .wfis-tezgah b { flex: 1; background: #000 !important; font-weight: 900; font-size: 13px; line-height: 18px; letter-spacing: .06em; padding: 0 6px; border-radius: 3px; }
+  /* Tezgah başlığı: tek çerçeve; solda beyaz bölmede emoji (siyah üstünde termal yazıcıda leke olur), sağda siyah zeminde ad */
+  .wfis-bolum { margin-bottom: 8px; }
+  .wfis-tezgah { display: flex; align-items: stretch; height: 26px; box-sizing: border-box; border: 2px solid #000; border-radius: 6px; overflow: hidden; margin-bottom: 3px; break-after: avoid; background: #000 !important; }
+  .wfis-emoji { display: flex; align-items: center; justify-content: center; width: 34px; flex-shrink: 0; background: #fff !important; }
+  .wfis-emoji i { font-style: normal; font-size: 17px; line-height: 1; display: block; }
+  .wfis-tezgah b { flex: 1; display: flex; align-items: center; background: #000 !important; font-family: "Archivo Black", "Arial Black", Arial, sans-serif; font-weight: 400; font-size: 15px; line-height: 1; letter-spacing: .05em; padding: 0 9px; }
   #print-receipt .wfis-tezgah b { color: #fff !important; }
   .wfis-bolum .wfis-kutu:last-child { margin-bottom: 0; }
   .wfis-kutu { border: 2px solid #000; border-radius: 4px; padding: 3px 6px 4px; margin-bottom: 6px; }
