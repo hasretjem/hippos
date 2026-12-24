@@ -28,10 +28,10 @@ export function tekSatir(metin, yer, { punto = 12, kalin = 600 } = {}) {
 }
 
 // Listede ekmek/bıçak işaretli ürün varsa solda sabit işaret sütunu açılır (kaç işaretlik: 0, 1, 2);
-// işaretsiz satırlarda boş kalır, böylece bütün adlar aynı çizgiden başlar.
+// işaretsiz ürünlerde küçük bir tire durur (notlarda boş), böylece bütün adlar aynı çizgiden başlar.
 export const isaretSutunu = (items) => Math.max(0, ...(items || []).map((i) => (i.bicakGerekli ? 1 : 0) + (i.ekmekGerekli ? 1 : 0)));
 export const Isaretler = ({ item, sutun }) => (sutun > 0 && (
-  <span className="print-isaret" style={{ width: `${sutun * ISARET}px` }}>{item.bicakGerekli ? '🔪' : ''}{item.ekmekGerekli ? '🥖' : ''}</span>
+  <span className="print-isaret" style={{ width: `${sutun * ISARET}px` }}>{item.bicakGerekli ? '🔪' : ''}{item.ekmekGerekli ? '🥖' : ''}{!item.note && !item.bicakGerekli && !item.ekmekGerekli && <b className="print-tire">–</b>}</span>
 ));
 
 export function FisSatir({ item, ad, tutar, en = FIS_GENISLIK, sutun = 0 }) {

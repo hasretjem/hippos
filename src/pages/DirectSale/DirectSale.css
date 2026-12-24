@@ -1460,6 +1460,7 @@
   .print-row span:last-child { flex-shrink: 0; }
   /* Ekmek / bıçak işareti: solda sabit sütun, satırı büyütmez; adlar aynı hizadan başlar */
   .print-ad { display: flex; align-items: baseline; }
+  .print-isaret .print-tire { display: inline-block; width: 16px; text-align: center; font-size: 12px; font-weight: 700; }
   .print-row .print-ad > span:last-child { flex-shrink: 1; min-width: 0; }
   /* Online platform fişinin (OnlineFis) işaretleri */
   .print-bicak-mark, .print-ekmek-mark { font-size: 20px; margin-right: 5px; vertical-align: -3px; }
