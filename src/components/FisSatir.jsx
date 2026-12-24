@@ -27,14 +27,15 @@ export function tekSatir(metin, yer, { punto = 12, kalin = 600 } = {}) {
   return p >= EN_KUCUK ? { whiteSpace: 'nowrap', fontSize: `${p}px` } : null;
 }
 
-// Listede ekmek/bıçak işaretli ürün varsa solda sabit işaret sütunu açılır (kaç işaretlik: 0, 1, 2);
+// Her satırın solunda sabit işaret sütunu durur (listede iki işaretli ürün varsa iki işaretlik);
 // işaretsiz ürünlerde küçük bir tire durur (notlarda boş), böylece bütün adlar aynı çizgiden başlar.
-export const isaretSutunu = (items) => Math.max(0, ...(items || []).map((i) => (i.bicakGerekli ? 1 : 0) + (i.ekmekGerekli ? 1 : 0)));
-export const Isaretler = ({ item, sutun }) => (sutun > 0 && (
+export const isaretSutunu = (items) => Math.max(1, ...(items || []).map((i) => (i.bicakGerekli ? 1 : 0) + (i.ekmekGerekli ? 1 : 0)));
+export const ISARET_GENISLIK = ISARET;
+export const Isaretler = ({ item, sutun }) => (
   <span className="print-isaret" style={{ width: `${sutun * ISARET}px` }}>{item.bicakGerekli ? '🔪' : ''}{item.ekmekGerekli ? '🥖' : ''}{!item.note && !item.bicakGerekli && !item.ekmekGerekli && <b className="print-tire">–</b>}</span>
-));
+);
 
-export function FisSatir({ item, ad, tutar, en = FIS_GENISLIK, sutun = 0 }) {
+export function FisSatir({ item, ad, tutar, en = FIS_GENISLIK, sutun = 1 }) {
   const yer = en - ARALIK - genislik(tutar, 12, 600) - sutun * ISARET;
   return (
     <div className="print-row">

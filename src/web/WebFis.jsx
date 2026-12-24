@@ -5,7 +5,7 @@
 import { Fragment } from 'react';
 import '@fontsource/archivo-black/400.css';
 import { TEK_KISILIK, kisiSirala } from './webMenu';
-import { FIS_GENISLIK, FisSatir, KUTU_GENISLIK, isaretSutunu, tekSatir } from '../components/FisSatir';
+import { FIS_GENISLIK, FisSatir, KUTU_GENISLIK, ISARET_GENISLIK, Isaretler, isaretSutunu, tekSatir } from '../components/FisSatir';
 
 const TLf = (n) => `${new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n) || 0)} ₺`;
 const notMetni = (ad) => String(ad || '').replace(/^Not:\s*/, '');
@@ -115,7 +115,7 @@ function Govde({ items }) {
     <div className="wfis-bolum" key={tz.id}>
       <div className="wfis-tezgah">{tz.emoji && <span className="wfis-emoji"><i>{tz.emoji}</i></span>}<b>{tz.ad}</b></div>
       {bolumler.get(tz.id).map((b, bi) => {
-        if (b.tur === 'salataya') return b.satirlar.map((m) => <div className="wfis-salataya" key={m}><span style={tekSatir(m, FIS_GENISLIK, { kalin: 800 }) || undefined}>{m}</span></div>);
+        if (b.tur === 'salataya') return b.satirlar.map((m) => <div className="print-row wfis-salataya" key={m}><span className="print-ad"><Isaretler item={{}} sutun={1} /><span style={tekSatir(m, FIS_GENISLIK - ISARET_GENISLIK, { kalin: 800 }) || undefined}>{m}</span></span></div>);
         if (b.tur === 'liste') {
           return (
             <div className="wfis-liste" key={bi}>
@@ -126,14 +126,12 @@ function Govde({ items }) {
         // Kutunun notu ("Not: …") en üstte; diğer notlar (seçimler, ekmek) yerinde
         const kutuNotlari = b.items.filter((i) => i.note && /^Not:/.test(i.ad));
         const satirlar = b.salata ? salataSatirlari(b.items.filter((i) => !kutuNotlari.includes(i))) : b.items.filter((i) => !kutuNotlari.includes(i));
-        // Sandviç ve kahvaltıda işaret sütunu hep açık: ekmek/bıçak işareti ya da tire, adlar aynı hizada
-        const sutun = b.salata ? 0 : Math.max(1, isaretSutunu(satirlar));
         const toplam = TLf(b.items.reduce((t, i) => t + (i.note ? 0 : Number(i.fiyat) || 0), 0));
         return (
           <div className="wfis-kutu" key={bi}>
             <div className="wfis-baslik"><span>{b.baslik}</span><span>{toplam}</span></div>
             {kutuNotlari.map((i) => <div className="wfis-kutu-not" key={i.id}><small>NOT</small>"{notMetni(i.ad)}"</div>)}
-            {satirlar.map((i) => (i.note ? <NotSatiri key={i.id} item={i} /> : <Satir key={i.id} item={i} en={KUTU_GENISLIK} sutun={sutun} />))}
+            {satirlar.map((i) => (i.note ? <NotSatiri key={i.id} item={i} /> : <Satir key={i.id} item={i} en={KUTU_GENISLIK} sutun={isaretSutunu(satirlar)} />))}
           </div>
         );
       })}
