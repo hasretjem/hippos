@@ -28,26 +28,20 @@ export function fisAdiDuzelt(ad) {
     .replace(/\s+/g, ' ').replace(/[\s,]+$/, '').trim();
 }
 
-// Art arda gelen aynı ürünler tek satırda: "2× Ev Köftesi 180,00".
-// Notu olan ürün başkasıyla birleşmez, not kime ait belli kalsın: site siparişinde aynı kalemin (web.s) adetleri birleşir;
-// kasada elle girilenlerde arkasından not gelen sıra hiç birleşmez.
-export function ayniUrunleriBirlestir(items) {
-  const liste = items || [];
-  const ad = (i) => i.fisAdi || i.ad;
-  const notlular = new Set(liste.filter((i) => i.note && i.web).map((i) => i.web.s));
+// Sandviç kutusunda art arda gelen aynı malzemeler tek satırda, porsiyonları toplanır: "2× Kaşar (toplam 8 dilim)".
+// Diğer bölümlerde ve elle girilen fişlerde ürünler alt alta tek tek yazar (24 Aralık kararı).
+export function ayniMalzemeleriBirlestir(items) {
   const out = [];
-  for (let b = 0; b < liste.length;) {
-    const ilk = liste[b];
-    let son = b + 1;
-    if (!ilk.note) {
-      const uyar = (i) => !i.note && ad(i) === ad(ilk) && !i.web === !ilk.web
-        && (!ilk.web || i.web.s === ilk.web.s || (!notlular.has(i.web.s) && !notlular.has(ilk.web.s)));
-      while (son < liste.length && uyar(liste[son])) son++;
-      if (!ilk.web && liste[son]?.note) son = b + 1;
-    }
-    const grup = liste.slice(b, son);
-    out.push(grup.length > 1 ? { ...ilk, fisAdet: grup.length, fiyat: Math.round(grup.reduce((t, i) => t + (Number(i.fiyat) || 0), 0) * 100) / 100 } : ilk);
-    b = son;
-  }
+  (items || []).forEach((i) => {
+    const son = out[out.length - 1];
+    if (!i.note && son && !son.note && (son.fisAdi || son.ad) === (i.fisAdi || i.ad)) {
+      out[out.length - 1] = {
+        ...son,
+        fisAdet: (son.fisAdet || 1) + 1,
+        fiyat: Math.round(((Number(son.fiyat) || 0) + (Number(i.fiyat) || 0)) * 100) / 100,
+        prs: son.prs && i.prs && son.prs.birim === i.prs.birim ? { ...son.prs, sayi: son.prs.sayi + i.prs.sayi } : null,
+      };
+    } else out.push(i);
+  });
   return out;
 }

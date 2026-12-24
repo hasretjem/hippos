@@ -5,13 +5,12 @@ import { webNotunuAyir } from '../web/webMenu';
 import { siparisNoBul } from '../pages/OnlineSiparis/olSatis';
 import { TL } from '../hooks/useHipposData';
 import { FisSatir, Isaretler, isaretSutunu } from './FisSatir';
-import { ayniUrunleriBirlestir, fisAdiDuzelt } from '../utils/fisAd';
+import { fisAdiDuzelt } from '../utils/fisAd';
 
 export default function FisSablonu({ masa, items, not = '', indirim = null, fisRef }) {
   const liste = items || [];
   const fisSiparisNo = siparisNoBul(liste);
   const sutun = isaretSutunu(liste);
-  const satirlar = ayniUrunleriBirlestir(liste);
   const fisOnline = liste.some((i) => i.online);
   const fisWeb = !fisOnline && webFisMi(liste);
   const webNot = fisWeb ? (webNotunuAyir(not) || webNotunuAyir(liste.find((i) => i.web?.m)?.web.m)) : null;
@@ -31,12 +30,12 @@ export default function FisSablonu({ masa, items, not = '', indirim = null, fisR
       </div>
       {fisOnline ? <OnlineFis items={liste} /> : fisWeb ? <WebFis items={liste} genelNot={webNot?.not} /> : (
         <div className="print-items">
-          {satirlar.map((item) => (item.note ? (
+          {liste.map((item) => (item.note ? (
             <div key={item.id} className="print-row note-row">
               <span className="print-ad"><Isaretler item={item} sutun={sutun} /><span>{`"${item.ad}"`}</span></span>
               <span />
             </div>
-          ) : <FisSatir key={item.id} item={item} ad={`${item.fisAdet > 1 ? `${item.fisAdet}× ` : ''}${fisAdiDuzelt(item.ad)}`} tutar={TL(item.fiyat)} sutun={sutun} />))}
+          ) : <FisSatir key={item.id} item={item} ad={fisAdiDuzelt(item.ad)} tutar={TL(item.fiyat)} sutun={sutun} />))}
         </div>
       )}
       <div className="print-total-box">

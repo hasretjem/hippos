@@ -1,4 +1,5 @@
 import { balikYayini, grupAyari } from './balikAyar.js';
+import { porsiyonBulucu } from './porsiyon.js';
 // Hippos ürünlerinden web sitesinin menüsünü (tek JSON) üretir. Saf fonksiyonlar — test edilebilir.
 // Ürün başına ayarlar (gizle, fotoğraf, içerik, malzeme hapları, yanına iyi gider, kategori değiştirme)
 // "Web Menü" sayfasından girilir ve web_urun_ayar'da tutulur; anahtar 'p:<ürün id>'.
@@ -814,6 +815,9 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
   // c: ürünün sitedeki kategorisi (sicak, salata, kahvalti…); fişteki tezgah bölümü buna göre seçilir.
   let isaretli = 0;
   const siteAdi = siteAdiBulucu(menu);
+  // Sandviç malzemesinin fişte yazan porsiyonu (i.prs); kasa hesabına girmez
+  const prs = porsiyonBulucu(ctx.ol);
+  const prsli = (kalem, p) => (p ? { ...kalem, prs: p } : kalem);
   const siteKat = (k) => {
     const key = String(k.key || '');
     if (key.startsWith('p:oli:') || key.startsWith('oli:')) return 'icecek';
@@ -868,7 +872,8 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
       const sandvicAdi = `${ay.ad || s.ad} (${k.ekmek?.ad || (boy === 'buyuk' ? 'Büyük' : 'Küçük')})`;
       for (let n = 0; n < adet; n++) {
         if (urunler.length) {
-          const parca = urunler.map(kasaKalemi);
+          const porsiyonlar = prs.recete(s, boy, urunler);
+          const parca = urunler.map((u, j) => prsli(kasaKalemi(u), porsiyonlar[j]));
           // Elle fiyatta toplam ürünlerden farklı olabilir: fark ürünlere oranla dağıtılır, toplam = sitedeki fiyat
           const toplam = parca.reduce((t, i) => t + (Number(i.fiyat) || 0), 0);
           if (fiyat > 0 && toplam > 0 && Math.abs(toplam - fiyat) >= 0.01) {
@@ -888,7 +893,7 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
           const m = (menu?.byo?.malzemeler || []).find((x) => x.key === e.key);
           const u = m && byId.get(String(m.id?.[boy]));
           for (let i = 0; i < Math.max(1, Math.min(5, Number(e.adet) || 1)); i++) {
-            if (u) items.push(kasaKalemi(u));
+            if (u) items.push(prsli(kasaKalemi(u), prs.tek(u, boy)));
             else if (n === 0 && i === 0) eksikler.push(`Ekstra ${e.ad || e.key}`);
           }
         });
@@ -927,7 +932,7 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
           const mm = bul(menu?.byo?.malzemeler, m.key);
           const u = mm && byId.get(String(mm.id?.[boy]));
           for (let i = 0; i < Math.max(1, Math.min(5, Number(m.adet) || 1)); i++) {
-            if (u) items.push(kasaKalemi(u));
+            if (u) items.push(prsli(kasaKalemi(u), prs.tek(u, boy)));
             else if (n === 0 && i === 0) eksikler.push(m.ad || m.key);
           }
         });
