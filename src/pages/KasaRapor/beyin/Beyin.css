@@ -284,3 +284,28 @@
 @media (max-width: 760px) { .by-kartlar { grid-template-columns: 1fr; } }
 .by-rakam.by-tahmin small .by-fark.by-iyi { color: #d3f9d8 !important; }
 .by-rakam.by-tahmin small .by-fark.by-kotu { color: #fff !important; text-decoration: underline; }
+
+/* Haftalık çubuklar: sayı üstte, tarih altta hep yazar; son 8 hafta sığar, eskiler yana kayar */
+.by-hcubuklar { display: flex; gap: 6px; overflow-x: auto; background: #fff; border: 2px solid #e9ecef; border-radius: 14px; padding: 10px 8px 8px; scrollbar-width: thin; }
+.by-hcbk { flex: 1 0 calc((100% - 42px) / 8); min-width: 46px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.by-hcbk > div { width: 100%; height: 110px; display: flex; align-items: flex-end; border-bottom: 2px solid #495057; }
+.by-hcbk i { display: block; width: 100%; min-height: 2px; background: #e94f37; border-radius: 5px 5px 0 0; }
+.by-hcbk.by-suren i { background: #f6b1a5; }
+.by-pencere .by-hcbk b { font-size: 15px; font-weight: 900; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.by-pencere .by-hcbk span { font-size: 13px; font-weight: 700; color: #343a40 !important; white-space: nowrap; }
+.by-pencere .by-hcubuklar + .by-ipucu { font-size: 13px; color: #495057 !important; }
+
+/* Fiyat uyarısı: hafta hafta fiyat, adet, ciro */
+.by-haftalar { display: flex; flex-direction: column; gap: 6px; }
+.by-hafta { display: grid; grid-template-columns: minmax(0, 2fr) 1fr 1fr 1fr; gap: 6px 10px; align-items: center; background: #fff; border: 2px solid #e9ecef; border-radius: 12px; padding: 10px 12px; }
+.by-hafta.by-degisti { border-color: #e94f37; background: #fff5f3; }
+.by-hafta > div { display: flex; flex-direction: column; }
+.by-pencere .by-hafta span { font-size: 13px; font-weight: 700; color: #495057 !important; }
+.by-pencere .by-hafta b { font-size: 17px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.by-pencere .by-hafta small { font-size: 13px; font-weight: 700; color: #495057 !important; }
+.by-pencere .by-hafta small.by-hafta-zam { font-size: 14px; font-weight: 800; color: #c2381f !important; }
+@media (max-width: 640px) {
+  .by-hafta { grid-template-columns: 1fr 1fr 1fr; }
+  .by-hafta-tarih { grid-column: 1 / -1; }
+  .by-pencere .by-satir-btn .by-btn { flex: 1 1 100%; min-height: 48px; font-size: 16px; justify-content: center; }
+}

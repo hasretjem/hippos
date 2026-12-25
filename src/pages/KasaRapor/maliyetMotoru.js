@@ -25,8 +25,9 @@ function noktaBul(seri, gun) {
   return sec || seri[0] || null;
 }
 
-export async function maliyetSerisiGetir() {
-  const r = await fetch('/api/recete?resource=maliyetSerisi');
+// taze: reçete az önce değiştiyse tarayıcı önbelleğini atla
+export async function maliyetSerisiGetir(taze = false) {
+  const r = await fetch('/api/recete?resource=maliyetSerisi', taze ? { cache: 'reload' } : undefined);
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'Maliyetler yüklenemedi');
   return j;

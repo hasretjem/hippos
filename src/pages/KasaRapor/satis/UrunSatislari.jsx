@@ -1,11 +1,12 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarDays, ChevronDown, ChevronRight, Download, Image as ImageIcon, RefreshCw, Search, X } from 'lucide-react';
+import { ArrowLeft, CalendarDays, ChevronDown, ChevronRight, Download, Image as ImageIcon, RefreshCw, Search, X } from 'lucide-react';
 import { maliyetMotoru, maliyetSerisiGetir, bayrakYazi, adNorm } from '../maliyetMotoru';
-import { aralikHesapla, bugunIso, satisOzeti, satilmayanlar, malzemeTuketimi, kullanimHaritasi, zamGecmisi, csvYap, katAdi, KATEGORI_SIRA, KANAL_ADI, tarihKisa, gunEkle, gunAdi } from './satisHesap';
+import { aralikHesapla, bugunIso, satisOzeti, satilmayanlar, malzemeTuketimi, kullanimHaritasi, zamGecmisi, csvYap, katAdi, BOLUMLER, bolumSuzgeci, KANAL_ADI, tarihKisa, gunEkle, gunAdi } from './satisHesap';
 import './UrunSatislari.css';
 
-// Kasa & Rapor > Ürün Satışları: seçilen günlerde ne sattık, ne kazandık. Sade tek liste; ayrıntı ürüne dokununca.
+// Kasa & Rapor > Ürün Satışları: seçilen günlerde ne sattık, ne kazandık. Önce telefon için tasarlandı:
+// üstte ciro, altında beş bölüm kartı; bölüme dokununca o bölümün ürünleri, ürüne dokununca ayrıntı.
 const TL0 = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 });
 const TL2 = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const tl = (n) => `${TL0.format(Math.round(Number(n) || 0))} ₺`;
@@ -21,6 +22,7 @@ const HAZIR = [
   ['ay', 'Bu Ay'],
 ];
 const YENILE_MS = 60000;
+const GUN_KISA = { Pazartesi: 'Pzt', Salı: 'Sal', Çarşamba: 'Çar', Perşembe: 'Per', Cuma: 'Cum', Cumartesi: 'Cmt', Pazar: 'Paz' };
 
 function Fark({ simdi, once, ters }) {
   if (!once || !(once > 0)) return null;
@@ -47,13 +49,15 @@ function UrunPenceresi({ aile, ar, motor, satirlar, degisiklikler, onKapat }) {
     return l;
   }, [ar.bas, ar.bit]);
   const enCok = Math.max(1, ...gunler.map((g) => aile.gunluk.get(g)?.a || 0));
+  const grafikRef = useRef(null);
+  useEffect(() => { if (grafikRef.current) grafikRef.current.scrollLeft = grafikRef.current.scrollWidth; }, [gunler.length]);
   const zamlar = useMemo(() => zamGecmisi(aile, degisiklikler, satirlar, motor), [aile, degisiklikler, satirlar, motor]);
   const indirim = aile.liste - aile.ciro;
   const ekmekAilesi = aile.key.startsWith('sandvic:');
   const kanallar = [...aile.kanal.entries()].filter(([, c]) => c > 0).sort((a, b) => b[1] - a[1]);
 
   return createPortal(
-    <div className="us-arka" onClick={onKapat} role="presentation">
+    <div className="us-perde us-arka" onClick={onKapat} role="presentation">
       <div className="us-pencere" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={aile.ad}>
         <header>
           <h2>{aile.ad}</h2>
@@ -69,35 +73,23 @@ function UrunPenceresi({ aile, ar, motor, satirlar, degisiklikler, onKapat }) {
           {ekmekAilesi && <p className="us-not">Her ekmek = 1 sandviç. Ciro sadece ekmeğin tutarıdır; içine konan peynir, domates gibi malzemeler kendi satırlarında sayılır.</p>}
 
           <h3>Nereden satıldı</h3>
-          <div className="us-tablo-kap">
-            <table className="us-tablo">
-              <thead>
-                <tr><th>Ürün</th><th className="sag">Adet</th><th className="sag">Ciro</th><th className="sag">Ort. fiyat</th><th className="sag">Maliyet</th><th className="sag">Kâr</th></tr>
-              </thead>
-              <tbody>
-                {aile.uyeler.map((u) => {
-                  const b = motor ? motor.bugunkuBirim(u.ad) : null;
-                  return (
-                    <tr key={u.ad}>
-                      <td>
-                        <b>{u.ad}</b>
-                        <small>{katAdi(u.k)}{u.liste > u.ciro + 0.5 ? ` · Hippos fiyatı ${tl2(u.liste / u.adet)}` : ''}</small>
-                      </td>
-                      <td className="sag">{adetY(u.adet)}</td>
-                      <td className="sag">{tl(u.ciro)}</td>
-                      <td className="sag">{u.adet ? tl2(u.ciro / u.adet) : '—'}</td>
-                      <td className="sag">
-                        {b ? tl2(b.birim) : <span className="us-soluk">reçete yok</span>}
-                        {b && b.bayrak ? <small className="us-rozet" title={bayrakYazi(b.bayrak)}>{b.bayrak & 1 ? 'faturasız' : 'tahmini'}</small> : null}
-                      </td>
-                      <td className="sag">{u.mc ? <><b>{yuzdeY(u.marj)}</b><small>{tl(u.kar)}</small></> : '—'}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="us-uyeler">
+            {aile.uyeler.map((u) => {
+              const b = motor ? motor.bugunkuBirim(u.ad) : null;
+              return (
+                <div key={u.ad} className="us-uye">
+                  <p><b>{u.ad}</b> <small>{katAdi(u.k)}{u.liste > u.ciro + 0.5 ? ` · Hippos fiyatı ${tl2(u.liste / u.adet)}` : ''}</small></p>
+                  <div><span>Adet</span><b>{adetY(u.adet)}</b></div>
+                  <div><span>Ciro</span><b>{tl(u.ciro)}</b></div>
+                  <div><span>Ort. fiyat</span><b>{u.adet ? tl2(u.ciro / u.adet) : '—'}</b></div>
+                  <div><span>Maliyet</span><b>{b ? tl2(b.birim) : 'reçete yok'}</b>{b && b.bayrak ? <small className="us-rozet" title={bayrakYazi(b.bayrak)}>{b.bayrak & 1 ? 'faturasız' : 'tahmini'}</small> : null}</div>
+                  <div><span>Kâr</span><b>{u.mc ? tl(u.kar) : '—'}</b></div>
+                  <div><span>Kâr oranı</span><b>{u.mc ? yuzdeY(u.marj) : '—'}</b></div>
+                </div>
+              );
+            })}
           </div>
-          <p className="us-not">Maliyet sütunu bugünkü fatura fiyatıyla birim maliyettir. Kâr ise her satışın kendi günündeki fatura fiyatıyla hesaplanır.</p>
+          <p className="us-not">Maliyet bugünkü fatura fiyatıyla birim maliyettir. Kâr ise her satışın kendi günündeki fatura fiyatıyla hesaplanır.</p>
 
           <div className="us-ikili">
             <div>
@@ -116,14 +108,15 @@ function UrunPenceresi({ aile, ar, motor, satirlar, degisiklikler, onKapat }) {
           {gunler.length > 1 && (
             <>
               <h3>Günlük satış adedi</h3>
-              <div className="us-grafik">
+              <div className="us-grafik" ref={grafikRef}>
                 {gunler.map((g) => {
                   const a = aile.gunluk.get(g)?.a || 0;
                   return (
                     <div key={g} className="us-cubuk" title={`${tarihKisa(g)} ${gunAdi(g)}: ${a} adet`}>
-                      <b>{a || ''}</b>
-                      <i style={{ height: `${Math.max(a ? 4 : 0, (a / enCok) * 100)}%` }} />
-                      <span>{gunler.length <= 14 ? `${g.slice(8, 10)}` : g.slice(8, 10) === '01' || g === gunler[0] ? `${g.slice(8, 10)}.${g.slice(5, 7)}` : ''}</span>
+                      <b>{a}</b>
+                      <div><i style={{ height: `${(a / enCok) * 100}%` }} /></div>
+                      <span>{tarihKisa(g)}</span>
+                      <small>{GUN_KISA[gunAdi(g)]}</small>
                     </div>
                   );
                 })}
@@ -135,20 +128,14 @@ function UrunPenceresi({ aile, ar, motor, satirlar, degisiklikler, onKapat }) {
           {zamlar.length === 0 ? (
             <p className="us-soluk">Kayıtlı fiyat değişikliği yok.</p>
           ) : (
-            <div className="us-tablo-kap">
-              <table className="us-tablo">
-                <thead><tr><th>Tarih</th><th>Ürün</th><th className="sag">Eski → Yeni</th><th className="sag">Günlük satış (önce → sonra)</th></tr></thead>
-                <tbody>
-                  {zamlar.map((z, i) => (
-                    <tr key={`${z.gun}-${z.ad}-${i}`}>
-                      <td>{tarihKisa(z.gun)}</td>
-                      <td>{z.ad}</td>
-                      <td className="sag"><b>{tl2(z.eski)} → {tl2(z.yeni)}</b>{z.yuzde !== null && <small className={z.yuzde > 0 ? 'us-kotu' : 'us-iyi'}>{z.yuzde > 0 ? '+' : ''}{Math.round(z.yuzde * 100)}%</small>}</td>
-                      <td className="sag">{z.onceOrt !== null && z.sonraOrt !== null ? `${z.onceOrt.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} → ${z.sonraOrt.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} adet/gün` : <span className="us-soluk">yeterli gün yok</span>}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="us-zamlar">
+              {zamlar.map((z, i) => (
+                <div key={`${z.gun}-${z.ad}-${i}`} className="us-zam">
+                  <p><b>{tl2(z.eski)} → {tl2(z.yeni)}</b>{z.yuzde !== null && <em className={z.yuzde > 0 ? 'us-kotu' : 'us-iyi'}>{z.yuzde > 0 ? '+' : ''}{Math.round(z.yuzde * 100)}%</em>}<span>{tarihKisa(z.gun)}</span></p>
+                  <small>{z.ad}</small>
+                  <small>{z.onceOrt !== null && z.sonraOrt !== null ? `Günde ${z.onceOrt.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} adetten ${z.sonraOrt.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} adede` : 'Öncesi/sonrası kıyası için yeterli gün yok'}</small>
+                </div>
+              ))}
               <p className="us-not">Günlük satış, zamdan önceki ve sonraki en fazla 14 günün ortalamasıdır (bu ailedeki tüm ürünler).</p>
             </div>
           )}
@@ -176,7 +163,9 @@ export default function UrunSatislari() {
   const bugun = bugunIso();
   const [tur, setTur] = useState('bugun');
   const [ozel, setOzel] = useState({ bas: gunEkle(bugun, -6), bit: bugun });
-  const [secili, setSecili] = useState(() => new Set());
+  const [bolum, setBolum] = useState(null); // açık bölüm (null = genel bakış)
+  const [alt, setAlt] = useState(null); // bölüm içi süzgeç
+  const ustRef = useRef(null);
   const [seri, setSeri] = useState(null);
   const [satirlar, setSatirlar] = useState(null);
   const [yuklenenAralik, setYuklenenAralik] = useState('');
@@ -243,41 +232,77 @@ export default function UrunSatislari() {
   const kullanim = useMemo(() => (seri ? kullanimHaritasi(seri) : new Map()), [seri]);
   const veriHazir = satirlar && yuklenenAralik === `${cekBas}|${ar.bit}`;
   const s = satirlar || [];
-  const oz = useMemo(() => satisOzeti(s, motor, { bas: ar.bas, bit: ar.bit, secili, gruplu }), [s, motor, ar, secili, gruplu]);
-  const onc = useMemo(() => satisOzeti(s, motor, { bas: ar.oBas, bit: ar.oBit, secili, gruplu }), [s, motor, ar, secili, gruplu]);
-  const oncMap = useMemo(() => new Map(onc.aileler.map((x) => [x.key, x])), [onc]);
-  const olmayanlar = useMemo(() => satilmayanlar(oz, motor, secili, gruplu), [oz, motor, secili, gruplu]);
-  const malz = useMemo(() => malzemeTuketimi(s, kullanim, { bas: ar.bas, bit: ar.bit, secili }), [s, kullanim, ar, secili]);
+  // Bölüm bölüm özetler: kartlar ve listeler aynı hesaptan gelir
+  const bolumler = useMemo(() => {
+    const hepsi = BOLUMLER.map((b) => {
+      const suz = bolumSuzgeci(motor, b.id);
+      return { ...b, oz: satisOzeti(s, motor, { bas: ar.bas, bit: ar.bit, suz, gruplu }), onc: satisOzeti(s, motor, { bas: ar.oBas, bit: ar.oBit, suz, gruplu }) };
+    });
+    return hepsi.filter((b) => b.id !== 'diger' || b.oz.toplam.ciro > 0 || b.id === bolum);
+  }, [s, motor, ar, gruplu, bolum]);
+  const secili = bolum ? bolumler.find((b) => b.id === bolum) : null;
+  const suz = useMemo(() => (bolum ? bolumSuzgeci(motor, bolum, alt) : null), [motor, bolum, alt]);
+  const oz = useMemo(() => satisOzeti(s, motor, { bas: ar.bas, bit: ar.bit, suz, gruplu }), [s, motor, ar, suz, gruplu]);
+  const onc = useMemo(() => satisOzeti(s, motor, { bas: ar.oBas, bit: ar.oBit, suz, gruplu }), [s, motor, ar, suz, gruplu]);
+  const olmayanlar = useMemo(() => satilmayanlar(oz, motor, suz, gruplu), [oz, motor, suz, gruplu]);
+  const malz = useMemo(() => malzemeTuketimi(s, kullanim, { bas: ar.bas, bit: ar.bit, suz }), [s, kullanim, ar, suz]);
+  const altAdet = (a) => satisOzeti(s, motor, { bas: ar.bas, bit: ar.bit, suz: bolumSuzgeci(motor, bolum, a), gruplu: false }).toplam;
 
-  // Kategoriler her zaman görünür (o gün satışı olmasa da); yanında seçilen günlerdeki adet
-  const katAdet = useMemo(() => {
-    const m = new Map(KATEGORI_SIRA.map((k) => [k, 0]));
-    for (const r of s) if (r[0] >= ar.bas && r[0] <= ar.bit && r[2] !== 'Hazır Notlar') m.set(r[2], (m.get(r[2]) || 0) + Number(r[5] || 0));
-    return m;
-  }, [s, ar]);
-  const kategoriler = useMemo(() => [...katAdet.keys()].sort((a, b) => (KATEGORI_SIRA.indexOf(a) + 1 || 99) - (KATEGORI_SIRA.indexOf(b) + 1 || 99)), [katAdet]);
-  const katDegistir = (k) => setSecili((o) => { const y = new Set(o); if (y.has(k)) y.delete(k); else y.add(k); return y; });
+  const bolumAc = (id) => {
+    setBolum(id);
+    setAlt(null);
+    setArama('');
+    setTimeout(() => ustRef.current && ustRef.current.scrollIntoView({ block: 'start' }), 0);
+  };
 
   const q = adNorm(arama);
   const eslesir = (x) => !q || adNorm(x.ad).includes(q) || x.uyeler.some((u) => adNorm(u.ad).includes(q));
-  const anaListe = oz.aileler.filter((x) => !x.ek && eslesir(x));
-  // Yönetim Paneli'ndeki gibi: kategori kategori, her bölümde en çok satılan üstte, hepsi görünür
-  const bolumler = useMemo(() => {
-    const m = new Map();
-    for (const x of anaListe) {
-      const k = x.kategoriler[0] || 'Diğer';
-      if (!m.has(k)) m.set(k, []);
-      m.get(k).push(x);
-    }
-    return [...m.entries()]
-      .sort((a, b) => (KATEGORI_SIRA.indexOf(a[0]) + 1 || 99) - (KATEGORI_SIRA.indexOf(b[0]) + 1 || 99))
-      .map(([k, l]) => ({ k, liste: [...l].sort((p, r) => r.adet - p.adet || r.ciro - p.ciro), adet: l.reduce((t, x) => t + x.adet, 0), ciro: l.reduce((t, x) => t + x.ciro, 0) }));
-  }, [anaListe]);
+  const sirala = (o) => o.aileler.filter((x) => !x.ek && eslesir(x)).sort((p, r) => r.adet - p.adet || r.ciro - p.ciro);
   const ekListe = oz.aileler.filter((x) => x.ek && eslesir(x));
-  const acik = acikAile ? oz.aileler.find((x) => x.key === acikAile) : null;
+  const acik = acikAile ? ((bolum ? oz : (bolumler.find((b) => b.id === acikAile.bolum) || {}).oz)?.aileler.find((x) => x.key === acikAile.key) || null) : null;
   const t = oz.toplam;
   const ot = onc.toplam;
-  const baslik = `Ürün Satışları · ${aralikYazi(ar)}${secili.size ? ` · ${[...secili].map(katAdi).join(', ')}` : ''}`;
+  const toplamCiro = bolumler.reduce((a, b) => a + b.oz.toplam.ciro, 0) || 1;
+  const bolumAdi = secili ? `${secili.ad}${alt ? ` › ${(secili.altlar.find((x) => x[0] === alt) || [])[1]}` : ''}` : '';
+  const sandvicte = bolum === 'sandvic';
+  const adetYaz = (id, x) => (id === 'sandvic' ? `${adetY(x.sandvic)} sandviç` : `${adetY(x.adet)} adet`);
+  const baslik = `Ürün Satışları · ${aralikYazi(ar)}${bolumAdi ? ` · ${bolumAdi}` : ''}`;
+
+  // Bir bölümün ürünleri, en çok satan üstte. sinir verilirse ilk N ürün.
+  const urunListesi = (kaynakOz, oncekiOz, bolumId, sinir) => {
+    const hepsi = sirala(kaynakOz);
+    const oncMap = new Map(oncekiOz.aileler.map((x) => [x.key, x]));
+    const enCok = Math.max(1, ...hepsi.map((x) => x.adet));
+    const liste = sinir && !q ? hepsi.slice(0, sinir) : hepsi;
+    if (!hepsi.length) return <p className="us-bos">{q ? 'Aramaya uyan ürün yok' : 'Bu seçimde satış yok'}</p>;
+    return (
+      <>
+        <div className="us-urunler">
+          {liste.map((x, i) => {
+            const o = oncMap.get(x.key);
+            return (
+              <button key={x.key} type="button" className="us-urun" onClick={() => setAcikAile({ key: x.key, bolum: bolumId })}>
+                <span className="us-sira">{i + 1}</span>
+                <span className="us-urun-orta">
+                  <b>{x.ad}</b>
+                  <span className="us-urun-alt">{tl(x.ciro)}{x.mc ? ` · kâr ${yuzdeY(x.marj)}` : ' · reçete yok'}{x.uyeler.length > 1 ? ` · ${x.uyeler.length} çeşit` : ''}</span>
+                  <i className="us-cizgi"><i style={{ width: `${Math.max(1, (x.adet / enCok) * 100)}%` }} /></i>
+                </span>
+                <span className="us-urun-sag">
+                  <b>{adetY(x.adet)}</b>
+                  <span>adet</span>
+                  <Fark simdi={x.adet} once={o ? o.adet : 0} />
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {liste.length < hepsi.length && (
+          <button type="button" className="us-hepsi us-png-yok" onClick={() => bolumAc(bolumId)}>Hepsini gör ({hepsi.length} ürün) <ChevronRight size={18} /></button>
+        )}
+      </>
+    );
+  };
 
   const excel = () => {
     const blob = new Blob([csvYap(oz, baslik)], { type: 'text/csv;charset=utf-8' });
@@ -312,30 +337,21 @@ export default function UrunSatislari() {
   };
 
   return (
-    <div className="us-govde">
+    <div className="us-govde" ref={ustRef}>
       <section className="us-ust">
         <div className="us-tarihler">
           {HAZIR.map(([k, ad]) => (
             <button key={k} type="button" className={tur === k ? 'on' : ''} onClick={() => setTur(k)}>{ad}</button>
           ))}
-          <button type="button" className={tur === 'ozel' ? 'on' : ''} onClick={() => setTur('ozel')}><CalendarDays size={18} /> Tarih Seç</button>
+          <button type="button" className={`us-tarih-sec ${tur === 'ozel' ? 'on' : ''}`} onClick={() => setTur('ozel')}><CalendarDays size={18} /> Tarih seç</button>
+          <button type="button" className="us-ikon" onClick={yukle} disabled={yukleniyor} aria-label="Yenile"><RefreshCw size={18} className={yukleniyor ? 'us-don' : ''} /></button>
           {tur === 'ozel' && (
             <span className="us-ozel">
-              <input type="date" value={ozel.bas} max={bugun} onChange={(e) => e.target.value && setOzel((o) => ({ ...o, bas: e.target.value }))} />
+              <input type="date" aria-label="Başlangıç" value={ozel.bas} max={bugun} onChange={(e) => e.target.value && setOzel((o) => ({ ...o, bas: e.target.value }))} />
               <span>–</span>
-              <input type="date" value={ozel.bit} max={bugun} onChange={(e) => e.target.value && setOzel((o) => ({ ...o, bit: e.target.value }))} />
+              <input type="date" aria-label="Bitiş" value={ozel.bit} max={bugun} onChange={(e) => e.target.value && setOzel((o) => ({ ...o, bit: e.target.value }))} />
             </span>
           )}
-          <span className="us-bosluk" />
-          <button type="button" className="us-ikon" onClick={yukle} disabled={yukleniyor} aria-label="Yenile"><RefreshCw size={18} className={yukleniyor ? 'us-don' : ''} /></button>
-        </div>
-        <div className="us-kategoriler">
-          <button type="button" className={secili.size === 0 ? 'on' : ''} onClick={() => setSecili(new Set())}>Tümü</button>
-          {kategoriler.map((k) => (
-            <button key={k} type="button" className={`${secili.has(k) ? 'on' : ''} ${katAdet.get(k) ? '' : 'us-sifir'}`} onClick={() => katDegistir(k)}>
-              {katAdi(k)} <small>{adetY(katAdet.get(k) || 0)}</small>
-            </button>
-          ))}
         </div>
       </section>
 
@@ -344,108 +360,103 @@ export default function UrunSatislari() {
 
       {veriHazir && (
         <div ref={raporRef} className="us-rapor">
-          <p className="us-donem">
-            <b>{aralikYazi(ar)}</b>
-            {secili.size ? ` · ${[...secili].map(katAdi).join(', ')}` : ''}
-            <span> · oklar {ar.oEtiket}{ar.bugunDahil ? ' (bugün henüz bitmedi)' : ''}</span>
-          </p>
-
-          <section className="us-kutular">
-            <div className="us-kutu us-koyu">
-              <span>Ciro</span>
-              <b>{tl(t.ciro)}</b>
-              <small><Fark simdi={t.ciro} once={ot.ciro} /> {t.indirim > 0.5 ? `· iskonto/ikram ${tl(t.indirim)}` : ''}</small>
+          {secili && (
+            <div className="us-bolum-ust">
+              <div className="us-bolum-bas">
+                <button type="button" className="us-geri us-png-yok" aria-label="Tüm bölümlere dön" onClick={() => bolumAc(null)}><ArrowLeft size={22} /> <span>Tümü</span></button>
+                <h2>{secili.simge} {secili.ad}</h2>
+              </div>
+              {secili.altlar.length > 0 && (
+                <div className="us-altlar" role="group" aria-label="Bölüm içi süzgeç">
+                  {[[null, 'Hepsi'], ...secili.altlar].map(([id, ad]) => (
+                    <button key={ad} type="button" className={alt === id ? 'on' : ''} onClick={() => setAlt(id)}>{ad} <small>{tl(altAdet(id).ciro)}</small></button>
+                  ))}
+                </div>
+              )}
             </div>
-            <div className="us-kutu us-koyu">
-              <span>Kâr</span>
-              <b>{tl(t.kar)} <em>{yuzdeY(t.marj)}</em></b>
-              <small><Fark simdi={t.kar} once={ot.kar} /> · reçetesi olan satışlardan (cironun {yuzdeY(t.kapsam)}'i)</small>
-            </div>
-            <div className="us-kutu us-koyu">
-              <span>Satılan adet</span>
-              <b>{adetY(t.adet)}</b>
-              <small><Fark simdi={t.adet} once={ot.adet} /></small>
-            </div>
-          </section>
-
-          {oz.kanallar.length > 1 && (
-            <p className="us-kanallar">
-              {oz.kanallar.map((k) => (
-                <span key={k.kanal}><b>{KANAL_ADI[k.kanal] || k.kanal}</b> {tl(k.ciro)}{k.marj !== null ? <small> · kâr {yuzdeY(k.marj)}</small> : null}</span>
-              ))}
-            </p>
           )}
 
-          <section className="us-blok">
-            <div className="us-liste-bas">
-              <h2>Satılan ürünler <small>{anaListe.length} ürün · her bölümde en çok satılan üstte · dokun: ayrıntı</small></h2>
-              <div className="us-anahtar us-png-yok" role="group" aria-label="Görünüm">
-                <button type="button" className={!gruplu ? 'on' : ''} onClick={() => grupluDegistir(false)}>Tek tek</button>
-                <button type="button" className={gruplu ? 'on' : ''} onClick={() => grupluDegistir(true)}>Gruplu</button>
+          <section className="us-ana-kutu">
+            <p className="us-ana-donem">{aralikYazi(ar)}{ar.bugunDahil ? ' · sürüyor' : ''}</p>
+            <div className="us-ana-ciro">
+              <span>Ciro</span>
+              <b>{tl(t.ciro)}</b>
+              <p>{ot.ciro > 0 ? <><Fark simdi={t.ciro} once={ot.ciro} /> {ar.oEtiket}</> : 'Kıyaslanacak önceki satış yok'}{t.indirim > 0.5 ? ` · ${tl(t.indirim)} iskonto` : ''}</p>
+            </div>
+            <div className="us-ana-iki">
+              <div>
+                <span>Kâr</span>
+                <b>{t.mc ? tl(t.kar) : '—'}</b>
+                <p>{t.mc ? <>oran <strong>{yuzdeY(t.marj)}</strong><br />reçeteli satış {yuzdeY(t.kapsam)}</> : 'reçetesi olan satış yok'}</p>
               </div>
-              <label className="us-ara us-png-yok">
-                <Search size={17} />
-                <input type="search" placeholder="Ürün ara…" value={arama} onChange={(e) => setArama(e.target.value)} />
-              </label>
-              <button type="button" className="us-btn us-png-yok" onClick={png} disabled={pngHazirlaniyor}><ImageIcon size={17} /> {pngHazirlaniyor ? '…' : 'PNG'}</button>
-              <button type="button" className="us-btn us-png-yok" onClick={excel}><Download size={17} /> Excel</button>
+              <div>
+                <span>{sandvicte ? 'Satılan sandviç' : 'Satılan adet'}</span>
+                <b>{adetY(sandvicte ? t.sandvic : t.adet)}</b>
+                <p><Fark simdi={sandvicte ? t.sandvic : t.adet} once={sandvicte ? ot.sandvic : ot.adet} /></p>
+                {sandvicte && <p>malzemelerle {adetY(t.adet)} kalem</p>}
+              </div>
             </div>
-            <div className="us-tablo-kap">
-              <table className="us-tablo us-ana">
-                <thead>
-                  <tr><th>Ürün</th><th className="sag">Adet</th><th className="sag">Ciro</th><th className="sag">Kâr</th></tr>
-                </thead>
-                <tbody>
-                  {anaListe.length === 0 && <tr><td colSpan={4} className="us-bos">Bu seçimde satış yok</td></tr>}
-                  {bolumler.map((b) => (
-                    <Fragment key={b.k}>
-                      <tr className="us-bolum">
-                        <td colSpan={4}>
-                          <div className="us-bolum-ic">
-                            <b>{katAdi(b.k)} — en çok satılanlar</b>
-                            <small>{adetY(b.adet)} adet · {tl(b.ciro)}</small>
-                          </div>
-                        </td>
-                      </tr>
-                      {b.liste.map((x, i) => {
-                        const o = oncMap.get(x.key);
-                        return (
-                          <tr key={x.key} className={`${x.azSatan ? 'us-az' : ''}`} onClick={() => setAcikAile(x.key)}>
-                            <td>
-                              <div className="us-sirali">
-                                <span className="us-sira">{i + 1}</span>
-                                <div>
-                                  <b>{x.cokSatan && <i className="us-nokta" title="Cironun %80'ini getiren ürünlerden" />}{x.ad}</b>
-                                  <small>{x.uyeler.length > 1 ? `${x.uyeler.length} çeşit · ${x.kategoriler.map(katAdi).join(', ')}` : x.uyeler[0]?.ak || ''}</small>
-                                </div>
-                              </div>
-                            </td>
-                            <td className="sag"><b>{adetY(x.adet)} adet</b><Fark simdi={x.adet} once={o ? o.adet : 0} /></td>
-                            <td className="sag">{tl(x.ciro)}</td>
-                            <td className="sag">
-                              {x.mc ? <><b>{yuzdeY(x.marj)}</b><small>{tl(x.kar)}{x.kapsam < 0.98 ? ' · kısmi' : ''}</small></> : <span className="us-soluk">reçete yok</span>}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </Fragment>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="us-not us-png-yok"><i className="us-nokta" /> Cironun %80'ini getiren ürünler · soluk satırlar çok az satanlar · "faturasız" fiyatlar Reçeteler'de elle girilmiştir.</p>
           </section>
+
+          {!secili && (
+            <section className="us-bolumler">
+              {bolumler.map((b) => {
+                const pay = b.oz.toplam.ciro / toplamCiro;
+                return (
+                  <button key={b.id} type="button" className="us-bkart" onClick={() => bolumAc(b.id)}>
+                    <span className="us-simge" aria-hidden="true">{b.simge}</span>
+                    <span className="us-bkart-orta">
+                      <b>{b.ad}</b>
+                      <span>{adetYaz(b.id, b.oz.toplam)}</span>
+                    </span>
+                    <span className="us-bkart-sag">
+                      <b>{tl(b.oz.toplam.ciro)}</b>
+                      <Fark simdi={b.oz.toplam.ciro} once={b.onc.toplam.ciro} />
+                    </span>
+                    <ChevronRight size={22} className="us-ok" />
+                    <span className="us-pay"><i className="us-cizgi"><i style={{ width: `${pay * 100}%` }} /></i><span>pay {yuzdeY(pay)}</span></span>
+                  </button>
+                );
+              })}
+            </section>
+          )}
+
+          <div className="us-arac us-png-yok">
+            <label className="us-ara">
+              <Search size={18} />
+              <input type="search" placeholder="Ürün ara…" value={arama} onChange={(e) => setArama(e.target.value)} />
+            </label>
+            <div className="us-anahtar" role="group" aria-label="Görünüm">
+              <button type="button" className={!gruplu ? 'on' : ''} onClick={() => grupluDegistir(false)}>Tek tek</button>
+              <button type="button" className={gruplu ? 'on' : ''} onClick={() => grupluDegistir(true)}>Gruplu</button>
+            </div>
+          </div>
+
+          {secili ? (
+            <section className="us-blok">
+              <h2>En çok satanlar</h2>
+              {urunListesi(oz, onc, bolum)}
+            </section>
+          ) : (
+            <div className="us-izgara">
+              {bolumler.filter((b) => b.oz.toplam.adet > 0 && (!q || sirala(b.oz).length)).map((b) => (
+                <section key={b.id} className="us-blok">
+                  <h2>{b.simge} {b.ad} <small>en çok satanlar</small></h2>
+                  {urunListesi(b.oz, b.onc, b.id, 5)}
+                </section>
+              ))}
+            </div>
+          )}
 
           {ekListe.length > 0 && (
             <Acilir baslik="Ekler" alt={`${ekListe.length} kalem · ${tl(ekListe.reduce((a, x) => a + x.ciro, 0))} · toplamlara dahil`} acik={ekAcik} setAcik={setEkAcik}>
               <table className="us-tablo us-ana">
                 <tbody>
                   {ekListe.map((x) => (
-                    <tr key={x.key} onClick={() => setAcikAile(x.key)}>
+                    <tr key={x.key} onClick={() => setAcikAile({ key: x.key, bolum })}>
                       <td><b>{x.ad}</b></td>
-                      <td className="sag">{adetY(x.adet)}</td>
+                      <td className="sag">{adetY(x.adet)} adet</td>
                       <td className="sag">{tl(x.ciro)}</td>
-                      <td className="sag">{x.mc ? yuzdeY(x.marj) : '—'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -453,7 +464,7 @@ export default function UrunSatislari() {
             </Acilir>
           )}
 
-          <Acilir baslik="Tahmini malzeme tüketimi" alt={`satılan ürünlerin reçetelerinden · satışların %${Math.round(malz.kapsam * 100)}'i hesapta`} acik={malzAcik} setAcik={setMalzAcik}>
+          <Acilir baslik="Tahmini malzeme tüketimi" alt={`satılan ürünlerin reçetelerinden · satışların %${Math.round(malz.kapsam * 100)} kadarı hesapta`} acik={malzAcik} setAcik={setMalzAcik}>
             {malz.liste.length === 0 ? <p className="us-soluk">Reçetesi olan satış yok.</p> : (
               <div className="us-malz">
                 {malz.liste.map((x) => (
@@ -471,6 +482,20 @@ export default function UrunSatislari() {
               </div>
             </Acilir>
           )}
+
+          {oz.kanallar.length > 1 && (
+            <section className="us-blok us-kanallar">
+              <h2>Nereye satıldı</h2>
+              {oz.kanallar.map((k) => (
+                <p key={k.kanal} className="us-kanal-satir"><span>{KANAL_ADI[k.kanal] || k.kanal}</span><b>{tl(k.ciro)}</b><small>{yuzdeY(k.ciro / (t.ciro || 1))}</small></p>
+              ))}
+            </section>
+          )}
+
+          <div className="us-paylas us-png-yok">
+            <button type="button" className="us-btn" onClick={png} disabled={pngHazirlaniyor}><ImageIcon size={18} /> {pngHazirlaniyor ? 'Hazırlanıyor…' : 'Resim olarak paylaş'}</button>
+            <button type="button" className="us-btn" onClick={excel}><Download size={18} /> Excel</button>
+          </div>
         </div>
       )}
 

@@ -3,7 +3,8 @@ import { Plus, Trash2, Package } from 'lucide-react';
 import { ModalKabuk } from '../Muhasebe2/m2Ortak';
 import SecimKutusu from './SecimKutusu';
 import { MalzemeFormu } from './HamMaddeler';
-import { fmt, fiyatFmt, rcApi, RECETE_BIRIMI, sayi, TL } from './rcOrtak';
+import { fmt, fiyatFmt, rcApi, RECETE_BIRIMI, sayi, tarihTR, TL } from './rcOrtak';
+import { firmaKisa } from './malzemeAra';
 
 let sayac = 0;
 const anahtar = () => `s${++sayac}`;
@@ -67,13 +68,15 @@ export default function ReceteDuzenle({ tur, urun, yariMamul, malzemeler, yariMa
       ...malzemeler
         .filter((m) => m.aktif)
         .filter((m) => tur === 'urun' || m.tur !== 'ambalaj')
-        .map((m) => ({ id: `m:${m.id}`, ad: m.ad, grup: m.tur === 'ambalaj' ? 'Ambalaj' : 'Malzeme', ek: m.fiyat != null ? `${fiyatFmt(m.fiyat)} ₺/${m.birim}` : 'fiyat yok' })),
+        .map((m) => ({ id: `m:${m.id}`, ad: m.ad, grup: m.tur === 'ambalaj' ? 'Ambalaj' : 'Malzeme', ek: m.fiyat != null ? `${fiyatFmt(Math.round(m.fiyat * 100) / 100)} ₺/${m.birim}` : 'fiyat yok', alt: [firmaKisa(m.firma), m.fiyatTarihi ? tarihTR(m.fiyatTarihi) : ''].filter(Boolean).join(' · '), ara: m.ara || [] })),
       ...yariMamuller
         .filter((y) => y.id !== receteId)
         .map((y) => ({ id: `a:${y.id}`, ad: y.ad, grup: 'Yarı mamul', ek: `${fiyatFmt(y.birimMaliyet)} ₺/${y.ciktiBirim}` })),
     ],
     [malzemeler, yariMamuller, receteId, tur],
   );
+
+  const secenekMap = useMemo(() => new Map(secenekler.map((s) => [s.id, s])), [secenekler]);
 
   function satirHesap(s) {
     const miktar = sayi(s.miktar);
@@ -235,8 +238,12 @@ export default function ReceteDuzenle({ tur, urun, yariMamul, malzemeler, yariMa
                               onYeni={(metin) => setYeni({ key: s.key, ad: metin || '' })}
                               yeniEtiket="+ Yeni malzeme tanımla"
                             />
+                            {(() => {
+                              const o = s.secim ? secenekMap.get(s.secim) : null;
+                              return o ? <small className="rc-secili-bilgi">{[o.ek, o.alt].filter(Boolean).join(' · ')}</small> : null;
+                            })()}
                           </td>
-                          <td className="sayi">
+                          <td className="sayi rc-hucre-miktar">
                             {(() => {
                               const m = s.secim.startsWith('m:') ? malzemeMap.get(s.secim.slice(2)) : null;
                               const olculer = m?.olculer || [];
@@ -277,17 +284,18 @@ export default function ReceteDuzenle({ tur, urun, yariMamul, malzemeler, yariMa
                             })()}
                           </td>
                           {tur === 'urun' && (
-                            <td>
+                            <td className="rc-hucre-paket">
                               <label className="rc-paket" title="Paket satışta eklenir">
                                 <input type="checkbox" checked={s.paket} onChange={(e) => guncelle(s.key, { paket: e.target.checked })} />
                                 <Package size={14} />
+                                <span className="rc-mobil">Sadece pakette ekle</span>
                               </label>
                             </td>
                           )}
-                          <td className={`sayi ${h.fiyatYok ? 'rc-uyari' : ''}`}>{h.tutar != null ? TL(h.tutar) : h.fiyatYok ? 'fiyat yok' : '—'}</td>
-                          <td>
+                          <td className={`sayi rc-hucre-tutar ${h.fiyatYok ? 'rc-uyari' : ''}`}>{h.tutar != null ? TL(h.tutar) : h.fiyatYok ? 'fiyat yok' : '—'}</td>
+                          <td className="rc-hucre-sil">
                             <button type="button" className="rc-ikon-btn" onClick={() => sil(s.key)} aria-label="Satırı sil">
-                              <Trash2 size={15} />
+                              <Trash2 size={15} /> <span className="rc-mobil">Sil</span>
                             </button>
                           </td>
                         </tr>
@@ -296,7 +304,7 @@ export default function ReceteDuzenle({ tur, urun, yariMamul, malzemeler, yariMa
                   </tbody>
                 </table>
               </div>
-              <button type="button" className="m2-btn sec mini" onClick={() => setSatirlar((l) => [...l, { key: anahtar(), secim: '', miktar: '', olcu: '', paket: false }])}>
+              <button type="button" className="m2-btn sec mini rc-satir-ekle" onClick={() => setSatirlar((l) => [...l, { key: anahtar(), secim: '', miktar: '', olcu: '', paket: false }])}>
                 <Plus size={14} style={{ verticalAlign: '-2px' }} /> Satır ekle
               </button>
 

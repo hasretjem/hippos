@@ -354,7 +354,7 @@ function malzemeKullanimi(v, receteId, carpan = 1, yigin = new Set(), cikti = ne
 async function maliyetSerisiHesapla() {
   const [v, urunler, fiyatlar, esl, olm, ols] = await Promise.all([
     veriYukle(),
-    hepsiniOku('products', 'id,ad,kategori,alt_kategori,satis_adi,is_az_variant,parent_id,fiyat,durum', { kolon: 'id' }),
+    hepsiniOku('products', 'id,ad,kategori,alt_kategori,satis_adi,is_az_variant,parent_id,fiyat,durum,gunun_menusu_kategori', { kolon: 'id' }),
     hepsiniOku('m2_rc_fiyatlar', 'malzeme_id,tarih,birim_fiyat,kaynak,olusturma'),
     hepsiniOku('beyin_eslestirme', 'urun_ad,kalemler,hazir,sabit_maliyet'),
     hepsiniOku('ol_malzemeler', 'id,ad,birim_gram,fiyat_turu,fiyat,tur,rc_malzeme_id'),
@@ -410,11 +410,13 @@ async function maliyetSerisiHesapla() {
   // 1) Reçetesi olan ürünler
   const urunSonuc = [];
   const receteliAdlar = new Set();
+  // Günün Menüsü bölümü (çorba / ana yemek / yardımcı / zeytinyağlı): raporlarda yemekleri ayırmak için
+  const gmMap = new Map(urunler.map((p) => [Number(p.id), p.gunun_menusu_kategori || null]));
   for (const p of urunler) {
     if (p.kategori === 'Hazır Notlar') continue;
     const anaId = p.is_az_variant && p.parent_id ? Number(p.parent_id) : Number(p.id);
     const r = v.urunReceteMap.get(anaId);
-    const temel = { id: p.id, ad: p.ad, k: p.kategori || '', ak: p.alt_kategori || '', satisAdi: p.satis_adi || '', az: !!p.is_az_variant, anaId, fiyat: Number(p.fiyat) || 0, durum: p.durum };
+    const temel = { id: p.id, ad: p.ad, k: p.kategori || '', ak: p.alt_kategori || '', satisAdi: p.satis_adi || '', az: !!p.is_az_variant, anaId, fiyat: Number(p.fiyat) || 0, durum: p.durum, gm: gmMap.get(Number(p.id)) || gmMap.get(anaId) || null };
     if (!r || r.gerekmez || !(v.kalemMap.get(r.id) || []).length) {
       urunSonuc.push({ ...temel, durumu: r && r.gerekmez ? 'gerekmez' : 'yok' });
       continue;
@@ -582,9 +584,10 @@ export default async function handler(req, res) {
     }
 
     if (resource === 'malzemeler' && req.method === 'GET') {
-      const [v, urunler, gecmisHepsi] = await Promise.all([
+      const [v, urunler, sozluk, gecmisHepsi] = await Promise.all([
         veriYukle(),
         urunleriOku(),
+        hepsiniOku('m2_rc_sozluk', 'malzeme_id,tedarikci_ad,urun_adi,yoksay', { kolon: 'id' }),
         hepsiniOku('m2_rc_fiyatlar', 'malzeme_id,tarih,birim_fiyat,olusturma', { kolon: 'tarih', artan: false }),
       ]);
       const urunAdlari = new Map(urunler.map((p) => [Number(p.id), p.ad]));
@@ -593,6 +596,15 @@ export default async function handler(req, res) {
       gecmisHepsi.forEach((g) => {
         if (!gecmisMap.has(g.malzeme_id)) gecmisMap.set(g.malzeme_id, []);
         gecmisMap.get(g.malzeme_id).push(g);
+      });
+      // Malzeme ararken firma adı ve faturadaki ürün adı da bulunsun ("Köfteci Yusuf", "Yusuf Köfte")
+      const araMap = new Map();
+      sozluk.forEach((s) => {
+        if (!s.malzeme_id || s.yoksay) return;
+        if (!araMap.has(s.malzeme_id)) araMap.set(s.malzeme_id, new Set());
+        const k = araMap.get(s.malzeme_id);
+        if (s.tedarikci_ad) k.add(s.tedarikci_ad);
+        if (s.urun_adi) k.add(s.urun_adi);
       });
       const ozelBas = isoGecerli(q.bas) ? q.bas : null;
       const bas3 = tarihGeri(91);
@@ -614,6 +626,7 @@ export default async function handler(req, res) {
           fiyatTarihi: f ? f.tarih : null,
           firma: f ? f.firma_adi : null,
           faturaNo: f ? f.fatura_no : null,
+          ara: [...(araMap.get(m.id) || [])],
           kayitSayisi: g.length,
           degisim: {
             ay3: degisimHesapla(g, bas3),

@@ -1,11 +1,13 @@
 import { createPortal } from 'react-dom';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Trash2, Plus, Save } from 'lucide-react';
 import Kategori from './Kategori';
 import { isaretKoy, ayarKaydet, eslestirmeKaydet, eslestirmeSil, notEkle, notSil, deneyEkle, deneySil, alimEkle, alimSil } from './beyinVeri';
 import { supabase } from '../../../services/supabase';
+import { maliyetSerisiGetir } from '../maliyetMotoru';
+import ReceteHizli from '../../Receteler/ReceteHizli';
 import {
-  tl, tl2, yuzde, isaretli, birimMaliyet, AYLIK, tarihKisa, GUNLER,
+  tl, tl2, yuzde, isaretli, birimMaliyet, AYLIK, tarihKisa, gunEkle, GUNLER,
   urunSimulasyon, malzemeSimulasyon, yeniUrunHesap, kanalHesap, odemeHesap, saatHaritasi, sepetHesap, fireHesap, deneySonuc, malzemeKullanimi, hedefHesap, receteSirasi, GRUPLAR, varsayilanGrup,
 } from './beyinHesap';
 
@@ -20,26 +22,71 @@ const sayi = (v) => {
 };
 const bugunIso = (model) => model.bugun;
 
-function Cubuklar({ seri, haftalar, alan = 'c', bicim = tl }) {
+// Haftalık çubuklar: her çubuğun üstünde sayı, altında tarih hep yazar (telefonda dokunmak gerekmez).
+// Ekrana son 8 hafta sığar, eskiler yana kaydırınca gelir. Süren hafta açık renkli.
+function Cubuklar({ seri, model, alan = 'c', bicim = tl, kisa = bicim }) {
+  const kap = useRef(null);
+  const haftalar = seri.has(model.buHafta) ? [...model.haftalar, model.buHafta] : model.haftalar;
   const deger = haftalar.map((h) => seri.get(h)?.[alan] || 0);
   const max = Math.max(1, ...deger);
+  useEffect(() => { if (kap.current) kap.current.scrollLeft = kap.current.scrollWidth; }, [haftalar.length]);
   return (
-    <div className="by-cubuklar">
-      {haftalar.map((h, i) => (
-        <div key={h} className="by-cbk" title={`${tarihKisa(h)}: ${bicim(deger[i])}`}>
-          <i style={{ height: `${(deger[i] / max) * 100}%` }} />
-          <span>{tarihKisa(h).split(' ')[0]}</span>
-        </div>
-      ))}
+    <>
+      <div className="by-hcubuklar" ref={kap}>
+        {haftalar.map((h, i) => {
+          const suren = h === model.buHafta;
+          return (
+            <div key={h} className={`by-hcbk ${suren ? 'by-suren' : ''}`} title={`${tarihKisa(h)} haftası: ${bicim(deger[i])}`}>
+              <b>{kisa(deger[i])}</b>
+              <div><i style={{ height: `${(deger[i] / max) * 100}%` }} /></div>
+              <span>{tarihKisa(h)}</span>
+            </div>
+          );
+        })}
+      </div>
+      <p className="by-ipucu">Alttaki tarihler haftanın ilk günü (Pazartesi).{seri.has(model.buHafta) ? ' Açık renkli olan bu hafta, henüz bitmedi.' : ''}{haftalar.length > 8 ? ' Eskiler için sağa çek.' : ''}</p>
+    </>
+  );
+}
+
+// Hafta hafta fiyat, adet, ciro. Fiyatın değiştiği hafta işaretli. En yeni hafta üstte.
+function HaftaListesi({ u, model }) {
+  const hepsi = [...model.haftalar, model.buHafta].filter((h) => u.seri.has(h));
+  const son = hepsi.slice(-8);
+  return (
+    <div className="by-haftalar">
+      <h4>Hafta hafta satış</h4>
+      {son.map((h) => {
+        const x = u.seri.get(h);
+        const once = u.seri.get(hepsi[hepsi.indexOf(h) - 1]);
+        const degisti = once && once.m > 0 && Math.abs(x.m - once.m) / once.m >= 0.05 && Math.abs(x.m - once.m) >= 0.5;
+        return (
+          <div key={h} className={`by-hafta ${degisti ? 'by-degisti' : ''}`}>
+            <div className="by-hafta-tarih">
+              <b>{tarihKisa(h)} – {tarihKisa(gunEkle(h, 6))}</b>
+              {h === model.buHafta && <small>bu hafta, sürüyor</small>}
+              {degisti && <small className="by-hafta-zam">Fiyat değişti: {tl2(once.m)} → {tl2(x.m)}</small>}
+            </div>
+            <div><span>Satış</span><b>{x.a} adet</b></div>
+            <div><span>Fiyat</span><b>{tl2(x.m)}</b></div>
+            <div><span>Ciro</span><b>{tl(x.c)}</b></div>
+          </div>
+        );
+      }).reverse()}
     </div>
   );
 }
 
+const miktarYaz = (n, birim) => `${n.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} ${birim === 'kg' ? 'g' : birim === 'lt' ? 'ml' : 'adet'}`;
+
 // ---------------- Ürün detayı ----------------
-function UrunDetay({ model, urun, onAc }) {
+function UrunDetay({ model, urun, onAc, onRecete }) {
   const u = model.urunMap.get(urun);
   if (!u) return <div className="by-bos">Bu ürün son 17 haftada satılmamış.</div>;
   const mal = model.maliyet.get(u.ad);
+  // Hippos menüsündeki ürünün maliyeti Reçeteler'den gelir; menüde olmayan (site ekstrası, eski ad) eski eşleştirmeden
+  const menuUrunu = model.motor ? model.motor.anaUrun(u.ad) : null;
+  const recete = menuUrunu && menuUrunu.kul && menuUrunu.kul.length ? menuUrunu.kul : null;
   if (u.sanal) {
     return (
       <div className="by-arac-ic">
@@ -51,7 +98,7 @@ function UrunDetay({ model, urun, onAc }) {
         </div>
         <p className="by-aciklama">Hesap: içinde tek ekmek olan {u.ornek} fişteki soğuk sandviç kalemlerinden ortalama alınır (birden çok sandviçli fişlerde malzemeyi hangi sandviçe gittiği bilinemediği için kullanılmaz). Adet tüm ekmek satırlarından gelir.</p>
         <h4>Haftalık sandviç adedi</h4>
-        <Cubuklar seri={u.seri} haftalar={model.haftalar} alan="a" bicim={(x) => `${x} adet`} />
+        <Cubuklar seri={u.seri} model={model} alan="a" bicim={(x) => `${x} adet`} kisa={(x) => String(x)} />
         <h4>Ortalama bir sandviçin içeriği</h4>
         <table className="by-tablo">
           <thead><tr><th>Kalem</th><th className="sag">Sandviç başına</th><th className="sag">Tutar</th><th className="sag">Maliyet</th></tr></thead>
@@ -81,10 +128,20 @@ function UrunDetay({ model, urun, onAc }) {
         <div><span>Marj</span><b>{yuzde(u.marj)}</b><small>{u.kar !== null ? `${tl(u.kar * AYLIK)}/ay kâr` : ''}</small></div>
       </div>
       <h4>Haftalık adet</h4>
-      <Cubuklar seri={u.seri} haftalar={model.haftalar} alan="a" bicim={(x) => `${x} adet`} />
-      <h4>Haftalık ciro</h4>
-      <Cubuklar seri={u.seri} haftalar={model.haftalar} />
-      {mal && (
+      <Cubuklar seri={u.seri} model={model} alan="a" bicim={(x) => `${x} adet`} kisa={(x) => String(x)} />
+      <h4>Haftalık ciro (₺)</h4>
+      <Cubuklar seri={u.seri} model={model} kisa={(x) => Math.round(x).toLocaleString('tr-TR')} />
+      {recete && (
+        <>
+          <h4>Reçetesi</h4>
+          <table className="by-tablo">
+            <tbody>
+              {recete.map(([ad, birim, miktar]) => <tr key={ad}><td>{ad}</td><td className="sag">{miktarYaz(Number(miktar), birim)}</td></tr>)}
+            </tbody>
+          </table>
+        </>
+      )}
+      {mal && !recete && (
         <>
           <h4>Maliyetin içeriği</h4>
           <table className="by-tablo">
@@ -105,8 +162,8 @@ function UrunDetay({ model, urun, onAc }) {
         </>
       )}
       <div className="by-satir-btn">
-        <button type="button" className="by-btn by-ana" onClick={() => onAc({ id: 'simulator', urun: u.ad })}>Simülatörde aç</button>
-        <button type="button" className="by-btn" onClick={() => onAc({ id: 'eslestirme', urun: u.ad })}>Maliyeti düzenle</button>
+        <button type="button" className="by-btn by-ana" onClick={() => (menuUrunu ? onRecete(menuUrunu.anaId || menuUrunu.id) : onAc({ id: 'eslestirme', urun: u.ad }))}>{menuUrunu && !recete ? 'Reçete yaz' : 'Maliyeti düzenle'}</button>
+        <button type="button" className="by-btn" onClick={() => onAc({ id: 'simulator', urun: u.ad })}>Simülatörde aç</button>
       </div>
     </div>
   );
@@ -521,7 +578,7 @@ function Alim({ d, model, onYenile }) {
 }
 
 // ---------------- Eşleştirme ----------------
-function Eslestirme({ d, model, setD, baslangic }) {
+function Eslestirme({ d, model, setD, baslangic, onRecete }) {
   const [filtre, setFiltre] = useState(baslangic ? 'hepsi' : 'sira');
   const [ara, setAra] = useState('');
   const [secili, setSecili] = useState(baslangic || null);
@@ -532,7 +589,7 @@ function Eslestirme({ d, model, setD, baslangic }) {
   const liste = kaynakListe.filter((u) => !ara || u.ad.toLocaleLowerCase('tr').includes(ara.toLocaleLowerCase('tr')));
   return (
     <div className="by-arac-ic">
-      <p className="by-aciklama">Her ürünün içinde hangi malzemeden kaç birim olduğu. Maliyetler buradan ve Online Sipariş malzeme listesindeki kg fiyatlarından hesaplanır. Malzemesi listede olmayan ürünlere (içecek, bal-kaymak…) elle maliyet yazabilirsin.</p>
+      <p className="by-aciklama">Hippos menüsündeki ürünlerin maliyeti Reçeteler'den gelir: ürüne dokun, reçetesini aç. Menüde olmayan site ürünlerinin gramajı burada girilir.</p>
       <div className="by-form">
         <label>Göster
           <select value={filtre} onChange={(e) => setFiltre(e.target.value)}>
@@ -547,7 +604,7 @@ function Eslestirme({ d, model, setD, baslangic }) {
       {filtre === 'sira' && (
         <p className="by-aciklama">Maliyeti hesaplanabilen satış (yemekler hariç) şu an <b>%{Math.round(model.kapsama.yemeksizOran * 100)}</b>. Listeyi yukarıdan aşağı doldurdukça son sütundaki orana çıkar. Yemekler şimdilik kapsam dışı.</p>
       )}
-      {secili && <EslestirmeDuzenle key={secili} urunAd={secili} kayit={eslMap.get(secili)} d={d} model={model} setD={setD} onKapat={() => setSecili(null)} />}
+      {secili && <EslestirmeDuzenle key={secili} urunAd={secili} kayit={eslMap.get(secili)} d={d} model={model} setD={setD} onKapat={() => setSecili(null)} onRecete={onRecete} />}
       <table className="by-tablo">
         <thead><tr><th>Ürün</th><th>Grup</th><th className="sag">4 hafta ciro</th><th className="sag">{filtre === 'sira' ? 'Girilince kapsam' : 'Maliyet'}</th><th className="sag">Marj</th></tr></thead>
         <tbody>
@@ -566,7 +623,8 @@ function Eslestirme({ d, model, setD, baslangic }) {
   );
 }
 
-function EslestirmeDuzenle({ urunAd, kayit, d, model, setD, onKapat }) {
+function EslestirmeDuzenle({ urunAd, kayit, d, model, setD, onKapat, onRecete }) {
+  const menuUrunu = model.motor ? model.motor.anaUrun(urunAd) : null;
   const [kalemler, setKalemler] = useState(() => (kayit?.kalemler || []).map((k) => ({ m: String(k.m), a: String(k.a) })));
   const [hazir, setHazir] = useState(kayit?.hazir || '');
   const [sabit, setSabit] = useState(kayit?.sabit_maliyet === null || kayit?.sabit_maliyet === undefined ? '' : String(kayit.sabit_maliyet));
@@ -604,6 +662,10 @@ function EslestirmeDuzenle({ urunAd, kayit, d, model, setD, onKapat }) {
       <label className="by-tek">Birleşik ad (kategori tablosunda küçük/büyük boyların toplandığı ad)
         <input value={birlesik} onChange={(e) => setBirlesik(e.target.value)} placeholder="Boş bırakırsan otomatik (malzeme adı)" />
       </label>
+      {menuUrunu && (
+        <button type="button" className="by-btn by-ana" onClick={() => onRecete(menuUrunu.anaId || menuUrunu.id)}>Reçetesini aç (malzeme ve gramaj)</button>
+      )}
+      {!menuUrunu && (<>
       <label className="by-tek">Hazır sandviç reçetesi (Online Sipariş'ten)
         <select value={hazir} onChange={(e) => setHazir(e.target.value)}>
           <option value="">— Kullanma, malzemeleri aşağıda gir —</option>
@@ -635,10 +697,11 @@ function EslestirmeDuzenle({ urunAd, kayit, d, model, setD, onKapat }) {
           <label className="by-tek">Elle maliyet / ek maliyet (₺)<input inputMode="decimal" value={sabit} onChange={(e) => setSabit(e.target.value)} placeholder="ör. içecek alış fiyatı" /></label>
         </>
       )}
+      </>)}
       <div className="by-satir-btn">
-        {toplam !== null && <b>Birim maliyet: {tl2(toplam)}</b>}
+        {!menuUrunu && toplam !== null && <b>Birim maliyet: {tl2(toplam)}</b>}
         <button type="button" className="by-btn by-ana" onClick={kaydet}><Save size={16} /> Kaydet</button>
-        {kayit && <button type="button" className="by-btn by-hafif" onClick={sil}><Trash2 size={16} /> Eşleştirmeyi sil</button>}
+        {kayit && !menuUrunu && <button type="button" className="by-btn by-hafif" onClick={sil}><Trash2 size={16} /> Eşleştirmeyi sil</button>}
         {mesaj && <small className="by-not">{mesaj}</small>}
       </div>
     </div>
@@ -742,6 +805,7 @@ function KartDetay({ t, d, model, setD, onAc }) {
         <p>{t.cumle}</p>
         <p className="by-aksiyon">👉 {t.aksiyon}{t.not ? ` (${t.not})` : ''}</p>
       </div>
+      {String(t.anahtar || '').startsWith('fiyat:') && model.urunMap.get(t.urun) && <HaftaListesi u={model.urunMap.get(t.urun)} model={model} />}
       {(t.kural || t.kaynak || t.hesap) && (
         <div className="by-seffaf">
           {t.kural && (<><b>Kural</b><span>{t.kural}</span></>)}
@@ -761,10 +825,21 @@ function KartDetay({ t, d, model, setD, onAc }) {
 }
 
 export default function BeyinArac({ arac, d, model, setD, onKapat, onAc, onYenile }) {
+  const [receteId, setReceteId] = useState(null);
+  // Reçete kaydedilince raporun maliyetleri de hemen yenilenir
+  const receteKaydedildi = async () => {
+    setReceteId(null);
+    try {
+      const seri = await maliyetSerisiGetir(true);
+      setD((o) => ({ ...o, maliyetSerisi: seri }));
+    } catch {
+      onYenile();
+    }
+  };
   let icerik = null;
   if (arac.id === 'kategori') icerik = <Kategori k={arac.k} d={d} model={model} setD={setD} />;
   else if (arac.id === 'kart') icerik = <KartDetay t={arac.kart} d={d} model={model} setD={setD} onAc={onAc} />;
-  else if (arac.id === 'urun') icerik = <UrunDetay model={model} urun={arac.urun} onAc={onAc} />;
+  else if (arac.id === 'urun') icerik = <UrunDetay model={model} urun={arac.urun} onAc={onAc} onRecete={setReceteId} />;
   else if (arac.id === 'supheli') icerik = <Supheli d={d} setD={setD} />;
   else if (arac.id === 'simulator') icerik = <Simulator model={model} baslangic={arac.urun} />;
   else if (arac.id === 'deney') icerik = <Deneyler d={d} model={model} onYenile={onYenile} />;
@@ -772,7 +847,7 @@ export default function BeyinArac({ arac, d, model, setD, onKapat, onAc, onYenil
   else if (arac.id === 'kanal') icerik = <Kanal d={d} model={model} />;
   else if (arac.id === 'fiyat') icerik = <Fiyat d={d} model={model} onAc={onAc} />;
   else if (arac.id === 'alim') icerik = <Alim d={d} model={model} onYenile={onYenile} />;
-  else if (arac.id === 'eslestirme') icerik = <Eslestirme d={d} model={model} setD={setD} baslangic={arac.urun} />;
+  else if (arac.id === 'eslestirme') icerik = <Eslestirme d={d} model={model} setD={setD} baslangic={arac.urun} onRecete={setReceteId} />;
   else if (arac.id === 'notlar') icerik = <Notlar d={d} model={model} onYenile={onYenile} />;
   else if (arac.id === 'ayarlar') icerik = <Ayarlar d={d} model={model} setD={setD} />;
   return createPortal(
@@ -783,6 +858,7 @@ export default function BeyinArac({ arac, d, model, setD, onKapat, onAc, onYenil
           <button type="button" className="by-ikon" onClick={onKapat} aria-label="Kapat"><X size={22} /></button>
         </header>
         <div className="by-pencere-govde">{icerik}</div>
+        {receteId && <ReceteHizli urunId={receteId} onKapat={() => setReceteId(null)} onKaydedildi={receteKaydedildi} />}
       </div>
     </div>,
     document.body,

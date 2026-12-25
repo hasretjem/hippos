@@ -14,9 +14,60 @@ export const KATEGORI_ADI = {
   'İÇECEKLER': 'İçecekler',
   'ONLINE SİPARİŞ': 'Site siparişleri',
 };
-export const KATEGORI_SIRA = ['KAHVALTI', 'SOĞUK SANDVİÇ', 'SICAK SANDVİÇ', 'TATLI SANDVİÇ', 'SICAK YUMURTA', 'SALATALAR', 'YEMEKLER', 'İÇECEKLER', 'ONLINE SİPARİŞ'];
 export const katAdi = (k) => KATEGORI_ADI[k] || (k ? k.charAt(0) + k.slice(1).toLocaleLowerCase('tr') : 'Diğer');
 export const KANAL_ADI = { salon: 'Dükkân', paket: 'Paket', online: 'Site' };
+
+// ---------- bölümler ----------
+// Rapordaki büyük bölümler ve içlerindeki süzgeçler. Kasadaki kategoriler değişmez, sadece burada toplanır.
+export const BOLUMLER = [
+  { id: 'kahvalti', ad: 'Kahvaltı', simge: '🍳', altlar: [['kahvaltilik', 'Kahvaltılık'], ['yumurta', 'Omlet ve menemen']] },
+  { id: 'sandvic', ad: 'Sandviç', simge: '🥪', altlar: [['soguk', 'Soğuk'], ['sicak', 'Sıcak'], ['tatli', 'Tatlı'], ['site', 'Siteden']] },
+  { id: 'salata', ad: 'Salatalar', simge: '🥗', altlar: [] },
+  { id: 'yemek', ad: 'Sıcak Yemekler', simge: '🍲', altlar: [['sicak', 'Sıcak yemekler'], ['soguk', 'Zeytinyağlı ve soğuklar']] },
+  { id: 'icecek', ad: 'İçecekler', simge: '🥤', altlar: [['soguk', 'Soğuk'], ['sicak', 'Sıcak']] },
+  { id: 'diger', ad: 'Diğer', simge: '📦', altlar: [] },
+];
+// Yemek sıcak mı, zeytinyağlı/soğuk mu: önce Günün Menüsü bölümü, seçilmemişse adı.
+// (Kasadaki "Yoğurt - Z.Yağlı" kategorisi kullanılmaz: köfte, şinitsel ve çorbalar da onun içinde kayıtlı.)
+function yemekAlti(ad, ak, motor) {
+  const u = motor ? motor.urun(ad) : null;
+  const gm = u && u.gm;
+  if (gm === 'zeytinyagli') return 'soguk';
+  if (gm) return 'sicak';
+  const n = adNorm(ad);
+  if (/tatli|helva|yogurt|cacik|meze|salata|zeytinyagli|tarator|kisir|sarma|saksuka/.test(n)) return 'soguk';
+  if (ak === 'Ana Yemekler' || /corba|pilav|sehriye|makarna|eriste|spagetti|kofte|tavuk|sinitsel|pirzola|mucver/.test(n)) return 'sicak';
+  return 'soguk';
+}
+export function bolumBul(ad, k, ak, motor) {
+  if (k === 'KAHVALTI') return ['kahvalti', 'kahvaltilik'];
+  if (k === 'SICAK YUMURTA') return ['kahvalti', 'yumurta'];
+  if (k === 'SOĞUK SANDVİÇ') return ['sandvic', 'soguk'];
+  if (k === 'SICAK SANDVİÇ') return ['sandvic', 'sicak'];
+  if (k === 'TATLI SANDVİÇ') return ['sandvic', 'tatli'];
+  if (k === 'ONLINE SİPARİŞ') return ak === 'İçecekler' ? ['icecek', 'soguk'] : ['sandvic', 'site'];
+  if (k === 'SALATALAR') return ['salata', null];
+  if (k === 'YEMEKLER') return ['yemek', yemekAlti(ad, ak, motor)];
+  if (k === 'İÇECEKLER') return ['icecek', /sıcak/i.test(ak || '') ? 'sicak' : 'soguk'];
+  return ['diger', null];
+}
+// Süzgeç: (ad, k, ak) → bu bölümde mi? alt boşsa bölümün hepsi.
+export function bolumSuzgeci(motor, bolum, alt) {
+  const bellek = new Map();
+  return (ad, k, ak) => {
+    const key = `${ad}|${k}|${ak}`;
+    let b = bellek.get(key);
+    if (!b) bellek.set(key, (b = bolumBul(ad, k, ak, motor)));
+    return b[0] === bolum && (!alt || b[1] === alt);
+  };
+}
+// Sandviç bölümünde kalem değil sandviç sayılır: her ekmek ya da hazır sandviç = 1
+export function sandvicMi(ad, k, ak) {
+  if (k === 'SOĞUK SANDVİÇ') return /ekmek/i.test(ad) || /^Menü Sandviç/.test(ak || '');
+  if (k === 'SICAK SANDVİÇ') return ak !== 'Sıcak Tabak';
+  if (k === 'TATLI SANDVİÇ') return true;
+  return k === 'ONLINE SİPARİŞ' && ak === 'Menüler';
+}
 
 // ---------- tarih ----------
 export function gunEkle(iso, n) {
@@ -59,7 +110,7 @@ export function aralikHesapla(tur, bugun, ozel) {
   } else if (uzunluk <= 7) {
     oBas = gunEkle(bas, -7);
     oBit = gunEkle(bit, -7);
-    oEtiket = uzunluk === 1 ? `geçen ${gunAdi(bas)}ye göre` : 'geçen haftanın aynı günlerine göre';
+    oEtiket = uzunluk === 1 ? `geçen ${gunAdi(bas)} gününe göre` : 'geçen haftanın aynı günlerine göre';
   } else {
     oBas = gunEkle(bas, -uzunluk);
     oBit = gunEkle(bas, -1);
@@ -133,15 +184,15 @@ const EK_ADLAR = new Set(['sos', 'kopuk tabak', 'porselen tabak', 'ekstra tavuk'
 export const ekMi = (ad, ak) => /ekstra/i.test(ad) || ak === 'Ekstralar' || EK_ADLAR.has(adNorm(ad));
 
 // ---------- ana hesap ----------
-// satirlar: sunucu satırları; secili: Set(kategori) (boş = tümü)
-export function satisOzeti(satirlar, motor, { bas, bit, secili, gruplu = true }) {
+// satirlar: sunucu satırları; suz: (ad, kategori, altKategori) → dahil mi (boş = tümü)
+export function satisOzeti(satirlar, motor, { bas, bit, suz, gruplu = true }) {
   const aileler = new Map();
   const kanallar = new Map();
-  const t = { adet: 0, ciro: 0, liste: 0, kar: 0, mc: 0, bayrak: 0 };
+  const t = { adet: 0, sandvic: 0, ciro: 0, liste: 0, kar: 0, mc: 0, bayrak: 0 };
   for (const r of satirlar) {
     const [g, ad, k, ak, kanal, aS, cS, lS] = r;
     if (g < bas || g > bit) continue;
-    if (secili && secili.size && !secili.has(k)) continue;
+    if (suz && !suz(ad, k, ak)) continue;
     const a = Number(aS) || 0;
     const c = Number(cS) || 0;
     const l = Number(lS) || 0;
@@ -196,6 +247,7 @@ export function satisOzeti(satirlar, motor, { bas, bit, secili, gruplu = true })
     }
     kanallar.set(kanal, kx);
     t.adet += a;
+    if (sandvicMi(ad, k, ak)) t.sandvic += a;
     t.ciro += c;
     t.liste += l;
     if (mal !== null) {
@@ -229,14 +281,14 @@ export function satisOzeti(satirlar, motor, { bas, bit, secili, gruplu = true })
 }
 
 // Seçilen dönemde hiç satılmamış, satışta olan menü ürünleri (aile bazında)
-export function satilmayanlar(ozet, motor, secili, gruplu = true) {
+export function satilmayanlar(ozet, motor, suz, gruplu = true) {
   if (!motor) return [];
   const satilan = new Set(ozet.aileler.map((x) => x.key));
   const sonuc = new Map();
   for (const u of motor.urunler) {
     if (u.az || u.durum !== 'AKTIF' || !(u.fiyat > 0)) continue;
     if (u.k === 'Hazır Notlar') continue;
-    if (secili && secili.size && !secili.has(u.k)) continue;
+    if (suz && !suz(u.ad, u.k, u.ak)) continue;
     if (ekMi(u.ad, u.ak)) continue;
     const fa = gruplu ? aileBul(u.ad, u.k, motor) : tekBul(u.ad, u.k);
     if (satilan.has(fa.key) || sonuc.has(fa.key)) continue;
@@ -246,14 +298,14 @@ export function satilmayanlar(ozet, motor, secili, gruplu = true) {
 }
 
 // Tahmini malzeme tüketimi: satılan adet × reçetedeki miktar. Dönüş: [{ ad, birim, miktar }] (kg/lt/adet)
-export function malzemeTuketimi(satirlar, kullanim, { bas, bit, secili }) {
+export function malzemeTuketimi(satirlar, kullanim, { bas, bit, suz }) {
   const top = new Map();
   let kapsanan = 0;
   let toplamAdet = 0;
   for (const r of satirlar) {
-    const [g, ad, k, , , aS] = r;
+    const [g, ad, k, ak, , aS] = r;
     if (g < bas || g > bit) continue;
-    if (secili && secili.size && !secili.has(k)) continue;
+    if (suz && !suz(ad, k, ak)) continue;
     const a = Number(aS) || 0;
     toplamAdet += a;
     const kul = kullanim.get(adNorm(ad));

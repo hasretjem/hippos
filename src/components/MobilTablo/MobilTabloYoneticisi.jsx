@@ -15,8 +15,8 @@ import { useEffect } from 'react';
 // gizleme yalnızca CSS ile yapılır. Filtre düğmeleri, satır tıklamaları, düzenleme alanları aynen çalışır.
 // =====================================================================
 
-// rc-esle-tablo (fatura eşleme/sözlük) telefonda kendi kart görünümünü kullanır, buraya dahil değil
-const TABLO_SECICI = 'table.m2-table:not(.rc-esle-tablo), table.vr-izgara';
+// rc-esle-tablo (fatura eşleme/sözlük) telefonda ve rc-recete-tablo (reçete penceresi) kendi kart görünümünü kullanır, buraya dahil değil
+const TABLO_SECICI = 'table.m2-table:not(.rc-esle-tablo):not(.rc-recete-tablo), table.vr-izgara';
 // Dik tutuşta 5, yan tutuşta (geniş ekran) 9 sütuna kadar varsayılan olarak gösterilir.
 const yatay = () => window.innerWidth > 640;
 const sutunSayisi = () => (yatay() ? 9 : 5);
