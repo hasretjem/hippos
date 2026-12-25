@@ -34,7 +34,8 @@ export function secenekAra(secenekler, metin) {
       // Güçlü: kelime malzeme adında geçiyor ya da firma/fatura adında aynen var.
       // ("köfte" yazınca "Köfteci" firmasının kıyması çıkmasın)
       const guclu = q.every((_, i) => adP[i] >= 2 || dP[i] === 3);
-      const puan = q.reduce((t, _, i) => t + adP[i] * 5 + dP[i], 0);
+      // Ad zaten tutuyorsa faturadaki tekrarı puan getirmez ("domates" → önce Domates, sonra salçası)
+      const puan = q.reduce((t, _, i) => t + adP[i] * 5 + (adP[i] ? 0 : dP[i]), 0);
       if (hepsi && (!sonuc || guclu > sonuc.guclu || (guclu === sonuc.guclu && puan > sonuc.puan))) sonuc = { guclu, puan };
       benzerlik = Math.max(benzerlik, q.reduce((t, k, i) => t + (k.length >= 4 ? adP[i] * 5 + dP[i] : 0), 0));
     }
