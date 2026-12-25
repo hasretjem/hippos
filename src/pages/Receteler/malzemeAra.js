@@ -41,7 +41,7 @@ export function secenekAra(secenekler, metin) {
     if (sonuc) tam.push({ s, sira, ...sonuc });
     else if (benzerlik) kismi.push({ s, sira, puan: benzerlik });
   });
-  const sirala = (l) => l.sort((a, b) => b.puan - a.puan || a.sira - b.sira).map((x) => x.s);
+  const sirala = (l) => l.sort((a, b) => b.puan - a.puan || a.s.ad.length - b.s.ad.length || a.sira - b.sira).map((x) => x.s);
   if (!tam.length) {
     // Tam tutan yok: önce malzeme adında tutanlar ("ev köftesi" → köfteler), yoksa hepsi
     const adli = kismi.filter((x) => x.puan >= 5);
