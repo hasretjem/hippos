@@ -25,6 +25,7 @@ import WebFis, { webFisMi } from '../../web/WebFis';
 import { webNotunuAyir, webMusteriBilgisi, telAnahtar } from '../../web/webMenu';
 import { MusteriKutusu } from '../../web/MusteriKarti';
 import { cariAcIste } from '../../utils/cariAc';
+import { yeniKalemId } from '../../utils/kalemId';
 import useMusteriOzet from '../../web/musteriOzet';
 import { mesgulAyarla } from '../../services/surum';
 import { OTO_YAZDIR_OLAY, yazdirAl } from '../../web/otoYazdir';
@@ -295,7 +296,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
 
   function confirmKitchenNote() {
     if (!kitchenNoteText.trim()) return;
-    setDraftItems((prev) => [...prev, { id: Date.now() + Math.random(), ad: kitchenNoteText.trim(), fiyat: 0, selected: false, note: true }]);
+    setDraftItems((prev) => [...prev, { id: yeniKalemId(), ad: kitchenNoteText.trim(), fiyat: 0, selected: false, note: true }]);
     setKitchenNoteText('');
     setKitchenNoteModal(false);
   } // { title, showInput, showSelect, selectOptions, placeholder, onConfirm }
@@ -351,7 +352,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
       return;
     }
     const newItem = {
-      id: Date.now() + Math.random(),
+      id: yeniKalemId(),
       ad: product.ad,
       satisAdi: product.satisAdi,
       fiyat: product.fiyat,
@@ -448,7 +449,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
     try {
       const text = await navigator.clipboard.readText();
       if (!text.trim()) return;
-      setDraftItems((prev) => [...prev, { id: Date.now() + Math.random(), ad: text.trim(), fiyat: 0, selected: false, note: true }]);
+      setDraftItems((prev) => [...prev, { id: yeniKalemId(), ad: text.trim(), fiyat: 0, selected: false, note: true }]);
     } catch {
       showToast('Panoya erişilemedi');
     }

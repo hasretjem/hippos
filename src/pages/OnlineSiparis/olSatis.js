@@ -1,6 +1,7 @@
 // Satış ekranındaki "Online sipariş" kategorisi: sipariş kalemi üretimi, mutfak fişi yapısı ve yatacak tutar hesabı.
 // Saf fonksiyonlar — ekrandan bağımsız, test edilebilir.
 import { boyHesap, kurus, netOran, oranlar, yatanTutar } from './olHesap';
+import { yeniKalemId } from '../../utils/kalemId';
 
 export { kurus };
 export const ONLINE_KATEGORI = 'ONLINE SİPARİŞ';
@@ -14,7 +15,7 @@ export const EKMEKLER = {
 export const boyAd = (boy) => (boy === 'buyuk' ? 'Büyük' : 'Küçük');
 export const BUFE_AD = 'Kendi Sandviçini Oluştur';
 
-const yeniId = () => Date.now() + Math.random();
+const yeniId = yeniKalemId;
 const indirimli = (liste, p) => kurus(Number(liste) * (1 - Number(p.indirim)));
 
 // Platform (Yemeksepeti / Uber Eats…): oranlar firma carisindeki "platform" alanından gelir.

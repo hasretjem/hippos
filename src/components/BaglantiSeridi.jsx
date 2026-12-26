@@ -1,14 +1,26 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, CloudOff, RefreshCw } from 'lucide-react';
-import { aktarimiTetikle, baglantiAbone, gecGelenTemizle } from '../services/baglanti';
+import { aktarimiTetikle, baglantiAbone, eksikSatisTemizle, gecGelenTemizle } from '../services/baglanti';
 import './BaglantiSeridi.css';
 
 // Supabase'e ulaşılamadığında ve gönderilmeyi bekleyen kayıt olduğunda ekranın üstünde çıkan küçük şerit.
 export default function BaglantiSeridi() {
-  const [d, setD] = useState({ sunucuYok: false, bekleyen: 0, aktariliyor: false, gecGelen: [] });
+  const [d, setD] = useState({ sunucuYok: false, bekleyen: 0, aktariliyor: false, gecGelen: [], eksikSatis: [] });
   useEffect(() => baglantiAbone(setD), []);
   const gecGelen = d.gecGelen || [];
+  const eksikSatis = d.eksikSatis || [];
   if (!d.sunucuYok && d.bekleyen === 0) {
+    if (eksikSatis.length > 0) {
+      return (
+        <div className="bs-serit gec" role="alert">
+          <AlertTriangle size={16} />
+          <span>
+            Ürün listesi kaydedilemedi: {eksikSatis.map((s) => `${s.table} ${s.saat} (${s.tutar} ₺)`).join(', ')}. Satış ciroda var, ürün raporlarında görünmeyecek.
+          </span>
+          <button type="button" onClick={eksikSatisTemizle}>Tamam</button>
+        </div>
+      );
+    }
     if (gecGelen.length === 0) return null;
     const enEski = Math.min(...gecGelen.map((g) => Number(g.kayitTs) || Date.now()));
     const tarih = new Date(enEski).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });

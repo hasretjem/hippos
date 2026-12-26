@@ -1,8 +1,9 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase } from '../services/supabase';
 import { anlikOku, anlikYaz } from '../services/yerelDepo';
-import { aktarimBitinceAbone, bekleyenSayisi, kuyrugaAlindi, kuyruguAktar } from '../services/baglanti';
+import { aktarimBitinceAbone, bekleyenSayisi, eksikSatisEkle, kuyrugaAlindi, kuyruguAktar } from '../services/baglanti';
 import { m2Cagri, musteriFaturaVeri } from '../services/muhasebe2Koprusu';
+import { benzersizSatirIdleri } from '../utils/kalemId';
 
 
 export const QUICK_SALE = '⚡ Hızlı Satış';
@@ -1764,10 +1765,11 @@ export default function useHipposData(scope = 'full') {
   function logSoldItems(items, table, satisId = null) {
     if (!items || items.length === 0) return;
     const ts = Date.now();
-    const rows = items
-      .filter((i) => !i.note)
-      .map((i) => ({
-        id: `${ts}-${i.id}`,
+    const kalemler = items.filter((i) => !i.note);
+    const idler = benzersizSatirIdleri(ts, kalemler);
+    const rows = kalemler
+      .map((i, n) => ({
+        id: idler[n],
         ad: i.ad,
         fiyat: i.fiyat,
         kategori: i.kategori || '',
@@ -1778,10 +1780,7 @@ export default function useHipposData(scope = 'full') {
       }));
     if (rows.length === 0) return;
     setSoldItems((prev) => [...rows, ...prev]);
-    supabase
-      .from('sold_items')
-      .insert(rows.map((r) => ({ id: r.id, ts: r.ts, ad: r.ad, fiyat: r.fiyat, kategori: r.kategori, alt_kategori: r.altKategori, table_name: r.table, satis_id: r.satisId })))
-      .then(({ error }) => { if (error) console.error('satılan ürün kaydedilemedi:', error.message); });
+    const yazim = satilanUrunleriYaz(rows);
 
     // ---- SATIŞ ANI MALİYET SNAPSHOT'I ----
     // Bilinçli olarak satış kaydından TAMAMEN AYRI, ASENKRON ve fire-and-forget: satış akışı
@@ -1790,7 +1789,35 @@ export default function useHipposData(scope = 'full') {
     // etkilenmez. Reçete ve ham madde fiyatları Supabase'de (api/recete.js) —
     // satış anındaki GÜNCEL maliyeti Supabase'e snapshot olarak yazıyoruz ki malzeme fiyatı
     // yarın değişse bile bugünün satışının maliyeti bugünkü değerde kilitli kalsın.
-    snapshotSoldItemCosts(rows);
+    // Ürün satırları yazıldıktan sonra çalışır (maliyet var olan satıra işlenir).
+    yazim.then((yazildi) => { if (yazildi) snapshotSoldItemCosts(rows); });
+  }
+
+  // Ürün listesini yazar; reddedilirse 2 sn sonra bir kez daha dener (zaten yazılmış satırlar atlanır),
+  // yine olmazsa kasada uyarı şeridi çıkar. Satış akışını bekletmez. İnternet yoksa kuyruk zaten devrededir.
+  async function satilanUrunleriYaz(rows) {
+    const satirlar = rows.map((r) => ({ id: r.id, ts: r.ts, ad: r.ad, fiyat: r.fiyat, kategori: r.kategori, alt_kategori: r.altKategori, table_name: r.table, satis_id: r.satisId }));
+    try {
+      const { error } = await supabase.from('sold_items').insert(satirlar);
+      if (!error) return true;
+      console.error('satılan ürün kaydedilemedi, yeniden denenecek:', error.message);
+    } catch (e) {
+      console.error('satılan ürün kaydedilemedi, yeniden denenecek:', e?.message);
+    }
+    await new Promise((r) => { setTimeout(r, 2000); });
+    try {
+      const { error } = await supabase.from('sold_items').upsert(satirlar, { onConflict: 'id', ignoreDuplicates: true });
+      if (!error) return true;
+      console.error('satılan ürün ikinci denemede de kaydedilemedi:', error.message);
+    } catch (e) {
+      console.error('satılan ürün ikinci denemede de kaydedilemedi:', e?.message);
+    }
+    eksikSatisEkle({
+      table: rows[0].table,
+      saat: new Date(rows[0].ts).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' }),
+      tutar: rows.reduce((t, r) => t + (Number(r.fiyat) || 0), 0),
+    });
+    return false;
   }
 
   // rows: logSoldItems'ın az önce Supabase'e insert ettiği satırlar (henüz maliyetsiz).

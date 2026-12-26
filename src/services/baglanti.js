@@ -4,7 +4,7 @@
 // Supabase gelince sırasıyla aktarılır. Okuma (GET) istekleri kuyruğa girmez; onlar yerel kopyadan karşılanır.
 import { basarisizaEkle, kuyrugaEkle, kuyrukGuncelle, kuyrukIlk, kuyrukSayisi, kuyrukSil } from './yerelDepo';
 
-const durum = { sunucuYok: false, bekleyen: 0, aktariliyor: false, gecGelen: [] };
+const durum = { sunucuYok: false, bekleyen: 0, aktariliyor: false, gecGelen: [], eksikSatis: [] };
 const aboneler = new Set();
 const aktarimSonrasi = new Set();
 function yay() {
@@ -42,6 +42,16 @@ function gecGelenKontrol(k) {
 }
 export function gecGelenTemizle() {
   durum.gecGelen = [];
+  yay();
+}
+
+// Fişi yazılıp ürün listesi yazılamayan satışlar (iki denemede de reddedildi) — kasada uyarı şeridi çıkar.
+export function eksikSatisEkle(satis) {
+  durum.eksikSatis = [...durum.eksikSatis, satis];
+  yay();
+}
+export function eksikSatisTemizle() {
+  durum.eksikSatis = [];
   yay();
 }
 

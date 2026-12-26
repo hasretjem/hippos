@@ -1,5 +1,6 @@
 import { balikYayini, grupAyari } from './balikAyar.js';
 import { porsiyonBulucu } from './porsiyon.js';
+import { yeniKalemId } from '../utils/kalemId.js';
 // Hippos ürünlerinden web sitesinin menüsünü (tek JSON) üretir. Saf fonksiyonlar — test edilebilir.
 // Ürün başına ayarlar (gizle, fotoğraf, içerik, malzeme hapları, yanına iyi gider, kategori değiştirme)
 // "Web Menü" sayfasından girilir ve web_urun_ayar'da tutulur; anahtar 'p:<ürün id>'.
@@ -774,7 +775,7 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null, stok = {}) {
 // ---- Onaylanan web siparişini kasa kalemlerine çevirir (fiyatlar kasadaki güncel fiyattan) ----
 function kasaKalemi(p) {
   return {
-    id: Date.now() + Math.random(),
+    id: yeniKalemId(),
     pid: p.id, // hızlı stok düşümü için
     ad: p.ad,
     satisAdi: p.satisAdi,
@@ -805,7 +806,7 @@ function siteAdiBulucu(menu) {
     return adlar.get(String(i.pid)) || (i.satisAdi ? noktaTemizle(i.satisAdi) : null);
   };
 }
-const notKalemi = (metin) => ({ id: Date.now() + Math.random(), ad: metin, fiyat: 0, selected: false, note: true });
+const notKalemi = (metin) => ({ id: yeniKalemId(), ad: metin, fiyat: 0, selected: false, note: true });
 
 export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
   const byId = new Map(products.map((p) => [String(p.id), p]));
@@ -889,7 +890,7 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
           // Listede ekmek ürünü yoksa seçilen ekmek mutfak için not olarak yazılır
           if (k.ekmek?.ad && !cfg.urunler.some((id) => ekmekIdleri.has(String(id)))) items.push(notKalemi(`Ekmek: ${k.ekmek.ad}`));
         } else {
-          items.push({ id: Date.now() + Math.random(), ad: sandvicAdi, fiyat, kategori: 'SOĞUK SANDVİÇ', altKategori: 'Web Sandviç', selected: false, note: false });
+          items.push({ id: yeniKalemId(), ad: sandvicAdi, fiyat, kategori: 'SOĞUK SANDVİÇ', altKategori: 'Web Sandviç', selected: false, note: false });
         }
         (k.ekstralar || []).forEach((e) => {
           const m = (menu?.byo?.malzemeler || []).find((x) => x.key === e.key);
