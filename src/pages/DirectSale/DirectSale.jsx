@@ -305,6 +305,8 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   const [favModalSearch, setFavModalSearch] = useState('');
   const [toast, setToast] = useState('');
   const [fotolarAcik, setFotolarAcik] = useState(false); // paketçi fotoğrafları penceresi
+  const kismiOnaylandi = useRef(false); // bu pencerede kısmi ödeme onaylandı mı
+  const odemeOtoAcildi = useRef(0); // ödeme penceresi foto onayıyla ne zaman açıldı
 
   const currentOrder = draftItems;
   // Telefon görünümü: sipariş paneli alttan açılan çekmece olur (masaüstünde kullanılmaz)
@@ -1119,6 +1121,30 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   // Foto penceresinde eskiden yeniye: paketçinin attığı sıra.
   const paketciFotolari = paketciHareketleri.filter((h) => h.fotoUrl).reverse();
 
+  function fotolariAc() {
+    kismiOnaylandi.current = false;
+    setFotolarAcik(true);
+  }
+
+  // Foto penceresindeki onay: son bekleyen de onaylanınca ödeme penceresi açılır.
+  // Ödeme burada ALINMAZ; yöntemi yine kasiyer seçer.
+  function fotolariOnayla(ids) {
+    const bekleyenler = paketciFotolari.filter((f) => f.durum === 'bekliyor');
+    const onaylanan = bekleyenler.filter((f) => ids.includes(f.id));
+    if (onaylanan.length === 0) return;
+    onaylanan.forEach((f) => onaylaPaketTeslimat(f.id));
+    // Kısmi ödemede açılmaz: paketin tamamı yanlışlıkla tahsil edilmesin.
+    if (onaylanan.some((f) => f.tip !== 'teslim_edildi')) kismiOnaylandi.current = true;
+    if (onaylanan.length < bekleyenler.length || kismiOnaylandi.current) return;
+    setFotolarAcik(false);
+    if (isOrderEmpty) return;
+    if (tableBosvars[selectedTable]) { showToast('Önce Boş Var tikini kaldır'); return; }
+    odemeOtoAcildi.current = Date.now();
+    setShowChangeCalc(false);
+    setReceivedAmount('');
+    setPayMode(true);
+  }
+
   function openBosvarPrompt() {
     setGenericModal({
       title: 'Boş Var',
@@ -1626,7 +1652,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                     <div className="ds-courier-note">📅 Ödeme tarihi: {bekleyenHareket.odemeTarihi ? trTarih(bekleyenHareket.odemeTarihi) : 'Belirsiz'}</div>
                   )}
                   {paketciFotolari.length > 0 && (
-                    <button onClick={() => setFotolarAcik(true)} className="ds-courier-foto-link">
+                    <button onClick={fotolariAc} className="ds-courier-foto-link">
                       {paketciFotolari.length > 1 ? `Fotoğrafları Gör (${paketciFotolari.length})` : 'Fotoğrafı Gör'}
                     </button>
                   )}
@@ -1648,7 +1674,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                     </span>
                     <span>{h.tip === 'teslim_edildi' ? `Teslim Edildi${h.odemeYontemi ? ` (${h.odemeYontemi})` : ''}` : `Kısmi: ${TL(h.tutar)}`} — {h.paketciAdi}</span>
                     {h.fotoUrl && (
-                      <button className="ds-courier-history-foto" onClick={() => setFotolarAcik(true)}>Foto</button>
+                      <button className="ds-courier-history-foto" onClick={fotolariAc}>Foto</button>
                     )}
                     {h.onayNotu && <span className="ds-courier-reject-note">({h.onayNotu})</span>}
                   </div>
@@ -1920,7 +1946,12 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
       )}
 
       {payMode && (
-        <div className="ds-modal-overlay" onClick={() => setPayMode(false)}>
+        <div
+          className="ds-modal-overlay"
+          // Onayla'ya çift tıklanırsa ikinci tık alttaki ödeme yöntemine gitmesin.
+          onClickCapture={(e) => { if (Date.now() - odemeOtoAcildi.current < 500) e.stopPropagation(); }}
+          onClick={() => setPayMode(false)}
+        >
           <div className="ds-pay-modal-wrap" onClick={(e) => e.stopPropagation()}>
             <div className="ds-modal ds-pay-modal">
               <div className="ds-modal-head">
@@ -2363,7 +2394,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
           fotolar={paketciFotolari}
           tutar={finalTotal}
           klavyeKapali={!!genericModal}
-          onOnayla={onaylaPaketTeslimat}
+          onOnayla={fotolariOnayla}
           onReddet={openRejectPrompt}
           onKapat={() => setFotolarAcik(false)}
         />

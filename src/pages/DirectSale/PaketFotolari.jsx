@@ -81,7 +81,7 @@ function FotoKutusu({ foto, sira, onOnayla, onReddet }) {
       </div>
       {foto.durum === 'bekliyor' && (
         <div className="ds-courier-actions">
-          <button className="ds-courier-approve" onClick={() => onOnayla(foto.id)}><Check size={16} /> Onayla</button>
+          <button className="ds-courier-approve" onClick={() => onOnayla([foto.id])}><Check size={16} /> Onayla</button>
           <button className="ds-courier-reject" onClick={() => onReddet(foto.id)}><X size={16} /> Reddet</button>
         </div>
       )}
@@ -156,7 +156,7 @@ export default function PaketFotolari({ paket, fotolar, tutar, klavyeKapali, onO
         <div className="pf-bas">
           <h3>{paket} · {fotolar.length} fotoğraf</h3>
           {bekleyenler.length > 0 && (
-            <button className="pf-hepsi" onClick={() => bekleyenler.forEach((f) => onOnayla(f.id))}>
+            <button className="pf-hepsi" onClick={() => onOnayla(bekleyenler.map((f) => f.id))}>
               <Check size={18} /> {bekleyenler.length > 1 ? `Hepsini Onayla (${bekleyenler.length})` : 'Onayla'}
             </button>
           )}
