@@ -603,7 +603,8 @@ export const EKMEK_KARTLARI = [
   { kod: 'normal-kepek', boy: 'normal', tur: 'kepek', ad: 'Küçük Kepek Baget Ekmeği', kisa: 'Küçük Kepek' },
 ];
 const ekmekTuru = (e) => (/kepek|tah[ıi]l/i.test(`${e?.key || ''} ${e?.ad || ''}`) ? 'kepek' : 'beyaz');
-export function ekmekKartlariOlustur(byo, ayarlar = {}) {
+// stokOf(id): ekmek ürününün hızlı stoku (sitede "Son N adet"; ekmeği kullanan bütün sandviçler birlikte sayılır)
+export function ekmekKartlariOlustur(byo, ayarlar = {}, stokOf = null) {
   const ay = ayarlar.ekmekKartlari || {};
   const tk = ayarlar.tukendi || {};
   const sure = ayarlar.tukendiSure || {};
@@ -614,7 +615,8 @@ export function ekmekKartlariOlustur(byo, ayarlar = {}) {
     // Kasada ekmek düğmesine basılı tutunca tükendi; süre verildiyse sitede geri sayım
     const id = e?.id?.[k.boy] != null ? String(e.id[k.boy]) : null;
     const tkBilgi = id && tk[id] ? { tukendi: tk[id], ...(sure[id] ? { tukendiBitis: sure[id] } : {}) } : {};
-    return { kod: k.kod, boy: k.boy, ekmekKey: e?.key || null, ad: a.ad || k.ad, kisa: a.kisa || k.kisa, foto: a.foto || null, ...tkBilgi };
+    const kalan = id && stokOf ? stokOf(id) : undefined;
+    return { kod: k.kod, boy: k.boy, ekmekKey: e?.key || null, ad: a.ad || k.ad, kisa: a.kisa || k.kisa, foto: a.foto || null, ...tkBilgi, ...(Number.isFinite(kalan) ? { stok: { tam: kalan } } : {}) };
   }).filter(Boolean);
 }
 
@@ -766,7 +768,7 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null, stok = {}) {
       return { urunKey: u.key, adetli, ...(g('secim') ? { secim: g('secim') } : {}), ...(g('kat') ? { kat: g('kat') } : {}), ...(g('kenar') ? { kenar: g('kenar'), kenarBoy: k.kenar ? (k.kenarBoy || v.kenarBoy || (adetli ? 34 : 46)) : v.kenarBoy } : {}) };
     }).filter(Boolean),
   };
-  return { surum: MENU_SURUMU, kategoriler, urunler, byo, ekmekKartlari: ekmekKartlariOlustur(byo, ayarlar), tabak, site: { ...siteAyari(ayarlar), balik: balikYayini(ayarlar, products), grup: grupAyari(ayarlar) }, mutfakTarihi: ayarlar.mutfak?.tarih || null, yapKartlari: yapKartlari(ayarlar), salata };
+  return { surum: MENU_SURUMU, kategoriler, urunler, byo, ekmekKartlari: ekmekKartlariOlustur(byo, ayarlar, (id) => kalanOf(byIdTum.get(String(id)))), tabak, site: { ...siteAyari(ayarlar), balik: balikYayini(ayarlar, products), grup: grupAyari(ayarlar) }, mutfakTarihi: ayarlar.mutfak?.tarih || null, yapKartlari: yapKartlari(ayarlar), salata };
 }
 
 // ---- Onaylanan web siparişini kasa kalemlerine çevirir (fiyatlar kasadaki güncel fiyattan) ----
@@ -1113,6 +1115,13 @@ export function siparisTukenenler(siparis, menu) {
   // Tükenen ekmek (süresiz): online sandviçte ekmek kodu, kendi sandviçinde ekmek + boy. Süreli olan "fırında" sayılır.
   const adlar = new Set();
   siparisEkmekleri(siparis, menu).forEach(({ e }) => { if (tkAktif(e.tukendi, e.tukendiBitis) && !e.tukendiBitis) adlar.add(`${e.kisa} ekmek`); });
+  // Hızlı stoktan fazla istenen ekmek: aynı ekmeği kullanan bütün sandviçler birlikte sayılır (fırındaki ekmekte sayı aranmaz)
+  const ekmekIstenen = new Map();
+  siparisEkmekleri(siparis, menu).forEach(({ k, e }) => ekmekIstenen.set(e, (ekmekIstenen.get(e) || 0) + Math.max(1, Number(k.adet) || 1)));
+  ekmekIstenen.forEach((adet, e) => {
+    const kalan = e.stok?.tam;
+    if (!tkAktif(e.tukendi, e.tukendiBitis) && Number.isFinite(kalan) && adet > kalan) adlar.add(`${e.kisa} ekmek: ${adet} istendi, ${kalan} kaldı`);
+  });
   // Tam porsiyonu tükenen yemek ve hızlı stoktan fazla istenen ürünler
   const urunHarita = new Map((menu.urunler || []).map((u) => [u.key, u]));
   const istenen = new Map();

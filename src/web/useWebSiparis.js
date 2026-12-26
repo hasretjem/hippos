@@ -2,7 +2,7 @@
 // Ayrıca kasadaki ürünler değişince web menüsünü (birkaç saniye bekleyip) yeniden yayınlar.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { webAktif, webAyarKaydet, webAyarlar, webBekleyenler, webKarar, webMenuOku, webMenuYayinla, webPaketAc, webSustur } from './webApi';
-import { bugunTarih, kahvaltiFiyatSirasi, siparisFirindakiEkmekler, siparisiKalemlereCevir, siparisNotu, malzemeEsleri, siparisTukenenler, stokAnahtari, tukendiId, tukendiKalan, tukendiMi, webMenuOlustur } from './webMenu';
+import { bugunTarih, ekmekUrunuMu, kahvaltiFiyatSirasi, siparisFirindakiEkmekler, siparisiKalemlereCevir, siparisNotu, malzemeEsleri, siparisTukenenler, stokAnahtari, tukendiId, tukendiKalan, tukendiMi, webMenuOlustur } from './webMenu';
 import { olYukle } from '../pages/OnlineSiparis/olVeri';
 import { supabase } from '../services/supabase';
 import { yazdirIste } from './otoYazdir';
@@ -159,12 +159,25 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
     webAyarKaydet('tukendiSure', sure).catch((e) => console.error('tükendi süresi kaydedilemedi:', e.message));
     return { ...(a || {}), tukendi: tk, tukendiSure: sure };
   };
+  // Ekmeğe elle tükendi / süre verilince ya da tükendi kaldırılınca eski "N kaldı" sayısı silinir:
+  // fırından yeni ekmek çıkınca eski sayı geri gelmesin, 0'da kalan sayı da ekmeği sitede kapalı tutmasın
+  const ekmekStokSil = (p) => {
+    if (!ekmekUrunuMu(p)) return;
+    const k = stokAnahtari(p, urunlerRef.current || []);
+    if (!Number.isFinite(stokRef.current[k])) return;
+    const y = { ...stokRef.current };
+    delete y[k];
+    stokYaz(y);
+    supabase.from('hizli_stok').delete().eq('urun_id', k).then(({ error }) => { if (error) console.error('ekmek stoku silinemedi:', error.message); });
+  };
   const tukendiDegis = useCallback((p) => {
     if (!p) return;
+    ekmekStokSil(p);
     setAyarlar((a) => tkKaydet(a, esIdleri(p), !tukendiMi(a, p)));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const tukendiSureVer = useCallback((p, dk) => {
     if (!p) return;
+    ekmekStokSil(p);
     setAyarlar((a) => tkKaydet(a, tukendiId(p), true, dk));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Süreli tükendi varken 15 sn'de bir yeniden hesapla (kalan dk ve süre dolunca açılma)
