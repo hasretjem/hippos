@@ -1438,6 +1438,13 @@
     margin: 0;
   }
   html, body { width: 80mm; margin: 0; padding: 0; }
+  /* Ekranlar "tek ekrana sığ, taşanı gizle" düzeninde; yazdırırken bu sınır kalkmazsa uzun fişin
+     bir sayfadan sonrası hiç basılmaz (26 Aralık, Paket 3). Satış, Masalar ve Cariler çıktıları için ortak. */
+  html, body, #root { height: auto !important; overflow: visible !important; }
+  .ds-shell, .tb-shell, .cr-shell { display: block !important; position: static !important; height: auto !important; overflow: visible !important; background: none !important; }
+  .tb-shell { padding: 0 !important; }
+  /* Sayfa geçişinde kutu/satır ortadan bölünmez, sığmıyorsa bütün olarak sonraki sayfaya geçer */
+  .wfis-kutu, .wfis-icecek, .wfis-genel-not, .wfis-kisi, .wfis-tezgah, .print-row, .print-total-box, .ofis-satir, .ofis-not, .tb-print-ekmek-row { break-inside: avoid; }
   .ds-shell > *:not(#print-receipt) { display: none !important; }
   #print-receipt {
     display: block;
