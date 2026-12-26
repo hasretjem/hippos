@@ -86,6 +86,14 @@ export function maliyetHaritasi(eslestirme, malzemeler, sandvicler) {
   return sonuc;
 }
 
+// Bugün / geçen hafta aynı gün. gs: gun_sonu_veri (dakikada bir). Ciro = fişe yazılan tutar (iskonto düşülmüş),
+// yani Yönetim Paneli'ndeki toplam ciroyla aynı kaynak; kâr da iskontolu ürün tutarından hesaplanır.
+export function nabizHesapla(model, gs) {
+  if (!gs || !Array.isArray(gs.urunler)) return model.nabiz;
+  const kar = (t) => gs.urunler.filter((r) => r.t === t).reduce((a, r) => a + model.tahminiKar(r.u, r.k, Number(r.a), Number(r.c)), 0);
+  return { ciro: Number(gs.bugun) || 0, kar: kar('b'), gecenCiro: Number(gs.gecen) || 0, gecenKar: kar('g'), saat: gs.saat };
+}
+
 // ---------- ana model ----------
 export function modelKur(d) {
   const v = d.veri || {};

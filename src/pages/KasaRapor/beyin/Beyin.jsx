@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Check, ChevronRight, ChevronDown, Calculator, FlaskConical, ShoppingBasket, Store, Tags, Scale, Link2, StickyNote, Settings2, Eye, EyeOff } from 'lucide-react';
 import { beyinYukle, isaretKoy, sonBeyinVerisi, gunSonuVeriGetir } from './beyinVeri';
-import { modelKur, tespitUret, ozetKartlari, urunHaritasi, grupPerformansi, gordumImza, tl, yuzde, isaretli } from './beyinHesap';
+import { modelKur, nabizHesapla, tespitUret, ozetKartlari, urunHaritasi, grupPerformansi, gordumImza, tl, yuzde, isaretli } from './beyinHesap';
 import { gunSonuTahmin } from './gunSonu';
 import BeyinArac from './BeyinAraclar';
 import { kategoriKiyas } from './beyinKategori';
@@ -42,17 +42,17 @@ function Nabiz({ n, kapsama, gs }) {
     <section className="by-nabiz">
       <div className="by-rakam">
         <span>BUGÜN CİRO</span>
-        <b>{tl(n.ciro)}</b>
+        <b>{n ? tl(n.ciro) : '…'}</b>
         <small>
-          saat {n.saat} itibarıyla
-          {n.gecenCiro > 0 && <> · <FarkYuzde simdi={n.ciro} once={n.gecenCiro} /> · {gecen} bu saatte {tl(n.gecenCiro)}</>}
+          {n ? `saat ${n.saat} itibarıyla` : 'güncelleniyor'}
+          {n && n.gecenCiro > 0 && <> · <FarkYuzde simdi={n.ciro} once={n.gecenCiro} /> · {gecen} bu saatte {tl(n.gecenCiro)}</>}
         </small>
       </div>
       <div className="by-rakam">
         <span>BUGÜN TAHMİNİ KÂR</span>
-        <b>{tl(n.kar)}</b>
+        <b>{n ? tl(n.kar) : '…'}</b>
         <small title="Kâr, reçetesi olan ürünlerin satış − malzeme maliyetinden hesaplanır; reçetesi olmayanlar (çoğu yemek) kategori ortalamasıyla tahmin edilir.">
-          {n.gecenKar > 0 ? <><FarkYuzde simdi={n.kar} once={n.gecenKar} /> · {gecen} bu saatte {tl(n.gecenKar)}</> : 'satış − malzeme maliyeti'}
+          {n && n.gecenKar > 0 ? <><FarkYuzde simdi={n.kar} once={n.gecenKar} /> · {gecen} bu saatte {tl(n.gecenKar)}</> : 'satış − malzeme maliyeti'}
           {' · '}reçetesi olan satışlar %{Math.round(kapsama.hesapOran * 100)}
         </small>
       </div>
@@ -217,15 +217,25 @@ export default function Beyin() {
   const [arac, setArac] = useState(null); // { id, ... }
   const [digerAcik, setDigerAcik] = useState(false);
   const [gsVeri, setGsVeri] = useState(null);
+  const [gsDenendi, setGsDenendi] = useState(false);
 
-  // Gün sonu tahmini: açılışta ve dakikada bir
+  // Bugünün rakamları (ciro, kâr, gün sonu tahmini): açılışta, dakikada bir ve sayfaya geri dönülünce
+  const bugunYukle = useCallback(async () => {
+    try {
+      setGsVeri(await gunSonuVeriGetir());
+    } catch {
+      // eldeki son rakam kalır, bir dakika sonra yeniden denenir
+    } finally {
+      setGsDenendi(true);
+    }
+  }, []);
   useEffect(() => {
-    let iptal = false;
-    const al = () => { if (!document.hidden) gunSonuVeriGetir().then((v) => { if (!iptal) setGsVeri(v); }).catch(() => {}); };
+    const al = () => { if (!document.hidden) bugunYukle(); };
     al();
     const t = setInterval(al, 60000);
-    return () => { iptal = true; clearInterval(t); };
-  }, []);
+    document.addEventListener('visibilitychange', al);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', al); };
+  }, [bugunYukle]);
 
   const yukle = useCallback(async () => {
     setYukleniyor(true);
@@ -245,13 +255,12 @@ export default function Beyin() {
   const tespitler = useMemo(() => (model ? tespitUret(model, d) : []), [model, d]);
   const gs = useMemo(() => {
     if (!gsVeri) return null;
-    // Bugünkü ciro: ekrandaki "Bugün ciro" ile aynı olsun diye ikisinin büyüğü (iskontolar küçük fark yaratır)
-    const bugunCiro = Math.max(Number(gsVeri.bugun) || 0, model ? model.nabiz.ciro : 0);
-    const tahmin = gunSonuTahmin(bugunCiro, gsVeri.gunler || []);
+    const tahmin = gunSonuTahmin(Number(gsVeri.bugun) || 0, gsVeri.gunler || []);
     const g = (gsVeri.gunler || [])[0];
     const gunAdi = g ? GUN_ADLARI[new Date(`${g[0]}T12:00:00Z`).getUTCDay()] : 'gün';
     return { tahmin, gunAdi, gecenToplam: g ? Number(g[2]) || 0 : 0 };
-  }, [gsVeri, model]);
+  }, [gsVeri]);
+  const nabiz = useMemo(() => (model && (gsVeri || gsDenendi) ? nabizHesapla(model, gsVeri) : null), [model, gsVeri, gsDenendi]);
   const ozet = useMemo(() => (model ? ozetKartlari(model, tespitler) : []), [model, tespitler]);
   const harita = useMemo(() => (model ? urunHaritasi(model) : null), [model]);
   const kiyas = useMemo(() => (model ? kategoriKiyas(model) : []), [model]);
@@ -290,7 +299,7 @@ export default function Beyin() {
       {hata && <div className="by-hata">{hata}</div>}
       <div className="by-ustbar">
         <span className="by-guncel">
-          <b>Son güncelleme: {model.simdi.slice(11, 16)}</b>
+          <b>Son güncelleme: {nabiz ? nabiz.saat : model.simdi.slice(11, 16)}</b>
           {' · '}Uyarılar ve özetler son 4 tam haftaya göre ({model.aralik}); her Pazartesi yenilenir. Bugünün rakamları dakikada bir güncellenir.
         </span>
         {eskiZaman && (
@@ -299,12 +308,12 @@ export default function Beyin() {
             {yukleniyor ? ' · güncelleniyor…' : ''}
           </span>
         )}
-        <button type="button" className="by-btn" onClick={yukle} disabled={yukleniyor}>
+        <button type="button" className="by-btn" onClick={() => { yukle(); bugunYukle(); }} disabled={yukleniyor}>
           <RefreshCw size={16} className={yukleniyor ? 'by-don' : ''} /> Yenile
         </button>
       </div>
 
-      <Nabiz n={model.nabiz} kapsama={model.kapsama} gs={gs} />
+      <Nabiz n={nabiz} kapsama={model.kapsama} gs={gs} />
 
       <section className="by-ozet-kartlar">
         {ozet.map((k, i) => (
