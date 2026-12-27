@@ -11,7 +11,7 @@ import {
   Banknote, CreditCard, UtensilsCrossed, BookOpen, ExternalLink, ChevronRight, ChevronDown,
   Undo2, Wifi, WifiOff, Printer, Database, FileSpreadsheet, Triangle, Image as ImageIcon, RefreshCw,
   Wheat, Copy, Check, Receipt, AlertTriangle, ClipboardList, ArrowUpDown, Users, ShoppingBag, FileUp,
-  Globe, Tags,
+  Globe, Tags, KeyRound,
 } from 'lucide-react';
 import ZamRozet from '../TopluFiyat/ZamRozet';
 import '../TopluFiyat/TopluFiyat.css';
@@ -36,7 +36,7 @@ function normalizeTr(s) {
   { kod: '4400191', metin: '1 Koli 4400191  1/2 Artısan Baget Domates&Fesleğen' },
 ];
 
-export default function Settings({ data, onNavigate }) {
+export default function Settings({ data, onNavigate, kullanici }) {
   const stokOkunmadi = data.stok?.toplamOkunmadi || 0;
   const {
     products,
@@ -507,6 +507,13 @@ export default function Settings({ data, onNavigate }) {
               <span className="st-action-title">Veri</span>
               <span className="st-action-sub">Tüm kayıtları gör, düzenle, sil</span>
             </button>
+            {kullanici?.rol === 'yonetici' && (
+              <button className="st-action-card" onClick={() => onNavigate('kullanicilar')}>
+                <span className="st-action-ico"><KeyRound size={22} /></span>
+                <span className="st-action-title">Kullanıcılar</span>
+                <span className="st-action-sub">Kullanıcı aç, neyi göreceğini seç, şifre değiştir</span>
+              </button>
+            )}
           </div>
 
           {/* BUGÜN PANELİ */}

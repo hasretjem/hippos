@@ -29,8 +29,10 @@ import { supabase } from './services/supabase';
 import useWebSiparis from './web/useWebSiparis';
 import WebMenu from './web/WebMenu';
 import TopluFiyat from './pages/TopluFiyat/TopluFiyat';
+import Kullanicilar from './pages/Kullanicilar/Kullanicilar';
+import { sayfaAcikMi } from './services/yetki';
 
-export default function App() {
+export default function App({ kullanici = null }) {
   // Paketçi kendi telefonundan /paketci adresine girer — ana panelden tamamen ayrı,
   // bağımsız bir mobil sayfa. Aynı Supabase verisini kullanır ama farklı arayüz.
   const isPaketciRoute = typeof window !== 'undefined' && window.location.pathname.startsWith('/paketci');
@@ -100,7 +102,9 @@ export default function App() {
   }
 
   function handleNavigate(page, opts) {
-    if (page === 'tables' || page === 'pos' || page === 'settings' || page === 'products' || page === 'cariler' || page === 'endofday' || page === 'muhasebe2' || page === 'muhasebe3' || page === 'personelklasoru' || page === 'stoksiparis' || page === 'veri' || page === 'receteler' || page === 'faturagirisi' || page === 'onlinesiparis' || page === 'reports' || page === 'webmenu' || page === 'toplufiyat') {
+    // Yetkisi olmayan sayfaya hiçbir yoldan geçilmez (menüde de görünmez)
+    if (!sayfaAcikMi(kullanici, page)) return;
+    if (page === 'tables' || page === 'pos' || page === 'settings' || page === 'products' || page === 'cariler' || page === 'endofday' || page === 'muhasebe2' || page === 'muhasebe3' || page === 'personelklasoru' || page === 'stoksiparis' || page === 'veri' || page === 'receteler' || page === 'faturagirisi' || page === 'onlinesiparis' || page === 'reports' || page === 'webmenu' || page === 'toplufiyat' || page === 'kullanicilar') {
       // Sadece alt menüden "Hızlı Satış"a bilerek tıklanınca seçili masa sıfırlanır.
       // Masalar sayfasından bir masaya girerken (opts.resetTable verilmez) buna dokunulmaz.
       if (page === 'pos' && opts?.resetTable) setSelectedTable(QUICK_SALE);
@@ -137,7 +141,7 @@ export default function App() {
         <Tables data={data} setSelectedTable={setSelectedTable} onNavigate={handleNavigate} />
       )}
       {activePage === 'settings' && (
-        <Settings data={data} onNavigate={handleNavigate} />
+        <Settings data={data} onNavigate={handleNavigate} kullanici={kullanici} />
       )}
       {activePage === 'products' && (
         <Products data={data} onNavigate={handleNavigate} />
@@ -178,10 +182,13 @@ export default function App() {
       {activePage === 'toplufiyat' && (
         <TopluFiyat data={data} onNavigate={handleNavigate} />
       )}
+      {activePage === 'kullanicilar' && (
+        <Kullanicilar onNavigate={handleNavigate} kullanici={kullanici} />
+      )}
       {activePage === 'onlinesiparis' && (
         <OnlineSiparis data={data} onNavigate={handleNavigate} />
       )}
-      {activePage !== 'products' && activePage !== 'pos' && activePage !== 'endofday' && activePage !== 'muhasebe2' && activePage !== 'muhasebe3' && activePage !== 'personelklasoru' && activePage !== 'stoksiparis' && activePage !== 'veri' && activePage !== 'receteler' && activePage !== 'faturagirisi' && activePage !== 'onlinesiparis' && activePage !== 'webmenu' && activePage !== 'toplufiyat' && <BottomNav activePage={activePage} onNavigate={handleNavigate} paketciBekleyenSayisi={(data.cariTeslimatBildirimleri || []).filter((b) => b.durum === 'bekliyor').length} stokOkunmadi={stok.toplamOkunmadi} />}
+      {activePage !== 'products' && activePage !== 'pos' && activePage !== 'endofday' && activePage !== 'muhasebe2' && activePage !== 'muhasebe3' && activePage !== 'personelklasoru' && activePage !== 'stoksiparis' && activePage !== 'veri' && activePage !== 'receteler' && activePage !== 'faturagirisi' && activePage !== 'onlinesiparis' && activePage !== 'webmenu' && activePage !== 'toplufiyat' && activePage !== 'kullanicilar' && <BottomNav kullanici={kullanici} activePage={activePage} onNavigate={handleNavigate} paketciBekleyenSayisi={(data.cariTeslimatBildirimleri || []).filter((b) => b.durum === 'bekliyor').length} stokOkunmadi={stok.toplamOkunmadi} />}
     </>
   );
 }

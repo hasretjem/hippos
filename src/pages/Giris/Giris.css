@@ -1,0 +1,37 @@
+.gr-zemin { position: fixed; inset: 0; overflow-y: auto; background: #393E41; display: flex; padding: 20px; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+.gr-kart { margin: auto; width: 100%; max-width: 420px; background: #F6F7EB; border-radius: 24px; padding: 24px 28px 20px; box-sizing: border-box; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); text-align: center; }
+.gr-logo { height: 84px; width: auto; max-width: 70%; object-fit: contain; }
+.gr-form { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
+.gr-form h1 { margin: 0; font-size: 26px; line-height: 1.2; letter-spacing: 0; font-weight: 800; color: #E94F37 !important; font-family: inherit; }
+.gr-alan { display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.gr-alan > span:first-child { font-size: 14px; font-weight: 700; color: #393E41 !important; }
+.gr-alan input { width: 100%; height: 54px; box-sizing: border-box; border: 2px solid #C9C6B8; border-radius: 14px; background: #fff !important; color: #22262A !important; font: 600 18px 'Inter', sans-serif; padding: 0 14px; }
+.gr-alan input::placeholder { color: #8b877b !important; font-weight: 500; }
+.gr-alan input:focus { outline: none; border-color: #E94F37; }
+.gr-sifre { position: relative; display: block; }
+.gr-sifre input { padding-right: 56px; }
+.gr-sifre button { position: absolute; right: 4px; top: 4px; width: 46px; height: 46px; border: 0; background: none; color: #5b6064 !important; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.gr-ana, .gr-ikinci { height: 56px; border-radius: 14px; font: 800 17px 'Inter', sans-serif; cursor: pointer; }
+.gr-ana { border: 0; background: #E94F37; color: #fff !important; }
+.gr-ana:disabled { background: #cfcbbd; color: #6d695e !important; cursor: default; }
+.gr-ikinci { border: 2px solid #393E41; background: transparent; color: #393E41 !important; }
+.gr-link { border: 0; background: none; min-height: 40px; font: 700 14.5px 'Inter', sans-serif; color: #393E41 !important; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.gr-hata { margin: 0; padding: 10px 12px; border-radius: 12px; background: #FBE3DE; color: #A3260F !important; font-size: 14.5px; font-weight: 700; line-height: 1.4; }
+.gr-not { margin: 0; font-size: 14.5px; line-height: 1.5; color: #4a4f53 !important; }
+.gr-not b { color: #22262A !important; }
+.gr-kisiler { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.gr-kisi { position: relative; }
+.gr-kisi-ana { width: 100%; min-height: 104px; border: 2px solid #C9C6B8; border-radius: 18px; background: #fff; color: #22262A !important; font: 800 18px 'Inter', sans-serif; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px; overflow-wrap: anywhere; }
+.gr-kisi-ana svg { color: #E94F37 !important; }
+.gr-kisi-ana:hover { border-color: #E94F37; }
+.gr-kisi-sil { position: absolute; top: 2px; right: 2px; width: 36px; height: 36px; border: 0; background: none; color: #8b877b !important; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.gr-gecis { margin-top: 16px; width: 100%; min-height: 48px; border: 0; border-top: 1px solid #DDDACB; background: none; font: 700 15px 'Inter', sans-serif; color: #5b6064 !important; cursor: pointer; }
+.gr-zemin button:focus-visible, .ku-perde button:focus-visible { outline: 3px solid #E94F37; outline-offset: 2px; }
+
+/* Alt menüdeki kullanıcı penceresi */
+.ku-perde { position: fixed; inset: 0; z-index: 500; background: rgba(34, 38, 42, 0.55); display: flex; padding: 20px; font-family: 'Inter', sans-serif; }
+.ku-pencere { margin: auto; width: 100%; max-width: 340px; background: #F6F7EB; border-radius: 20px; padding: 22px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; text-align: center; }
+.ku-pencere h3 { margin: 0; font-size: 21px; font-weight: 800; color: #E94F37 !important; }
+.ku-pencere p { margin: 0; font-size: 14.5px; line-height: 1.5; color: #4a4f53 !important; }
+@media (max-height: 560px) { .gr-logo { height: 52px; } .gr-kart { padding: 14px 24px 10px; } .gr-form { gap: 10px; } }
+@media print { .gr-zemin, .ku-perde { display: none !important; } }

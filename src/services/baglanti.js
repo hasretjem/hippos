@@ -4,6 +4,16 @@
 // Supabase gelince sırasıyla aktarılır. Okuma (GET) istekleri kuyruğa girmez; onlar yerel kopyadan karşılanır.
 import { basarisizaEkle, kuyrugaEkle, kuyrukGuncelle, kuyrukIlk, kuyrukSayisi, kuyrukSil } from './yerelDepo';
 
+// Giriş yapan kullanıcının güncel anahtarı (services/supabase.js bağlar). Kuyrukta bekleyen kayıt saatler sonra
+// gidebilir; eski anahtarla reddedilip kaybolmasın diye gönderirken tazesi konur.
+let jetonKaynagi = async () => null;
+export function jetonKaynagiAyarla(fn) { jetonKaynagi = fn; }
+async function tazeBasliklar(basliklar) {
+  const jeton = await jetonKaynagi().catch(() => null);
+  const anahtar = jeton || basliklar.apikey;
+  return anahtar ? { ...basliklar, authorization: `Bearer ${anahtar}` } : basliklar;
+}
+
 const durum = { sunucuYok: false, bekleyen: 0, aktariliyor: false, gecGelen: [], eksikSatis: [] };
 const aboneler = new Set();
 const aktarimSonrasi = new Set();
@@ -135,6 +145,13 @@ export function supabaseFetchOlustur(supabaseUrl) {
     }
     try {
       const r = await ag(input, init);
+      if (r.status === 401 && (await jetonKaynagi().catch(() => null))) {
+        // Oturum anahtarının süresi geçmiş (ör. PC uykudan kalktı): kayıt kaybolmasın, taze anahtarla gönderilmek üzere sıraya girer.
+        await kuyrugaEkle(kayit);
+        await bekleyenGuncelle();
+        aktarimiTetikle(1500);
+        return sahteBasari();
+      }
       if (!gecici(r.status)) {
         sunucuVarIsaretle();
         return r;
@@ -178,7 +195,7 @@ export async function kuyruguAktar() {
         if (!k) return true;
         let st = 0;
         try {
-          const r = await fetch(k.url, { method: k.method, headers: k.basliklar, body: k.body });
+          const r = await fetch(k.url, { method: k.method, headers: await tazeBasliklar(k.basliklar), body: k.body });
           st = r.status;
         } catch {
           st = 0;
@@ -194,6 +211,9 @@ export async function kuyruguAktar() {
           console.error('Kayıt aktarılamadı, ayrıldı:', k.method, k.url);
           await basarisizaEkle({ ...k, sonDurum: st });
           await kuyrukSil(k.sira);
+        } else if (st === 401) {
+          // Oturum yenilenmeden gönderilemez; kayıt sırada bekler, giriş yapılınca gider.
+          return false;
         } else if (gecici(st)) {
           await kuyrukGuncelle({ ...k, deneme: (k.deneme || 0) + 1 });
           sunucuYokIsaretle();

@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import './BottomNav.css';
 import { Zap, Table2, BarChart3, Settings, Wallet, ChevronUp, ChevronDown, Pin } from 'lucide-react';
 import useIsMobile from '../../hooks/useIsMobile';
+import KullaniciButonu from '../../pages/Giris/KullaniciButonu';
+import { sayfaAcikMi } from '../../services/yetki';
 
 const ITEMS = [
   { key: 'pos', label: 'Hızlı Satış', kisa: 'Hızlı Satış', Icon: Zap },
@@ -15,7 +17,7 @@ const SABIT_ANAHTAR = 'hippos-mobil-menu-sabit';
 
 // Telefon görünümü: menü altta ince bir ok olarak durur, oka dokununca açılır.
 // "Sabitle" ile açık kalır (tercih bu cihazda hatırlanır). Masaüstünde hiç kullanılmaz.
-function MobilAltMenu({ activePage, onNavigate, paketciBekleyenSayisi, stokOkunmadi }) {
+function MobilAltMenu({ activePage, onNavigate, paketciBekleyenSayisi, stokOkunmadi, kullanici }) {
   const [sabit, setSabit] = useState(() => {
     try { return localStorage.getItem(SABIT_ANAHTAR) === '1'; } catch { return false; }
   });
@@ -50,7 +52,7 @@ function MobilAltMenu({ activePage, onNavigate, paketciBekleyenSayisi, stokOkunm
         <>
           {paketciBekleyenSayisi > 0 && <div className="mnav-ikaz">Paketçi Ödeme Bildirimi!</div>}
           <div className="mnav-butonlar">
-            {ITEMS.map(({ key, kisa, Icon }) => {
+            {ITEMS.filter((i) => sayfaAcikMi(kullanici, i.key)).map(({ key, kisa, Icon }) => {
               const rozet = key === 'cariler' ? paketciBekleyenSayisi : key === 'settings' ? stokOkunmadi : 0;
               return (
                 <button
@@ -69,6 +71,7 @@ function MobilAltMenu({ activePage, onNavigate, paketciBekleyenSayisi, stokOkunm
                 </button>
               );
             })}
+            <KullaniciButonu kullanici={kullanici} ikonBoyu={21} />
           </div>
         </>
       )}
@@ -76,14 +79,14 @@ function MobilAltMenu({ activePage, onNavigate, paketciBekleyenSayisi, stokOkunm
   );
 }
 
-export default function BottomNav({ activePage, onNavigate, paketciBekleyenSayisi = 0, stokOkunmadi = 0 }) {
+export default function BottomNav({ activePage, onNavigate, paketciBekleyenSayisi = 0, stokOkunmadi = 0, kullanici = null }) {
   const mobil = useIsMobile();
   if (mobil) {
-    return <MobilAltMenu activePage={activePage} onNavigate={onNavigate} paketciBekleyenSayisi={paketciBekleyenSayisi} stokOkunmadi={stokOkunmadi} />;
+    return <MobilAltMenu activePage={activePage} onNavigate={onNavigate} paketciBekleyenSayisi={paketciBekleyenSayisi} stokOkunmadi={stokOkunmadi} kullanici={kullanici} />;
   }
   return (
     <nav className="nav-bottom">
-      {ITEMS.map(({ key, label, Icon }) => {
+      {ITEMS.filter((i) => sayfaAcikMi(kullanici, i.key)).map(({ key, label, Icon }) => {
         const isCari = key === 'cariler';
         const isSettings = key === 'settings';
         const hasBekleyen = isCari && paketciBekleyenSayisi > 0;
@@ -110,6 +113,7 @@ export default function BottomNav({ activePage, onNavigate, paketciBekleyenSayis
           </button>
         );
       })}
+      <KullaniciButonu kullanici={kullanici} ikonBoyu={16} />
     </nav>
   );
 }
