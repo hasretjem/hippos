@@ -1,7 +1,7 @@
 .gr-zemin { position: fixed; inset: 0; overflow-y: auto; background: #393E41; display: flex; padding: 20px; box-sizing: border-box; font-family: 'Inter', sans-serif; }
 .gr-kart { margin: auto; width: 100%; max-width: 420px; background: #F6F7EB; border-radius: 24px; padding: 24px 28px 20px; box-sizing: border-box; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); text-align: center; }
 /* GIF'in bej zemini beyaza çekilip karta karıştırılır: geriye sadece hippo çizimi kalır */
-.gr-logo { height: 96px; width: auto; max-width: 70%; object-fit: contain; filter: grayscale(1) brightness(1.32); mix-blend-mode: multiply; }
+.gr-logo { height: clamp(96px, 21vh, 168px); width: auto; max-width: 90%; object-fit: contain; filter: grayscale(1) brightness(1.32); mix-blend-mode: multiply; }
 .gr-form { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
 .gr-form h1 { margin: 0; font-size: 26px; line-height: 1.2; letter-spacing: 0; font-weight: 800; color: #E94F37 !important; font-family: inherit; }
 .gr-alan { display: flex; flex-direction: column; gap: 6px; text-align: left; }
@@ -35,5 +35,5 @@
 .ku-pencere { margin: auto; width: 100%; max-width: 340px; background: #F6F7EB; border-radius: 20px; padding: 22px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; text-align: center; }
 .ku-pencere h3 { margin: 0; font-size: 21px; font-weight: 800; color: #E94F37 !important; }
 .ku-pencere p { margin: 0; font-size: 14.5px; line-height: 1.5; color: #4a4f53 !important; }
-@media (max-height: 560px) { .gr-logo { height: 52px; } .gr-kart { padding: 14px 24px 10px; } .gr-form { gap: 10px; } }
+@media (max-height: 560px) { .gr-logo { height: 72px; } .gr-kart { padding: 14px 24px 10px; } .gr-form { gap: 10px; } }
 @media print { .gr-zemin, .ku-perde { display: none !important; } }
