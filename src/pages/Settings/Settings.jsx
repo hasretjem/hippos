@@ -507,13 +507,11 @@ export default function Settings({ data, onNavigate, kullanici }) {
               <span className="st-action-title">Veri</span>
               <span className="st-action-sub">Tüm kayıtları gör, düzenle, sil</span>
             </button>
-            {kullanici?.rol === 'yonetici' && (
-              <button className="st-action-card" onClick={() => onNavigate('kullanicilar')}>
-                <span className="st-action-ico"><KeyRound size={22} /></span>
-                <span className="st-action-title">Kullanıcılar</span>
-                <span className="st-action-sub">Kullanıcı aç, neyi göreceğini seç, şifre değiştir</span>
-              </button>
-            )}
+            <button className="st-action-card" onClick={() => onNavigate('kullanicilar')}>
+              <span className="st-action-ico"><KeyRound size={22} /></span>
+              <span className="st-action-title">Kullanıcılar</span>
+              <span className="st-action-sub">{kullanici ? `Şu an: ${kullanici.ad}. Kullanıcı değiştir, yeni kullanıcı aç, şifre ver` : 'Giriş yap, kullanıcıları yönet'}</span>
+            </button>
           </div>
 
           {/* BUGÜN PANELİ */}

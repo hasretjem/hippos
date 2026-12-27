@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, KeyRound, Trash2, UserPlus } from 'lucide-react';
+import { ArrowLeft, CircleUser, KeyRound, Trash2, UserPlus } from 'lucide-react';
 import { kullaniciIslemi } from '../../services/supabase';
 import { ROLLER } from '../../services/yetki';
+import { kullaniciDegistir } from '../../services/oturum';
 import './Kullanicilar.css';
 
 const BOS = { ad: '', rol: 'tezgahtar', sifre: '' };
@@ -20,7 +21,7 @@ export default function Kullanicilar({ onNavigate, kullanici }) {
   const yukle = useCallback(async () => {
     try { setListe((await kullaniciIslemi({ islem: 'liste' })).kullanicilar); } catch (e) { setHata(e.message); }
   }, []);
-  useEffect(() => { yukle(); }, [yukle]);
+  useEffect(() => { if (kullanici) yukle(); }, [yukle, kullanici]);
 
   async function yap(govde, tamam) {
     if (mesgul) return false;
@@ -51,7 +52,13 @@ export default function Kullanicilar({ onNavigate, kullanici }) {
       {hata && <p className="kl-mesaj kotu" role="alert">{hata}</p>}
       {bilgi && <p className="kl-mesaj iyi" role="status">{bilgi}</p>}
 
-      <section className="kl-kart">
+      <section className="kl-kart kl-simdi">
+        <CircleUser size={40} />
+        <div className="kl-ad"><b>{kullanici ? kullanici.ad : 'Şifresiz kullanılıyor'}</b><span>{kullanici ? 'Şu an bu cihazda giriş yapan kullanıcı' : 'Kullanıcıları yönetmek için giriş yap'}</span></div>
+        <button type="button" className="kl-ana" onClick={kullaniciDegistir}>{kullanici ? 'Kullanıcı değiştir' : 'Giriş yap'}</button>
+      </section>
+
+      {kullanici && <section className="kl-kart">
         <h2>Yeni kullanıcı</h2>
         <form className="kl-form" onSubmit={ekle}>
           <label><span>Adı</span>
@@ -65,9 +72,9 @@ export default function Kullanicilar({ onNavigate, kullanici }) {
           <button className="kl-ana" disabled={mesgul || !yeni.ad.trim() || yeni.sifre.length < enAz(yeni.rol)}><UserPlus size={18} /> Kullanıcı aç</button>
         </form>
         <p className="kl-not">{ROLLER[yeni.rol].ad}: {ROLLER[yeni.rol].aciklama}.</p>
-      </section>
+      </section>}
 
-      <section className="kl-kart">
+      {kullanici && <section className="kl-kart">
         <h2>Açık kullanıcılar</h2>
         {!liste && !hata && <p className="kl-not">Yükleniyor…</p>}
         {(liste || []).map((k) => {
@@ -85,7 +92,7 @@ export default function Kullanicilar({ onNavigate, kullanici }) {
             </div>
           );
         })}
-      </section>
+      </section>}
 
       {sifreKisi && (
         <div className="kl-perde" onClick={() => setSifreKisi(null)}>

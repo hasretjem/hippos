@@ -5,6 +5,8 @@
 .kl-geri { height: 46px; padding: 0 16px; border: 0; border-radius: 14px; background: #F6F7EB; color: #393E41 !important; font: 700 15px 'Inter', sans-serif; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
 .kl-kart { background: #F6F7EB; border-radius: 20px; padding: 18px 20px; margin-bottom: 14px; box-sizing: border-box; }
 .kl-kart h2 { margin: 0 0 12px; font: 800 18px 'Inter', sans-serif; letter-spacing: 0; color: #E94F37 !important; }
+.kl-simdi { display: flex; align-items: center; gap: 14px; }
+.kl-simdi > svg { flex: none; color: #E94F37 !important; }
 .kl-form { display: grid; grid-template-columns: 1.2fr 1fr 1.2fr auto; gap: 12px; align-items: end; }
 .kl-form label { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .kl-form label span { font-size: 13.5px; font-weight: 700; color: #393E41 !important; }
@@ -37,6 +39,8 @@
 @media (max-width: 760px) {
   .kl-form { grid-template-columns: 1fr; }
   .kl-satir { flex-wrap: wrap; }
-  .kl-ad { flex-basis: 100%; }
+  .kl-satir .kl-ad { flex-basis: 100%; }
+  .kl-simdi { flex-wrap: wrap; }
+  .kl-simdi .kl-ana { width: 100%; }
   .kl-satir select { flex: 1; width: auto; }
 }

@@ -71,7 +71,7 @@ function MobilAltMenu({ activePage, onNavigate, paketciBekleyenSayisi, stokOkunm
                 </button>
               );
             })}
-            <KullaniciButonu kullanici={kullanici} ikonBoyu={21} />
+            {!sayfaAcikMi(kullanici, 'settings') && <KullaniciButonu kullanici={kullanici} ikonBoyu={21} />}
           </div>
         </>
       )}
@@ -113,7 +113,8 @@ export default function BottomNav({ activePage, onNavigate, paketciBekleyenSayis
           </button>
         );
       })}
-      <KullaniciButonu kullanici={kullanici} ikonBoyu={16} />
+      {/* Yönetim Paneli'ni görenler kullanıcıyı oradan (Kullanıcılar) değiştirir; diğerlerinin başka yolu yok */}
+      {!sayfaAcikMi(kullanici, 'settings') && <KullaniciButonu kullanici={kullanici} ikonBoyu={16} />}
     </nav>
   );
 }
