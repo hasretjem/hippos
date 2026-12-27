@@ -26,7 +26,8 @@
 .gr-kisi-ana svg { color: #E94F37 !important; }
 .gr-kisi-ana:hover { border-color: #E94F37; }
 .gr-kisi-sil { position: absolute; top: 2px; right: 2px; width: 36px; height: 36px; border: 0; background: none; color: #8b877b !important; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-.gr-gecis { margin-top: 16px; width: 100%; min-height: 48px; border: 0; border-top: 1px solid #DDDACB; background: none; font: 700 15px 'Inter', sans-serif; color: #5b6064 !important; cursor: pointer; }
+.gr-gecis { margin-top: 18px; width: 100%; min-height: 64px; padding: 10px 14px; border: 0; border-radius: 16px; background: #E94F37; font: 800 19px/1.25 'Inter', sans-serif; color: #fff !important; cursor: pointer; }
+.gr-gecis:hover { background: #D6432C; }
 .gr-zemin button:focus-visible, .ku-perde button:focus-visible { outline: 3px solid #E94F37; outline-offset: 2px; }
 
 /* Alt menüdeki kullanıcı penceresi */
