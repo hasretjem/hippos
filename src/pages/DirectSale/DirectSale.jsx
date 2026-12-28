@@ -1118,6 +1118,8 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
     ? paketTeslimatlari.filter((h) => h.paketAdi === selectedTable).sort((a, b) => b.ts - a.ts)
     : [];
   const bekleyenHareket = paketciHareketleri.find((h) => h.durum === 'bekliyor');
+  // Üstte butonlarıyla gösterilen bekleyen bildirim alttaki listede tekrar yazılmaz.
+  const digerHareketler = paketciHareketleri.filter((h) => h.id !== bekleyenHareket?.id);
   // Foto penceresinde eskiden yeniye: paketçinin attığı sıra.
   const paketciFotolari = paketciHareketleri.filter((h) => h.fotoUrl).reverse();
 
@@ -1608,7 +1610,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
             )}
             <div className="ds-total-row">
               <span>TOPLAM</span>
-              <span>{TL(finalTotal)}</span>
+              <span className={finalTotal >= 1000 ? 'uzun' : undefined}>{TL(finalTotal)}</span>
             </div>
             {(selectedItems.length > 0 || currentOrder.length > 0) && (
               <div className="ds-payment-hint">
@@ -1637,26 +1639,24 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
           </div>
           {isPaketEkrani && paketciHareketleri.length > 0 && (
             <div className="ds-courier-panel">
-              <h4><Package size={13} /> Paketçi Bildirimi</h4>
+              {!bekleyenHareket && <h4><Package size={13} /> Paketçi Bildirimi</h4>}
               {bekleyenHareket && (
                 <div className="ds-courier-pending">
                   <div className="ds-courier-row">
                     <span className="ds-courier-tag wait">Onay bekliyor</span>
-                    <span className="ds-courier-vurgu">{bekleyenHareket.tip === 'teslim_edildi' ? `Teslim Edildi${bekleyenHareket.odemeYontemi ? ` (${bekleyenHareket.odemeYontemi})` : ''}` : `Kısmi Ödeme: ${TL(bekleyenHareket.tutar)} (${bekleyenHareket.odemeYontemi})`}</span>
+                    <span className="ds-courier-kim">{bekleyenHareket.paketciAdi} · {new Date(bekleyenHareket.ts).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</span>
                   </div>
-                  <div className="ds-courier-meta">
-                    <Package size={15} /> {bekleyenHareket.paketciAdi} — {new Date(bekleyenHareket.ts).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}
-                  </div>
+                  <div className="ds-courier-vurgu">{bekleyenHareket.tip === 'teslim_edildi' ? `Teslim Edildi${bekleyenHareket.odemeYontemi ? ` (${bekleyenHareket.odemeYontemi})` : ''}` : `Kısmi Ödeme: ${TL(bekleyenHareket.tutar)} (${bekleyenHareket.odemeYontemi})`}</div>
                   {bekleyenHareket.notMetni && <div className="ds-courier-note">"{bekleyenHareket.notMetni}"</div>}
                   {bekleyenHareket.odemeYontemi === 'Cari' && (bekleyenHareket.odemeTarihi || bekleyenHareket.odemeTarihiBelirsiz) && (
                     <div className="ds-courier-note">📅 Ödeme tarihi: {bekleyenHareket.odemeTarihi ? trTarih(bekleyenHareket.odemeTarihi) : 'Belirsiz'}</div>
                   )}
-                  {paketciFotolari.length > 0 && (
-                    <button onClick={fotolariAc} className="ds-courier-foto-link">
-                      {paketciFotolari.length > 1 ? `Fotoğrafları Gör (${paketciFotolari.length})` : 'Fotoğrafı Gör'}
-                    </button>
-                  )}
                   <div className="ds-courier-actions">
+                    {paketciFotolari.length > 0 && (
+                      <button onClick={fotolariAc} className="ds-courier-foto-link">
+                        {paketciFotolari.length > 1 ? `Foto (${paketciFotolari.length})` : 'Foto'}
+                      </button>
+                    )}
                     <button className="ds-courier-approve" onClick={() => onaylaPaketTeslimat(bekleyenHareket.id)}>
                       <Check size={14} /> Onayla
                     </button>
@@ -1666,20 +1666,22 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                   </div>
                 </div>
               )}
-              <div className="ds-courier-history">
-                {paketciHareketleri.map((h) => (
-                  <div key={h.id} className="ds-courier-history-row">
-                    <span className={`ds-courier-tag ${h.durum}`}>
-                      {h.durum === 'bekliyor' ? 'Bekliyor' : h.durum === 'onaylandi' ? 'Onaylandı' : 'Reddedildi'}
-                    </span>
-                    <span>{h.tip === 'teslim_edildi' ? `Teslim Edildi${h.odemeYontemi ? ` (${h.odemeYontemi})` : ''}` : `Kısmi: ${TL(h.tutar)}`} — {h.paketciAdi}</span>
-                    {h.fotoUrl && (
-                      <button className="ds-courier-history-foto" onClick={fotolariAc}>Foto</button>
-                    )}
-                    {h.onayNotu && <span className="ds-courier-reject-note">({h.onayNotu})</span>}
-                  </div>
-                ))}
-              </div>
+              {digerHareketler.length > 0 && (
+                <div className="ds-courier-history">
+                  {digerHareketler.map((h) => (
+                    <div key={h.id} className="ds-courier-history-row">
+                      <span className={`ds-courier-tag ${h.durum}`}>
+                        {h.durum === 'bekliyor' ? 'Bekliyor' : h.durum === 'onaylandi' ? 'Onaylandı' : 'Reddedildi'}
+                      </span>
+                      <span>{h.tip === 'teslim_edildi' ? `Teslim Edildi${h.odemeYontemi ? ` (${h.odemeYontemi})` : ''}` : `Kısmi: ${TL(h.tutar)}`} — {h.paketciAdi}</span>
+                      {h.fotoUrl && (
+                        <button className="ds-courier-history-foto" onClick={fotolariAc}>Foto</button>
+                      )}
+                      {h.onayNotu && <span className="ds-courier-reject-note">({h.onayNotu})</span>}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </aside>

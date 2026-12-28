@@ -995,9 +995,10 @@
 
 .ds-total-box { padding: 18px 16px 10px; }
 .ds-discount-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--danger); font-weight: 600; margin-bottom: 4px; }
-.ds-total-row { display: flex; justify-content: space-between; align-items: center; }
+.ds-total-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; container-type: inline-size; }
 .ds-total-row span:first-child { font-size: 16px; font-weight: 800; color: #F6F7EB !important; text-transform: uppercase; letter-spacing: 0.05em; }
-.ds-total-row span:last-child { font-size: 42px; font-weight: 900; color: var(--olive) !important; line-height: 1; white-space: nowrap; }
+.ds-total-row span:last-child { font-size: 42px; font-size: min(42px, 13cqi); font-weight: 900; color: var(--olive) !important; line-height: 1; white-space: nowrap; }
+.ds-total-row span.uzun:last-child { font-size: min(42px, 10.5cqi); }
 .ds-payment-hint { padding-top: 6px; font-size: 11.5px; text-align: right; color: var(--ink-muted-on-dark); }
 
 .ds-pay-modal-wrap { display: flex; gap: 24px; align-items: flex-start; }
@@ -1184,8 +1185,8 @@
 
 /* Paketçi Bildirimi: seçim şeridiyle (.ds-selection-bar) aynı kırık beyaz zemin, koyu kalın yazı */
 .ds-courier-panel {
-  margin: 8px 16px 14px;
-  padding: 12px 14px;
+  margin: 4px 16px 12px;
+  padding: 9px 10px;
   background: #F6F7EB;
   border-radius: var(--r-card);
   flex-shrink: 1;
@@ -1197,20 +1198,21 @@
   display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 800;
   color: #E94F37 !important; margin: 0 0 8px;
 }
-.ds-courier-pending { padding-bottom: 12px; margin-bottom: 8px; border-bottom: 2px solid #D8D6C4; }
-.ds-courier-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; font-size: 16px; font-weight: 800; color: #393E41 !important; margin-bottom: 6px; }
-.ds-courier-vurgu { font-weight: 900; color: #B53A26 !important; }
-.ds-courier-meta { font-size: 15px; color: #393E41 !important; font-weight: 800; display: flex; align-items: center; gap: 5px; margin-bottom: 6px; }
+.ds-courier-pending + .ds-courier-history { margin-top: 8px; border-top: 2px solid #D8D6C4; }
+.ds-courier-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.ds-courier-vurgu { font-size: 15px; font-weight: 900; line-height: 1.25; color: #B53A26 !important; margin-bottom: 7px; }
+.ds-courier-pending .ds-courier-tag { font-size: 13px; padding: 3px 8px; }
+.ds-courier-kim { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.2; font-weight: 800; color: #393E41 !important; }
 .ds-courier-note { font-size: 15px; color: #393E41 !important; font-weight: 800; margin-bottom: 8px; overflow-wrap: anywhere; }
-.ds-courier-foto-link {
-  display: block; width: 100%; height: 44px; margin: 4px 0 10px; border: none; border-radius: 10px; cursor: pointer;
-  background: #393E41; color: #FFFFFF !important; font: inherit; font-size: 16px; font-weight: 800;
-}
 .ds-courier-actions { display: flex; gap: 8px; }
 .ds-courier-approve, .ds-courier-reject {
   flex: 1; height: 44px; border-radius: 10px; border: none; font: inherit; font-weight: 800; font-size: 16px; cursor: pointer;
   display: flex; align-items: center; justify-content: center; gap: 5px;
 }
+/* Satış ekranındaki kart: Foto / Onayla / Reddet tek sırada, küçük (foto penceresindeki büyük butonlar aynı kalır) */
+.ds-courier-pending .ds-courier-actions { gap: 5px; }
+.ds-courier-pending .ds-courier-actions button { flex: 1 1 auto; height: 38px; padding: 0 5px; gap: 3px; font-size: 13.5px; border-radius: 9px; white-space: nowrap; }
+.ds-courier-foto-link { border: none; cursor: pointer; background: #393E41; color: #FFFFFF !important; font: inherit; font-weight: 800; }
 .ds-courier-approve, .ds-courier-approve svg { color: #1c3d00 !important; }
 .ds-courier-approve { background: #74d600; }
 .ds-courier-reject, .ds-courier-reject svg { color: #FFFFFF !important; }
