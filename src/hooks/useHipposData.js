@@ -4,7 +4,7 @@ import { anlikOku, anlikYaz } from '../services/yerelDepo';
 import { aktarimBitinceAbone, baglantiDurumu, bekleyenSayisi, eksikSatisEkle, kuyrugaAlindi, kuyruguAktar } from '../services/baglanti';
 import { m2Cagri, musteriFaturaVeri } from '../services/muhasebe2Koprusu';
 import { benzersizSatirIdleri } from '../utils/kalemId';
-import { ekranEskiMi, kapanmisKalemler, satirDamgasi } from '../utils/masaKontrol';
+import { bildirimImzasi, ekranEskiMi, kapanmisKalemler, satirDamgasi } from '../utils/masaKontrol';
 
 
 export const QUICK_SALE = '⚡ Hızlı Satış';
@@ -792,8 +792,8 @@ export default function useHipposData(scope = 'full') {
   const sonYerelYazmaRef = useRef(0);
   // Kaçan canlı bildirim kontrolü: her masanın sunucudan en son alınan updated_at'i + ekranın güncel hali.
   const sunucuDamgaRef = useRef({});
-  const ekranRef = useRef({ orders: {}, packages: [] });
-  ekranRef.current = { orders, packages };
+  const ekranRef = useRef({ orders: {}, packages: [], bildirimler: [] });
+  ekranRef.current = { orders, packages, bildirimler: [paketTeslimatlari, cariTeslimatBildirimleri, bosvarBildirimleri, bosvarKayitlari] };
   const tazeleRef = useRef(() => {});
   function masaYazmasiniIzle(table, istek) {
     const isaretle = () => { masaDokunmaRef.current[table] = Date.now(); sonYerelYazmaRef.current = Date.now(); };
@@ -1021,23 +1021,33 @@ export default function useHipposData(scope = 'full') {
     // ---- KAÇAN BİLDİRİM KONTROLÜ (28 Aralık: diğer kasada kapatılan Paket 2 bu kasada açık kaldı) ----
     // Kasa ekranı hep açık ve önde durduğu için yukarıdaki "geri dönünce tazele" hiç çalışmıyor.
     // 1) Canlı bağlantı kopup yeniden kurulunca ekran tazelenir (aşağıdaki subscribe).
-    // 2) Dakikada bir masa/paketlerin sadece adı ve değişme saati sorulur (~1 KB, realtime kotası yemez).
+    // 2) Dakikada bir masa/paketlerin adı ve değişme saati ile bildirimlerin durumu sorulur (birkaç KB, realtime kotası yemez).
     //    Ekranla farklıysa 4 sn sonra bir daha bakılır (bildirim yoldaysa gelsin); hâlâ farklıysa tazelenir.
+    let sonBildirimImza = null; // tazelemeye rağmen fark kapanmıyorsa aynı fark için her dakika tazelenmesin
     async function ekranEski() {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return false;
       if (!dataLoadedRef.current || yukleniyor || baglantiDurumu().sunucuYok) return false;
       if (Object.values(masaYaziliyorRef.current).some((n) => n > 0)) return false;
       if ((await bekleyenSayisi()) > 0) return false;
       const okumaBasi = Date.now();
-      const [ts, pk, pm] = await Promise.all([
+      const [ts, pk, pm, ...bl] = await Promise.all([
         supabase.from('table_state').select('table_name, updated_at'),
         supabase.from('packages').select('name'),
         supabase.from('package_meta').select('id').eq('id', 1).maybeSingle(),
+        supabase.from('paket_teslimatlari').select('id, durum'),
+        supabase.from('cari_teslimat_bildirimleri').select('id, durum'),
+        supabase.from('bosvar_bildirimleri').select('id, durum'),
+        supabase.from('bosvar_kayitlari').select('id, durum'),
       ]);
       // package_meta hiç boş olmaz: boşsa okuma yetkisi yoktur, boş listeye güvenilmez.
       if (cancelled || ts.error || pk.error || pm.error || !pm.data) return false;
       // Okuma sürerken bu kasada bir şey değiştiyse karşılaştırma yanıltır; sonraki turda bakılır.
       if (Object.values(masaDokunmaRef.current).some((t) => t >= okumaBasi)) return false;
+      if (!bl.some((r) => r.error)) {
+        const imza = bildirimImzasi(bl.map((r) => r.data));
+        if (imza === bildirimImzasi(ekranRef.current.bildirimler)) sonBildirimImza = null;
+        else if (imza !== sonBildirimImza) return { bildirim: imza };
+      }
       return ekranEskiMi({
         satirlar: ts.data || [],
         paketler: (pk.data || []).map((r) => r.name),
@@ -1053,7 +1063,9 @@ export default function useHipposData(scope = 'full') {
       try {
         if (!(await ekranEski())) return;
         await new Promise((coz) => { setTimeout(coz, 4000); });
-        if (cancelled || !(await ekranEski())) return;
+        const eski = await ekranEski();
+        if (cancelled || !eski) return;
+        if (eski.bildirim) sonBildirimImza = eski.bildirim;
         console.warn('Canlı bildirim kaçmış — ekran tazeleniyor.');
         tazeleRef.current();
       } catch { /* ağ yoksa sonraki turda */ } finally {
@@ -1098,7 +1110,12 @@ export default function useHipposData(scope = 'full') {
       mutfak_hazir_notlar: need([]),
     };
 
-    let channel = supabase.channel('hippos-live');
+    let channel = null;
+    let kanalZamanlayici = null;
+    function kanalKur() {
+    let kapandi = false;
+    channel = supabase.channel('hippos-live');
+    const buKanal = channel;
 
     // ÖNEMLİ MİMARİ DEĞİŞİKLİĞİ: products/categories/subcategories artık postgres_changes
     // (satır bazlı, otomatik) yerine BROADCAST (elle, tek mesajlık) ile senkronize ediliyor.
@@ -1320,16 +1337,27 @@ export default function useHipposData(scope = 'full') {
         canliKoptu = false;
       } else {
         canliKoptu = true;
+        // CLOSED: sunucu kanalı kapattı, kütüphane kendiliğinden geri bağlanmaz — kanal yeniden kurulur.
+        if (status === 'CLOSED' && !cancelled && channel === buKanal && !kapandi) {
+          kapandi = true;
+          kanalZamanlayici = setTimeout(async () => {
+            await supabase.removeChannel(buKanal).catch(() => {});
+            if (!cancelled) kanalKur();
+          }, 5000);
+        }
       }
       if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') console.error('❌ Hippos canlı senkron bağlanamadı:', status);
     });
     liveChannelRef.current = channel;
+    }
+    kanalKur();
 
     return () => {
       cancelled = true;
       if (denemeZamanlayici) clearTimeout(denemeZamanlayici);
       if (kontrolSayaci) clearInterval(kontrolSayaci);
       if (kopmaZamanlayici) clearTimeout(kopmaZamanlayici);
+      if (kanalZamanlayici) clearTimeout(kanalZamanlayici);
       aktarimAboneligi();
       document.removeEventListener('visibilitychange', resyncIfStale);
       window.removeEventListener('focus', resyncIfStale);

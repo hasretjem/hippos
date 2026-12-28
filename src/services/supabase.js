@@ -42,6 +42,17 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   global: { fetch: supabaseFetchOlustur(supabaseUrl) },
 });
 
+// Canlı bağlantı da yenilenen anahtarı kullansın. Kütüphane açılışta setAuth(anahtar) çağırıp o anahtarı SABİTLİYOR:
+// 1 saat sonra süresi dolunca canlı bağlantı kopup geri gelmiyordu (28 Aralık: paketçi bildirimi kasaya düşmedi).
+// Parametresiz çağrı sabitlemez; anahtar her nabızda (25 sn) ve yenilendiği an jetonAl'dan taze okunur.
+const canliAnahtarAyarla = supabase.realtime.setAuth.bind(supabase.realtime);
+supabase.realtime.setAuth = () => canliAnahtarAyarla();
+girisIstemcisi.auth.onAuthStateChange((olay) => {
+  if (olay !== 'TOKEN_REFRESHED' && olay !== 'SIGNED_IN') return;
+  // Oturum kilidi bırakılsın diye bir sonraki adımda
+  setTimeout(() => { supabase.realtime.setAuth().catch(() => { /* sonraki nabızda */ }); }, 0);
+});
+
 // Kullanıcı yönetimi (Supabase'deki "kullanici" fonksiyonu)
 export async function kullaniciIslemi(govde) {
   const jeton = (await jetonAl()) || supabaseAnonKey;

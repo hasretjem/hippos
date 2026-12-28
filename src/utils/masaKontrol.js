@@ -21,3 +21,8 @@ export function kapanmisKalemler(odenecek, bilinenIdler, sunucuKalemleri) {
   const duran = new Set((sunucuKalemleri || []).map((i) => String(i.id)));
   return odenecek.filter((i) => i.id != null && bilinenIdler.has(String(i.id)) && !duran.has(String(i.id)));
 }
+
+// Bildirim listelerinin (paketçi, cari teslimat, boş var) özeti: kayıt eklenince, silinince ya da durumu değişince değişir.
+export const bildirimImzasi = (listeler) => listeler
+  .map((l) => (l || []).map((r) => `${r.id}:${r.durum || ''}`).sort().join(','))
+  .join('|');
