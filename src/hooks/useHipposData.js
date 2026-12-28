@@ -1,9 +1,10 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase } from '../services/supabase';
 import { anlikOku, anlikYaz } from '../services/yerelDepo';
-import { aktarimBitinceAbone, bekleyenSayisi, eksikSatisEkle, kuyrugaAlindi, kuyruguAktar } from '../services/baglanti';
+import { aktarimBitinceAbone, baglantiDurumu, bekleyenSayisi, eksikSatisEkle, kuyrugaAlindi, kuyruguAktar } from '../services/baglanti';
 import { m2Cagri, musteriFaturaVeri } from '../services/muhasebe2Koprusu';
 import { benzersizSatirIdleri } from '../utils/kalemId';
+import { ekranEskiMi, kapanmisKalemler, satirDamgasi } from '../utils/masaKontrol';
 
 
 export const QUICK_SALE = '⚡ Hızlı Satış';
@@ -789,6 +790,11 @@ export default function useHipposData(scope = 'full') {
   const masaYaziliyorRef = useRef({});
   const masaDokunmaRef = useRef({});
   const sonYerelYazmaRef = useRef(0);
+  // Kaçan canlı bildirim kontrolü: her masanın sunucudan en son alınan updated_at'i + ekranın güncel hali.
+  const sunucuDamgaRef = useRef({});
+  const ekranRef = useRef({ orders: {}, packages: [] });
+  ekranRef.current = { orders, packages };
+  const tazeleRef = useRef(() => {});
   function masaYazmasiniIzle(table, istek) {
     const isaretle = () => { masaDokunmaRef.current[table] = Date.now(); sonYerelYazmaRef.current = Date.now(); };
     isaretle();
@@ -907,6 +913,10 @@ export default function useHipposData(scope = 'full') {
         ...Object.keys(masaDokunmaRef.current).filter((t) => masaDokunmaRef.current[t] >= okumaBaslangici),
         ...Object.keys(masaYaziliyorRef.current).filter((t) => masaYaziliyorRef.current[t] > 0),
       ]);
+      const yeniDamgalar = {};
+      (ts.data || []).forEach((row) => { if (!korunan.has(row.table_name)) yeniDamgalar[row.table_name] = satirDamgasi(row); });
+      korunan.forEach((t) => { if (t in sunucuDamgaRef.current) yeniDamgalar[t] = sunucuDamgaRef.current[t]; });
+      sunucuDamgaRef.current = yeniDamgalar;
       const koru = (yeni) => (prev) => {
         if (korunan.size === 0) return yeni;
         const sonuc = { ...yeni };
@@ -1006,6 +1016,54 @@ export default function useHipposData(scope = 'full') {
     document.addEventListener('visibilitychange', resyncIfStale);
     window.addEventListener('focus', resyncIfStale);
     window.addEventListener('online', resyncIfStale);
+    tazeleRef.current = () => { lastSyncTs = Date.now(); loadAll(); };
+
+    // ---- KAÇAN BİLDİRİM KONTROLÜ (28 Aralık: diğer kasada kapatılan Paket 2 bu kasada açık kaldı) ----
+    // Kasa ekranı hep açık ve önde durduğu için yukarıdaki "geri dönünce tazele" hiç çalışmıyor.
+    // 1) Canlı bağlantı kopup yeniden kurulunca ekran tazelenir (aşağıdaki subscribe).
+    // 2) Dakikada bir masa/paketlerin sadece adı ve değişme saati sorulur (~1 KB, realtime kotası yemez).
+    //    Ekranla farklıysa 4 sn sonra bir daha bakılır (bildirim yoldaysa gelsin); hâlâ farklıysa tazelenir.
+    async function ekranEski() {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return false;
+      if (!dataLoadedRef.current || yukleniyor || baglantiDurumu().sunucuYok) return false;
+      if (Object.values(masaYaziliyorRef.current).some((n) => n > 0)) return false;
+      if ((await bekleyenSayisi()) > 0) return false;
+      const okumaBasi = Date.now();
+      const [ts, pk, pm] = await Promise.all([
+        supabase.from('table_state').select('table_name, updated_at'),
+        supabase.from('packages').select('name'),
+        supabase.from('package_meta').select('id').eq('id', 1).maybeSingle(),
+      ]);
+      // package_meta hiç boş olmaz: boşsa okuma yetkisi yoktur, boş listeye güvenilmez.
+      if (cancelled || ts.error || pk.error || pm.error || !pm.data) return false;
+      // Okuma sürerken bu kasada bir şey değiştiyse karşılaştırma yanıltır; sonraki turda bakılır.
+      if (Object.values(masaDokunmaRef.current).some((t) => t >= okumaBasi)) return false;
+      return ekranEskiMi({
+        satirlar: ts.data || [],
+        paketler: (pk.data || []).map((r) => r.name),
+        damgalar: sunucuDamgaRef.current,
+        ekranPaketleri: ekranRef.current.packages.map((r) => r.name),
+        ekranSiparisleri: ekranRef.current.orders,
+      });
+    }
+    let kontrolSuruyor = false;
+    async function kacanKontrol() {
+      if (kontrolSuruyor) return;
+      kontrolSuruyor = true;
+      try {
+        if (!(await ekranEski())) return;
+        await new Promise((coz) => { setTimeout(coz, 4000); });
+        if (cancelled || !(await ekranEski())) return;
+        console.warn('Canlı bildirim kaçmış — ekran tazeleniyor.');
+        tazeleRef.current();
+      } catch { /* ağ yoksa sonraki turda */ } finally {
+        kontrolSuruyor = false;
+      }
+    }
+    const kontrolSayaci = scope === 'mutfak' ? null : setInterval(kacanKontrol, 60 * 1000);
+    let canliBaglandi = false;
+    let canliKoptu = false;
+    let kopmaZamanlayici = null;
 
     // Realtime kotasını (aylık mesaj sınırı) boşuna doldurmamak için: hangi ekran/cihaz
     // olduğuna göre SADECE ihtiyacı olan tabloları dinliyoruz. Paketçinin telefonu cari
@@ -1082,6 +1140,7 @@ export default function useHipposData(scope = 'full') {
         const lastTs = lastAppliedUpdatedAtRef.current[t] || 0;
         lastAppliedUpdatedAtRef.current[t] = Math.max(incomingTs, lastTs);
         masaDokunmaRef.current[t] = Date.now();
+        sunucuDamgaRef.current[t] = incomingTs;
         // Sunucudan gelen not/indirim "zaten kayıtlı" sayılır: kasa onu değişiklik sanıp geri yazmaz
         // (22 Aralık: iki kasanın geri yazması web siparişinin notunu siliyordu).
         noteDiscountLastSentRef.current.tableNotes[t] = row.note || '';
@@ -1247,7 +1306,21 @@ export default function useHipposData(scope = 'full') {
     }
 
     channel = channel.subscribe((status) => {
-      if (status === 'SUBSCRIBED') console.log('✅ Hippos canlı senkron bağlandı');
+      if (status === 'SUBSCRIBED') {
+        console.log('✅ Hippos canlı senkron bağlandı');
+        // Kopukken gelen değişiklikler tekrar gönderilmez: yeniden bağlanınca ekran tazelenir.
+        // Bağlantı üst üste gidip gelirse en çok 15 sn'de bir.
+        if (canliBaglandi && canliKoptu && !kopmaZamanlayici) {
+          kopmaZamanlayici = setTimeout(() => {
+            kopmaZamanlayici = null;
+            if (!cancelled) tazeleRef.current();
+          }, Math.max(300, 15000 - (Date.now() - lastSyncTs)));
+        }
+        canliBaglandi = true;
+        canliKoptu = false;
+      } else {
+        canliKoptu = true;
+      }
       if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') console.error('❌ Hippos canlı senkron bağlanamadı:', status);
     });
     liveChannelRef.current = channel;
@@ -1255,6 +1328,8 @@ export default function useHipposData(scope = 'full') {
     return () => {
       cancelled = true;
       if (denemeZamanlayici) clearTimeout(denemeZamanlayici);
+      if (kontrolSayaci) clearInterval(kontrolSayaci);
+      if (kopmaZamanlayici) clearTimeout(kopmaZamanlayici);
       aktarimAboneligi();
       document.removeEventListener('visibilitychange', resyncIfStale);
       window.removeEventListener('focus', resyncIfStale);
@@ -1740,6 +1815,45 @@ export default function useHipposData(scope = 'full') {
   //   - fiş numarasını Postgres otomatik veriyor (sales_history.fis_no)
   //   - hangi ürünün hangi fişe ait olduğunu sold_items.satis_id söylüyor
   // Sheets'teki fiş arşivi bu iki tablodan gece arşiv işiyle üretiliyor.
+
+  // Ödemeden hemen önce: ödenecek ürünler sunucuda hâlâ duruyor mu? (Başka kasada kapatılmışsa ikinci kez
+  // satış yazılmasın.) bilinen: bu kasaya sunucudan gelmiş kalemler. İnternet/sunucu yoksa, cevap 2,5 sn'de
+  // gelmezse ya da bu kasanın yazması yoldaysa ENGELLEMEZ — kasa durmaz.
+  // Dönen: null (ödeme alınabilir) | { bitti, items, not } (bitti: masada hiç ürün kalmamış)
+  async function odemeOncesiKontrol(table, odenecek, bilinen) {
+    try {
+      const bilinenIdler = new Set((bilinen || []).filter((i) => i.id != null).map((i) => String(i.id)));
+      if (!odenecek.some((i) => bilinenIdler.has(String(i.id)))) return null;
+      if (baglantiDurumu().sunucuYok || (masaYaziliyorRef.current[table] || 0) > 0) return null;
+      const oku = (async () => {
+        if ((await bekleyenSayisi()) > 0) return null;
+        const [ts, pm] = await Promise.all([
+          supabase.from('table_state').select('*').eq('table_name', table).maybeSingle(),
+          supabase.from('package_meta').select('id').eq('id', 1).maybeSingle(),
+        ]);
+        if (ts.error || pm.error || !pm.data) return null; // okunamadı / okuma yetkisi yok
+        return { satir: ts.data };
+      })();
+      const cevap = await Promise.race([oku, new Promise((coz) => { setTimeout(() => coz(null), 2500); })]);
+      if (!cevap) return null;
+      const items = cevap.satir?.items || [];
+      if (kapanmisKalemler(odenecek, bilinenIdler, items).length === 0) return null;
+      // Ekrandaki eski hali hemen düzelt, gerisini tazeleme getirir.
+      const not = cevap.satir?.note || '';
+      const indirim = { type: cevap.satir?.discount_type ?? null, value: cevap.satir?.discount_value || 0 };
+      noteDiscountLastSentRef.current.tableNotes[table] = not;
+      noteDiscountLastSentRef.current.tableDiscounts[table] = indirim;
+      setOrders((prev) => ({ ...prev, [table]: items }));
+      setTableNotes((prev) => ({ ...prev, [table]: not }));
+      setTableDiscounts((prev) => ({ ...prev, [table]: indirim }));
+      const bitti = !items.some((i) => !i.note);
+      if (bitti && table.startsWith('Paket ')) setPackages((prev) => prev.filter((p) => p.name !== table));
+      tazeleRef.current();
+      return { bitti, items, not };
+    } catch {
+      return null;
+    }
+  }
 
   // ---- Masayı ödeme ile tamamen kapat (Masalar ekranından, 3 nokta > Masayı Kapat) ----
   function closeTableWithPayment(table, method) {
@@ -2697,6 +2811,7 @@ export default function useHipposData(scope = 'full') {
     transferTable,
     mergeTable,
     closeTableWithPayment,
+    odemeOncesiKontrol,
     announceViewingTable,
     clearViewingTable,
     isTableOccupiedElsewhere,

@@ -1635,3 +1635,9 @@
 .ds-header-table .ds-hm.hm-dugme { flex-shrink: 0; gap: 8px; cursor: pointer; }
 .ds-kitchen-paste { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 44px; margin: 8px 0 4px; border: 1.5px solid #E94F37; border-radius: 10px; background: #FFF6EC; font-size: 15px; font-weight: 800; cursor: pointer; color: #E94F37 !important; }
 .ds-kitchen-paste svg { color: #E94F37 !important; stroke: #E94F37 !important; }
+
+/* Diğer kasada kapatılmış masa/paket uyarısı */
+.ds-kapanmis { max-width: 440px; }
+.ds-kapanmis h3 { font-size: 22px; color: var(--olive) !important; }
+.ds-kapanmis p { font-size: 17px; line-height: 1.45; font-weight: 600; margin: 0 0 18px; color: #393E41 !important; }
+.ds-kapanmis .ds-primary-btn { width: 100%; height: 52px; font-size: 18px; color: #fff !important; }

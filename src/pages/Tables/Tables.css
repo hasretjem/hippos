@@ -1136,3 +1136,9 @@
   body.oto-fis-yazdir > *:not(.oto-fis-kok) { display: none !important; }
   body.oto-fis-yazdir .oto-fis-kok { display: block !important; }
 }
+
+/* Diğer kasada kapatılmış masa/paket uyarısı */
+.tb-modal.tb-kapanmis { max-width: 440px; }
+.tb-modal.tb-kapanmis h3 { font-size: 22px; color: var(--accent) !important; }
+.tb-kapanmis p { font-size: 17px; line-height: 1.45; font-weight: 600; margin: 0 0 18px; color: #393E41 !important; }
+.tb-kapanmis .tb-primary { height: 52px; font-size: 18px; color: #fff !important; }

@@ -465,9 +465,22 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
     setCloseModalFor(table);
   }
 
-  function handlePayClose(method) {
-    closeTableWithPayment(closeModalFor, method);
-    setCloseModalFor(null);
+  // Ödemeden önce bakılır: masa başka kasada kapatıldıysa ikinci kez satış yazılmaz.
+  const [kapanmisUyari, setKapanmisUyari] = useState(null); // { masa, bitti }
+  const odemeKontrolde = useRef(false);
+  async function handlePayClose(method) {
+    if (odemeKontrolde.current) return;
+    odemeKontrolde.current = true;
+    const masa = closeModalFor;
+    try {
+      const liste = orders[masa] || [];
+      const sonuc = data.odemeOncesiKontrol ? await data.odemeOncesiKontrol(masa, liste.filter((i) => !i.note), liste) : null;
+      if (sonuc) setKapanmisUyari({ masa, bitti: sonuc.bitti });
+      else closeTableWithPayment(masa, method);
+      setCloseModalFor(null);
+    } finally {
+      odemeKontrolde.current = false;
+    }
   }
 
   function handleDragStart(e, table) {
@@ -1062,6 +1075,22 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
               <button className="credit" onClick={() => handlePayClose('CARİ')}><BookOpen size={18} /> Cari</button>
             </div>
             <button className="tb-cancel-link" onClick={() => setCloseModalFor(null)}>İptal</button>
+          </div>
+        </div>
+      )}
+
+      {kapanmisUyari && (
+        <div className="tb-modal-overlay" onClick={() => setKapanmisUyari(null)}>
+          <div className="tb-modal tb-kapanmis" onClick={(e) => e.stopPropagation()}>
+            <h3>{kapanmisUyari.bitti ? `${kapanmisUyari.masa} diğer kasada kapatıldı` : `${kapanmisUyari.masa} diğer kasada değişti`}</h3>
+            <p>
+              {kapanmisUyari.bitti
+                ? 'Bu siparişin ödemesi alınmış ya da masa boşaltılmış. Buradan ikinci kez satış yazılmadı.'
+                : 'Bazı ürünler diğer kasada ödenmiş ya da silinmiş. Satış yazılmadı; masa güncellendi, kontrol edip tekrar kapat.'}
+            </p>
+            <div className="tb-modal-footer">
+              <button className="tb-primary" onClick={() => setKapanmisUyari(null)}>Tamam</button>
+            </div>
           </div>
         </div>
       )}

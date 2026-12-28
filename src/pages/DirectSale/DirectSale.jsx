@@ -608,6 +608,39 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
     });
   }
 
+  // ---- Ödemeden önce: bu ürünler başka kasada kapatılmış mı? ----
+  const [kapanmisUyari, setKapanmisUyari] = useState(null); // { masa, bitti, yerelVar }
+  const odemeKontrolde = useRef(false); // cevap beklerken ikinci basış ikinci satış yazmasın
+  async function kontrolluOde(devam) {
+    if (odemeKontrolde.current) return;
+    odemeKontrolde.current = true;
+    try {
+      const masa = selectedTable;
+      const payable = currentOrder.filter((i) => !i.note);
+      const secili = payable.filter((i) => i.selected);
+      const bilinen = yuklenenRef.current || [];
+      const sonuc = masa === QUICK_SALE || !data.odemeOncesiKontrol
+        ? null
+        : await data.odemeOncesiKontrol(masa, secili.length > 0 ? secili : payable, bilinen);
+      if (selectedTableRef.current !== masa) return; // beklerken başka masaya geçildi
+      if (!sonuc) { devam(); return; }
+      // Sunucudaki hali al; bu kasada yeni eklenmiş (henüz gönderilmemiş) ürünler korunur.
+      const bilinenIdler = new Set(bilinen.map((i) => String(i.id)));
+      const yerel = draftItemsRef.current.filter((i) => !i.note && !bilinenIdler.has(String(i.id)));
+      taslagiYukle(sonuc.items);
+      setTableNoteDraft(sonuc.not);
+      if (yerel.length > 0) setDraftItems([...sonuc.items, ...yerel]);
+      setPayMode(false);
+      setCariPickerOpen(false);
+      setCariConfirm(null);
+      setCariWaPhoneEntry(false);
+      setTutarTeyit(null);
+      setKapanmisUyari({ masa, bitti: sonuc.bitti, yerelVar: yerel.length > 0 });
+    } finally {
+      odemeKontrolde.current = false;
+    }
+  }
+
   // ---- Ödeme / yazdırma / boşaltma ----
   function handlePay(method) {
     const payable = currentOrder.filter((i) => !i.note);
@@ -1942,6 +1975,28 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
         </div>
       )}
 
+      {kapanmisUyari && (
+        <div className="ds-modal-overlay" onClick={(e) => e.stopPropagation()}>
+          <div className="ds-modal ds-kapanmis">
+            <h3><AlertTriangle size={26} /> {kapanmisUyari.bitti ? `${kapanmisUyari.masa} diğer kasada kapatıldı` : `${kapanmisUyari.masa} diğer kasada değişti`}</h3>
+            <p>
+              {kapanmisUyari.bitti
+                ? 'Bu siparişin ödemesi alınmış ya da masa boşaltılmış. Buradan ikinci kez satış yazılmadı.'
+                : 'Bazı ürünler diğer kasada ödenmiş ya da silinmiş. Satış yazılmadı; adisyon güncellendi, kontrol edip tekrar ödeme al.'}
+              {kapanmisUyari.yerelVar && ' Bu kasada yeni eklediğin ürünler adisyonda duruyor.'}
+            </p>
+            <button
+              className="ds-primary-btn"
+              onClick={() => {
+                const don = kapanmisUyari.bitti && !kapanmisUyari.yerelVar;
+                setKapanmisUyari(null);
+                if (don) onNavigate('tables');
+              }}
+            >{kapanmisUyari.bitti && !kapanmisUyari.yerelVar ? 'Masalara dön' : 'Tamam'}</button>
+          </div>
+        </div>
+      )}
+
       {kalanCariOnay && onOdemeKalan && (
         <div className="ds-modal-overlay" onClick={(e) => e.stopPropagation()}>
           <div className="ds-pay-modal-wrap" onClick={(e) => e.stopPropagation()}>
@@ -2004,13 +2059,13 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
               </button>
 
               <div className="ds-pay-grid">
-                <button className={`cash${bildirilenSinif('Nakit')}`} onClick={() => handlePay('NAKİT')}>
+                <button className={`cash${bildirilenSinif('Nakit')}`} onClick={() => kontrolluOde(() => handlePay('NAKİT'))}>
                   <Banknote size={36} /><span className="lbl">Nakit</span>{bildirilenEtiket('Nakit')}
                 </button>
-                <button className={`card${bildirilenSinif('Kredi Kartı')}`} onClick={() => handlePay('KREDİ KARTI')}>
+                <button className={`card${bildirilenSinif('Kredi Kartı')}`} onClick={() => kontrolluOde(() => handlePay('KREDİ KARTI'))}>
                   <CreditCard size={36} /><span className="lbl">Kredi Kartı</span>{bildirilenEtiket('Kredi Kartı')}
                 </button>
-                <button className={`meal${bildirilenSinif('Yemek Kartı')}`} onClick={() => handlePay('YEMEK KARTI')}>
+                <button className={`meal${bildirilenSinif('Yemek Kartı')}`} onClick={() => kontrolluOde(() => handlePay('YEMEK KARTI'))}>
                   <UtensilsCrossed size={36} /><span className="lbl">Yemek Kartı</span>{bildirilenEtiket('Yemek Kartı')}
                 </button>
                 <button className={`credit${bildirilenSinif('Cari')}`} onClick={openCariPicker}>
@@ -2110,7 +2165,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
               <button className="os-teyit-geri" onClick={() => { setTutarTeyit(null); setPayMode(false); }}>
                 <ArrowLeft size={18} /> Geri Dön
               </button>
-              <button className="os-teyit-evet" onClick={() => { const c = tutarTeyit.cari; setTutarTeyit(null); handlePayToCari(c.id); }}>
+              <button className="os-teyit-evet" onClick={() => kontrolluOde(() => { const c = tutarTeyit.cari; setTutarTeyit(null); handlePayToCari(c.id); })}>
                 <Check size={18} /> Evet, Cariye Gönder
               </button>
             </div>
@@ -2141,9 +2196,9 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                   )}
                   <div className="ds-cari-confirm-actions">
                     <button className="ds-secondary-btn" onClick={() => setCariConfirm(null)}>İptal</button>
-                    <button className="ds-primary-btn" disabled={!cariOdemeGecerli} onClick={confirmSendPlain}>Onayla</button>
+                    <button className="ds-primary-btn" disabled={!cariOdemeGecerli} onClick={() => kontrolluOde(confirmSendPlain)}>Onayla</button>
                   </div>
-                  <button className="ds-cari-wa-btn" disabled={!cariOdemeGecerli} onClick={confirmSendWithWhatsapp}>
+                  <button className="ds-cari-wa-btn" disabled={!cariOdemeGecerli} onClick={() => kontrolluOde(confirmSendWithWhatsapp)}>
                     <MessageCircle size={15} />
                     {mobil ? 'Onayla ve mesajı kopyala' : cariConfirm.cari.telefon ? 'WhatsApp\'tan İlet' : 'Kayıtlı Numarası Yok'}
                   </button>
@@ -2163,7 +2218,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                   </div>
                   <div className="ds-cari-confirm-actions">
                     <button className="ds-secondary-btn" onClick={() => setCariWaPhoneEntry(false)}>Geri</button>
-                    <button className="ds-primary-btn" disabled={!cariWaPhoneDraft.trim()} onClick={saveWaPhoneAndSend}>Kaydet ve Gönder</button>
+                    <button className="ds-primary-btn" disabled={!cariWaPhoneDraft.trim()} onClick={() => kontrolluOde(saveWaPhoneAndSend)}>Kaydet ve Gönder</button>
                   </div>
                 </>
               )}
@@ -2196,10 +2251,10 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                     )}
                     <div className="ds-cari-confirm-actions">
                       <button className="ds-secondary-btn" onClick={() => setCariConfirm(null)}>{cariConfirm.otomatik ? 'Başka Cari Seç' : 'İptal'}</button>
-                      <button className="ds-primary-btn" disabled={!cariOdemeGecerli} onClick={confirmSendPlain}>Onayla</button>
+                      <button className="ds-primary-btn" disabled={!cariOdemeGecerli} onClick={() => kontrolluOde(confirmSendPlain)}>Onayla</button>
                     </div>
                     {cariConfirm.cari.tip === 'bireysel' && (
-                      <button className="ds-cari-wa-btn" disabled={!cariOdemeGecerli} onClick={confirmSendWithWhatsapp}>
+                      <button className="ds-cari-wa-btn" disabled={!cariOdemeGecerli} onClick={() => kontrolluOde(confirmSendWithWhatsapp)}>
                         <MessageCircle size={15} />
                         {mobil ? 'Onayla ve mesajı kopyala' : cariConfirm.cari.telefon ? 'WhatsApp\'tan İlet' : 'Kayıtlı Numarası Yok'}
                       </button>
@@ -2220,7 +2275,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                     </div>
                     <div className="ds-cari-confirm-actions">
                       <button className="ds-secondary-btn" onClick={() => setCariWaPhoneEntry(false)}>Geri</button>
-                      <button className="ds-primary-btn" disabled={!cariWaPhoneDraft.trim()} onClick={saveWaPhoneAndSend}>Kaydet ve Gönder</button>
+                      <button className="ds-primary-btn" disabled={!cariWaPhoneDraft.trim()} onClick={() => kontrolluOde(saveWaPhoneAndSend)}>Kaydet ve Gönder</button>
                     </div>
                   </>
                 )}
