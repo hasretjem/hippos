@@ -1139,13 +1139,32 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
     if (onaylanan.some((f) => f.tip !== 'teslim_edildi')) kismiOnaylandi.current = true;
     if (onaylanan.length < bekleyenler.length || kismiOnaylandi.current) return;
     setFotolarAcik(false);
+    onaydanSonraOdemeAc();
+  }
+
+  function onaydanSonraOdemeAc() {
     if (isOrderEmpty) return;
     if (tableBosvars[selectedTable]) { showToast('Önce Boş Var tikini kaldır'); return; }
     odemeOtoAcildi.current = Date.now();
+    setMSepetAcik(false);
     setShowChangeCalc(false);
     setReceivedAmount('');
     setPayMode(true);
   }
+
+  // Satış ekranındaki karttan onay: teslimat onaylanınca ödeme penceresi açılır.
+  // Kısmi ödemede veya başka bekleyen bildirim varken açılmaz.
+  function bildirimOnayla(h) {
+    onaylaPaketTeslimat(h.id);
+    if (h.tip !== 'teslim_edildi') return;
+    if (paketciHareketleri.some((x) => x.id !== h.id && x.durum === 'bekliyor')) return;
+    onaydanSonraOdemeAc();
+  }
+
+  // Paketçinin bildirdiği yöntem ödeme penceresinde işaretlenir; seçimi yine kasiyer yapar.
+  const bildirilenYontem = paketciHareketleri.find((h) => h.tip === 'teslim_edildi' && h.durum !== 'reddedildi')?.odemeYontemi || null;
+  const bildirilenSinif = (ad) => (bildirilenYontem === ad ? ' bildirilen' : '');
+  const bildirilenEtiket = (ad) => (bildirilenYontem === ad ? <span className="ds-pay-bildirilen">Paketçi bildirdi</span> : null);
 
   function openBosvarPrompt() {
     setGenericModal({
@@ -1657,7 +1676,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                         {paketciFotolari.length > 1 ? `Foto (${paketciFotolari.length})` : 'Foto'}
                       </button>
                     )}
-                    <button className="ds-courier-approve" onClick={() => onaylaPaketTeslimat(bekleyenHareket.id)}>
+                    <button className="ds-courier-approve" onClick={() => bildirimOnayla(bekleyenHareket)}>
                       <Check size={14} /> Onayla
                     </button>
                     <button className="ds-courier-reject" onClick={() => openRejectPrompt(bekleyenHareket.id)}>
@@ -1985,17 +2004,17 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
               </button>
 
               <div className="ds-pay-grid">
-                <button className="cash" onClick={() => handlePay('NAKİT')}>
-                  <Banknote size={36} /><span className="lbl">Nakit</span>
+                <button className={`cash${bildirilenSinif('Nakit')}`} onClick={() => handlePay('NAKİT')}>
+                  <Banknote size={36} /><span className="lbl">Nakit</span>{bildirilenEtiket('Nakit')}
                 </button>
-                <button className="card" onClick={() => handlePay('KREDİ KARTI')}>
-                  <CreditCard size={36} /><span className="lbl">Kredi Kartı</span>
+                <button className={`card${bildirilenSinif('Kredi Kartı')}`} onClick={() => handlePay('KREDİ KARTI')}>
+                  <CreditCard size={36} /><span className="lbl">Kredi Kartı</span>{bildirilenEtiket('Kredi Kartı')}
                 </button>
-                <button className="meal" onClick={() => handlePay('YEMEK KARTI')}>
-                  <UtensilsCrossed size={36} /><span className="lbl">Yemek Kartı</span>
+                <button className={`meal${bildirilenSinif('Yemek Kartı')}`} onClick={() => handlePay('YEMEK KARTI')}>
+                  <UtensilsCrossed size={36} /><span className="lbl">Yemek Kartı</span>{bildirilenEtiket('Yemek Kartı')}
                 </button>
-                <button className="credit" onClick={openCariPicker}>
-                  <BookOpen size={36} /><span className="lbl">Cari</span>
+                <button className={`credit${bildirilenSinif('Cari')}`} onClick={openCariPicker}>
+                  <BookOpen size={36} /><span className="lbl">Cari</span>{bildirilenEtiket('Cari')}
                 </button>
               </div>
               <button className="ds-pay-back-btn" onClick={() => setPayMode(false)}>
