@@ -56,6 +56,7 @@ const ALT_GERI_BUTONLARI = [
   { secici: '.pk-back-btn' },                               // Paketçi: paket/cari/boş var detayı → liste
   { secici: '.m2-back', yazi: 'Personel listesi' },         // Personel Klasörü: personel → liste
   { secici: '.us-geri' },                                   // Ürün Satışları: bölüm → tüm bölümler
+  { secici: '.tt-geri' },                                   // Tezgah tableti: sandviç/içecek/kasaya yaz → ana ekran
   { secici: '.vr-geri', yazi: 'Tablolar' },                 // Veri: tablo → tablolar listesi
 ];
 

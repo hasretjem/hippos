@@ -1,0 +1,18 @@
+.tzk { display: flex; flex-direction: column; gap: 10px; padding: 0 12px; margin: 10px 0; font-family: 'Inter', sans-serif; text-align: left; }
+.tzk:empty { display: none; }
+.tzk-kart { background: #FFFFFF; border: 2px solid #1F2326; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.tzk-kart.lazim { background: #FFE6DE; }
+.tzk-kart header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.tzk-kart header b { font-size: 21px; font-weight: 800; color: #B5321E !important; }
+.tzk-kart header span { font-size: 15px; font-weight: 700; color: #4A5054 !important; }
+.tzk-kart p { margin: 0; font-size: 21px; font-weight: 800; line-height: 1.25; color: #1F2326 !important; }
+.tzk-kart ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tzk-kart li { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 800; color: #1F2326 !important; }
+.tzk-kart button, .tzk-bildirim button { height: 50px; border: 0; border-radius: 13px; background: #1F6B45; color: #FFFFFF !important; font: 800 18px 'Inter', sans-serif; cursor: pointer; }
+.tzk-kart button.ikinci { background: #23282B; }
+.tzk-bildirim { background: #FFE9A8; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.tzk-bildirim span { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; color: #1F2326 !important; }
+.tzk-bildirim svg { flex: none; color: #1F2326 !important; }
+.tzk-bildirim button { background: #23282B; }
+.tzk-bildirim em, .tzk-not { margin: 0; font-style: normal; font-size: 15px; font-weight: 700; line-height: 1.4; color: #A3260F !important; }
+.tzk-not { background: #FFF6DF; border-radius: 14px; padding: 10px 14px; color: #1F2326 !important; }

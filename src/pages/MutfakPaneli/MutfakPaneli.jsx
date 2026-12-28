@@ -3,6 +3,7 @@ import './MutfakPaneli.css';
 import FisMenu from './FisMenu';
 import StokSayimEkrani from '../../components/StokSayim/StokSayimEkrani';
 import { ClipboardList } from 'lucide-react';
+import TezgahKartlari from '../../tezgah/TezgahKartlari';
 
 // Mutfak Paneli — iki sekme:
 //  1) Fiş Görünüm  : günlük menü seçimi (FisMenu.jsx — kendi içinde bağımsız)
@@ -32,6 +33,8 @@ export default function MutfakPaneli({ data }) {
           <ClipboardList size={14} style={{ verticalAlign: 'middle', marginRight: 4 }} /> Stok Sayım
         </button>
       </div>
+
+      <TezgahKartlari tezgah={data.tezgah} rol="mutfak" ad="Mutfak" />
 
       {activeTab === 'fis' && <FisMenu data={data} />}
       {activeTab === 'stok' && <StokSayimEkrani data={data} rol="mutfak" adSoyad="Mutfak" />}

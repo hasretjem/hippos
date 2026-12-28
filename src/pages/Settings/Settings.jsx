@@ -11,7 +11,7 @@ import {
   Banknote, CreditCard, UtensilsCrossed, BookOpen, ExternalLink, ChevronRight, ChevronDown,
   Undo2, Wifi, WifiOff, Printer, Database, FileSpreadsheet, Triangle, Image as ImageIcon, RefreshCw,
   Wheat, Copy, Check, Receipt, AlertTriangle, ClipboardList, ArrowUpDown, Users, ShoppingBag, FileUp,
-  Globe, Tags, KeyRound,
+  Globe, Tags, KeyRound, TabletSmartphone,
 } from 'lucide-react';
 import ZamRozet from '../TopluFiyat/ZamRozet';
 import '../TopluFiyat/TopluFiyat.css';
@@ -506,6 +506,11 @@ export default function Settings({ data, onNavigate, kullanici }) {
               <span className="st-action-ico"><Database size={22} /></span>
               <span className="st-action-title">Veri</span>
               <span className="st-action-sub">Tüm kayıtları gör, düzenle, sil</span>
+            </button>
+            <button className="st-action-card" onClick={() => onNavigate('tezgahhaberleri')}>
+              <span className="st-action-ico"><TabletSmartphone size={22} /></span>
+              <span className="st-action-title">Tezgah haberleri</span>
+              <span className="st-action-sub">Lazım listesi, haber kime gitsin</span>
             </button>
             <button className="st-action-card" onClick={() => onNavigate('kullanicilar')}>
               <span className="st-action-ico"><KeyRound size={22} /></span>

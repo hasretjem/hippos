@@ -1,5 +1,6 @@
 import { kisiTutarlari, paketNotu } from '../../web/webMenu';
 import React, { useState, useMemo, useRef } from 'react';
+import TezgahKartlari from '../../tezgah/TezgahKartlari';
 import './Paketci.css';
 import BosVarPaketci from '../../components/bosvar/BosVarPaketci';
 import '../../components/bosvar/bosvar.css';
@@ -154,6 +155,8 @@ export default function Paketci({ data }) {
         <h1>Paketçi Paneli</h1>
         <span className="pk-me"><User size={13} /> {paketciAdi}</span>
       </header>
+
+      <TezgahKartlari tezgah={data.tezgah} rol="paketci" ad={paketciAdi} />
 
       <div className="pk-tabs">
         <button className={tab === 'paketler' ? 'active' : ''} onClick={() => setTab('paketler')}>

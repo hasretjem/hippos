@@ -28,6 +28,7 @@ import { cariAcIste } from '../../utils/cariAc';
 import { yeniKalemId } from '../../utils/kalemId';
 import useMusteriOzet from '../../web/musteriOzet';
 import { mesgulAyarla } from '../../services/surum';
+import { odemeAcBekliyor, odemeAcBitir } from '../../tezgah/odemeAc';
 import { OTO_YAZDIR_OLAY, yazdirAl } from '../../web/otoYazdir';
 import { ONLINE_KATEGORI, ONLINE_ETIKET, kurus, netDagit, notaSiparisNoEkle, onlineFiyatla, onlineOzet, siparisNoBul } from '../OnlineSiparis/olSatis';
 
@@ -235,6 +236,20 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   // Masaya girildiğinde içerik henüz gelmemişse (ör. web siparişi onaylanıp hemen açıldığında)
   // ya da başka kasadan değiştiyse: kullanıcı taslağa dokunmadıysa sunucudaki güncel içeriği al.
   const sunucuIcerik = selectedTable === QUICK_SALE ? null : orders[selectedTable];
+  // Kasa bu masada ürün eklerken tezgah da aynı masaya yazarsa: tezgahın yeni ürünleri taslağa katılır,
+  // yoksa masadan çıkarken taslak onların üstüne yazardı. Bir kez görülen ürün (silinse/ödense bile) geri gelmez.
+  const gorulenRef = useRef({ masa: null, idler: new Set() });
+  useEffect(() => {
+    if (gorulenRef.current.masa !== selectedTable) gorulenRef.current = { masa: selectedTable, idler: new Set() };
+    const { idler } = gorulenRef.current;
+    draftItems.forEach((i) => idler.add(String(i.id)));
+    if (selectedTable === QUICK_SALE || !sunucuIcerik) return;
+    if (draftItems === yuklenenRef.current) { sunucuIcerik.forEach((i) => idler.add(String(i.id))); return; }
+    const yeni = sunucuIcerik.filter((i) => i.tz && !idler.has(String(i.id)));
+    if (yeni.length === 0) return;
+    yeni.forEach((i) => idler.add(String(i.id)));
+    setDraftItems((prev) => [...prev, ...yeni]);
+  }, [draftItems, sunucuIcerik, selectedTable]);
   useEffect(() => {
     if (selectedTable === QUICK_SALE || !sunucuIcerik) return;
     if (draftItemsRef.current !== yuklenenRef.current || draftItems !== yuklenenRef.current) return;
@@ -665,6 +680,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
       updateTableNote(selectedTable, '');
       setTableNoteDraft('');
       if (selectedTable.startsWith('Paket ')) data.removePackageRecord(selectedTable);
+      if (selectedTable.startsWith('Tezgah ')) data.tezgah?.adisyonBitti(selectedTable, 'odendi');
       if (selectedTable !== QUICK_SALE) setMasayaDon(true);
     }
     showToast(`${method} ile ödeme alındı`);
@@ -700,6 +716,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
       updateTableNote(selectedTable, '');
       setTableNoteDraft('');
       if (selectedTable.startsWith('Paket ')) data.removePackageRecord(selectedTable);
+      if (selectedTable.startsWith('Tezgah ')) data.tezgah?.adisyonBitti(selectedTable, 'odendi');
       if (selectedTable !== QUICK_SALE) setMasayaDon(true);
     }
     setOnOdemeKalan(null);
@@ -876,6 +893,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
         updateTableNote(selectedTable, '');
         setTableNoteDraft('');
         if (selectedTable.startsWith('Paket ')) data.removePackageRecord(selectedTable);
+        if (selectedTable.startsWith('Tezgah ')) data.tezgah?.adisyonBitti(selectedTable, 'odendi');
         if (selectedTable !== QUICK_SALE) setMasayaDon(true);
       }
       showToast(onl.adet > 0 ? `${cariAdi} carisine ${TL(cariPay)} yazıldı` : 'Cariye gönderildi');
@@ -1184,6 +1202,14 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
     setReceivedAmount('');
     setPayMode(true);
   }
+
+  // Masalar'da tezgah siparişinin "Ödeme Al" düğmesiyle gelindi: ürünler yüklenince ödeme penceresi açılır
+  useEffect(() => {
+    if (isOrderEmpty || !odemeAcBekliyor(selectedTable)) return;
+    odemeAcBitir();
+    onaydanSonraOdemeAc();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedTable, isOrderEmpty]);
 
   // Satış ekranındaki karttan onay: teslimat onaylanınca ödeme penceresi açılır.
   // Kısmi ödemede veya başka bekleyen bildirim varken açılmaz.

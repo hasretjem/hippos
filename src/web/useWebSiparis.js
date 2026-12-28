@@ -40,7 +40,8 @@ function ozet(s) {
   return String(h);
 }
 
-export default function useWebSiparis({ etkin, products, packages, openPackage, setOrderItemsRemote }) {
+// sadeceStok (tezgah tableti): tükendi, hızlı stok ve fotoğraflar çalışır; web siparişi sorulmaz, zil çalmaz, site menüsü yayınlanmaz.
+export default function useWebSiparis({ etkin, sadeceStok = false, products, packages, openPackage, setOrderItemsRemote }) {
   const calis = etkin && webAktif;
   const [bekleyenler, setBekleyenler] = useState([]);
   const [susturulan, setSusturulan] = useState(() => new Set());
@@ -65,11 +66,11 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
     }
   }, []);
   useEffect(() => {
-    if (!calis) return undefined;
+    if (!calis || sadeceStok) return undefined;
     sor();
     const t = setInterval(sor, SORMA_ARALIGI);
     return () => clearInterval(t);
-  }, [calis, sor]);
+  }, [calis, sadeceStok, sor]);
 
   // ---- Zil: susturulmamış bekleyen varsa 10 sn'de bir ----
   // Bir kasada susturulunca sunucuya yazılır; diğer kasalar bir sonraki sorguda (≤8 sn) susar.
@@ -305,14 +306,14 @@ export default function useWebSiparis({ etkin, products, packages, openPackage, 
   // Tek seferlik: kahvaltı ürünlerini fiyata göre artan sırala (9 Aralık isteği)
   const kahvaltiSiraYapildi = useRef(false);
   useEffect(() => {
-    if (!calis || !menu || !ayarlar || ayarlar.siralama?.kahvaltiFiyat1 || kahvaltiSiraYapildi.current) return;
+    if (!calis || sadeceStok || !menu || !ayarlar || ayarlar.siralama?.kahvaltiFiyat1 || kahvaltiSiraYapildi.current) return;
     kahvaltiSiraYapildi.current = true;
     webAyarKaydet('siralama', kahvaltiFiyatSirasi(menu, ayarlar.siralama || {}))
       .then(() => ayarlariYenile())
       .catch((e) => console.error('kahvaltı sıralaması kaydedilemedi:', e.message));
   }, [calis, menu, ayarlar, ayarlariYenile]);
   useEffect(() => {
-    if (!calis || !menu) return undefined;
+    if (!calis || sadeceStok || !menu) return undefined;
     const t = setTimeout(async () => {
       // Ürünler veritabanından taze okunur: bu kasa uzun süre açık kalıp ürün değişikliklerini
       // (ör. mutfağın günün menüsü) kaçırmış olsa bile siteye eski yemekler gitmez.

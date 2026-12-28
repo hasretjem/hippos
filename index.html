@@ -11,12 +11,12 @@
         // Telefonda ana site /ana adresine alınır: kurulu ana uygulama sadece /ana'yı kapsasın,
         // böylece /paketci ve /mutfak ayrı uygulama olarak kurulabilsin. Bilgisayarda adres değişmez.
         try { if (location.pathname === '/' && window.matchMedia('(pointer: coarse)').matches) history.replaceState(null, '', '/ana' + location.search + location.hash); } catch (e) {}
-        var y = location.pathname, k = y.indexOf('/paketci') === 0 ? 'paketci' : y.indexOf('/mutfak') === 0 ? 'mutfak' : 'ana';
+        var y = location.pathname, k = y.indexOf('/paketci') === 0 ? 'paketci' : y.indexOf('/mutfak') === 0 ? 'mutfak' : y.indexOf('/tezgah') === 0 ? 'tezgah' : 'ana';
         var h = document.head;
         function ekle(rel, href) { var l = document.createElement('link'); l.rel = rel; l.href = href; h.appendChild(l); }
         ekle('manifest', '/pwa/' + k + '.webmanifest');
-        ekle('apple-touch-icon', '/pwa/' + k + '-apple-180.png');
-        var t = { paketci: 'Hippos Paketçi', mutfak: 'Hippos Mutfak', ana: 'Hippos' }[k];
+        ekle('apple-touch-icon', '/pwa/' + (k === 'tezgah' ? 'ana' : k) + '-apple-180.png');
+        var t = { paketci: 'Hippos Paketçi', mutfak: 'Hippos Mutfak', tezgah: 'Hippos Tezgah', ana: 'Hippos' }[k];
         var m = document.createElement('meta'); m.name = 'apple-mobile-web-app-title'; m.content = t; h.appendChild(m);
         var c = document.createElement('meta'); c.name = 'apple-mobile-web-app-capable'; c.content = 'yes'; h.appendChild(c);
       })();

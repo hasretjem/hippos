@@ -7,6 +7,8 @@ import FisSablonu from '../../components/FisSablonu';
 import { OTO_YAZDIR_OLAY, yazdirSiradaki } from '../../web/otoYazdir';
 import useMusteriOzet from '../../web/musteriOzet';
 import { telAnahtar, webMusteriBilgisi, paketSablonu, paketNotu } from '../../web/webMenu';
+import TezgahSerit from '../../tezgah/TezgahSerit';
+import { odemeAcIste } from '../../tezgah/odemeAc';
 import { SALON_TABLES, ALT_TABLES, TABLE_PAIRS, QUICK_SALE, TL, getElapsedMinutes, getColorTier, EKMEK_TURLERI_STOK } from '../../hooks/useHipposData';
 
 // Masa/paket kartlarında tutar küsuratsız gösterilir (menüde 0,50 ₺ gibi kuruşlu ürün yok) —
@@ -36,7 +38,7 @@ const SALON_MOBIL = ['Masa 3', 'Masa 4', 'Masa 5', 'Masa 6', 'Masa 7', 'Masa 8',
 const PAIR_SECOND = new Set(TABLE_PAIRS.map((p) => p[1]));
 const PAIR_FIRST = new Map(TABLE_PAIRS.map((p) => [p[0], p[1]]));
 
-export default function Tables({ data, setSelectedTable, onNavigate }) {
+export default function Tables({ data, setSelectedTable, onNavigate, kullanici }) {
   const {
     orders,
     tableNotes,
@@ -733,6 +735,11 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
     );
   }
 
+  // Tezgahtan gelenler: kayıt yoksa hiçbir şey çizmez
+  const tezgahSerit = data.tezgah
+    ? <TezgahSerit data={data} kullanici={kullanici} ac={openTable} odemeAl={(masa) => { odemeAcIste(masa); openTable(masa); }} />
+    : null;
+
   return (
     <div className="tb-shell" data-msekme={mobil ? mSekme : undefined}>
       {otoFis && createPortal(
@@ -799,8 +806,10 @@ export default function Tables({ data, setSelectedTable, onNavigate }) {
         );
       })()}
 
+      {mobil && tezgahSerit}
       <div className="tb-columns">
         <div className="tb-left">
+          {!mobil && tezgahSerit}
           <section className="tb-section">
             <h2 className="tb-section-title">Salon</h2>
             {mobil ? <div className="tb-mgrid">{SALON_MOBIL.map((t) => renderTableCard(t))}</div> : renderSalonGrid()}

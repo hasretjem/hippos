@@ -31,6 +31,9 @@ import WebMenu from './web/WebMenu';
 import TopluFiyat from './pages/TopluFiyat/TopluFiyat';
 import Kullanicilar from './pages/Kullanicilar/Kullanicilar';
 import { sayfaAcikMi } from './services/yetki';
+import useTezgah from './tezgah/useTezgah';
+import Tezgah from './pages/Tezgah/Tezgah';
+import TezgahHaberleri from './pages/TezgahHaberleri/TezgahHaberleri';
 
 export default function App({ kullanici = null }) {
   // Paketçi kendi telefonundan /paketci adresine girer — ana panelden tamamen ayrı,
@@ -42,20 +45,25 @@ export default function App({ kullanici = null }) {
   // Realtime kotasını gereksiz yere doldurmamak için: paketçinin telefonu ya da mutfak
   // tableti, ana paneldeki HER tabloyu (cari hareketleri, satış geçmişi, ürün düzenleme
   // geçmişi vs.) dinlemeye hiç ihtiyaç duymuyor — sadece kendi ekranına lazım olanı dinlesin.
-  const dataScope = isPaketciRoute ? 'paketci' : isMutfakRoute ? 'mutfak' : 'full';
+  // Tezgahtarın tableti: /tezgah
+  const isTezgahRoute = typeof window !== 'undefined' && window.location.pathname.startsWith('/tezgah');
+  const dataScope = isPaketciRoute ? 'paketci' : isMutfakRoute ? 'mutfak' : isTezgahRoute ? 'tezgah' : 'full';
   const baseData = useHipposData(dataScope);
   // Stok Sipariş modülü — ayrı, izole hook (kendi broadcast kanalı), her scope'ta aktif:
   // ana panel takip listelerini yönetir, mutfak/paketçi kendi sekmelerine sayım gönderir.
   const stok = useStokTakip(true);
   // Web sitesinden gelen siparişler (sadece ana panelde: kasa PC'leri ve yönetici telefonu)
   const web = useWebSiparis({
-    etkin: dataScope === 'full',
+    etkin: dataScope === 'full' || dataScope === 'tezgah',
+    sadeceStok: dataScope === 'tezgah',
     products: baseData.products,
     packages: baseData.packages,
     openPackage: baseData.openPackage,
     setOrderItemsRemote: baseData.setOrderItemsRemote,
   });
-  const data = { ...baseData, stok, web };
+  // Tezgahtan gelen siparişler, masa haberleri, lazım listesi
+  const tezgah = useTezgah();
+  const data = { ...baseData, stok, web, tezgah };
   const [activePage, setActivePage] = useState('tables');
   // Telefon görünümü: tabloları ekrana sığdıran yardımcı (masaüstünde hiç bağlanmaz)
   const mobil = useIsMobile();
@@ -66,7 +74,7 @@ export default function App({ kullanici = null }) {
   const aktifSayfaRef = useRef(activePage);
   aktifSayfaRef.current = activePage;
   useGeriTusu(() => {
-    if (isPaketciRoute || isMutfakRoute) return false;
+    if (isPaketciRoute || isMutfakRoute || isTezgahRoute) return false;
     const gecmis = sayfaGecmisi.current;
     if (gecmis.length) {
       setActivePage(gecmis.pop());
@@ -100,11 +108,14 @@ export default function App({ kullanici = null }) {
   if (isMutfakRoute) {
     return <><SurumSeridi /><MutfakPaneli data={data} /></>;
   }
+  if (isTezgahRoute) {
+    return <><SurumSeridi /><Tezgah data={data} kullanici={kullanici} /></>;
+  }
 
   function handleNavigate(page, opts) {
     // Yetkisi olmayan sayfaya hiçbir yoldan geçilmez (menüde de görünmez)
     if (!sayfaAcikMi(kullanici, page)) return;
-    if (page === 'tables' || page === 'pos' || page === 'settings' || page === 'products' || page === 'cariler' || page === 'endofday' || page === 'muhasebe2' || page === 'muhasebe3' || page === 'personelklasoru' || page === 'stoksiparis' || page === 'veri' || page === 'receteler' || page === 'faturagirisi' || page === 'onlinesiparis' || page === 'reports' || page === 'webmenu' || page === 'toplufiyat' || page === 'kullanicilar') {
+    if (page === 'tables' || page === 'pos' || page === 'settings' || page === 'products' || page === 'cariler' || page === 'endofday' || page === 'muhasebe2' || page === 'muhasebe3' || page === 'personelklasoru' || page === 'stoksiparis' || page === 'veri' || page === 'receteler' || page === 'faturagirisi' || page === 'onlinesiparis' || page === 'reports' || page === 'webmenu' || page === 'toplufiyat' || page === 'kullanicilar' || page === 'tezgahhaberleri') {
       // Sadece alt menüden "Hızlı Satış"a bilerek tıklanınca seçili masa sıfırlanır.
       // Masalar sayfasından bir masaya girerken (opts.resetTable verilmez) buna dokunulmaz.
       if (page === 'pos' && opts?.resetTable) setSelectedTable(QUICK_SALE);
@@ -138,7 +149,7 @@ export default function App({ kullanici = null }) {
         />
       )}
       {activePage === 'tables' && (
-        <Tables data={data} setSelectedTable={setSelectedTable} onNavigate={handleNavigate} />
+        <Tables data={data} setSelectedTable={setSelectedTable} onNavigate={handleNavigate} kullanici={kullanici} />
       )}
       {activePage === 'settings' && (
         <Settings data={data} onNavigate={handleNavigate} kullanici={kullanici} />
@@ -185,10 +196,13 @@ export default function App({ kullanici = null }) {
       {activePage === 'kullanicilar' && (
         <Kullanicilar onNavigate={handleNavigate} kullanici={kullanici} />
       )}
+      {activePage === 'tezgahhaberleri' && (
+        <TezgahHaberleri data={data} onNavigate={handleNavigate} />
+      )}
       {activePage === 'onlinesiparis' && (
         <OnlineSiparis data={data} onNavigate={handleNavigate} />
       )}
-      {activePage !== 'products' && activePage !== 'pos' && activePage !== 'endofday' && activePage !== 'muhasebe2' && activePage !== 'muhasebe3' && activePage !== 'personelklasoru' && activePage !== 'stoksiparis' && activePage !== 'veri' && activePage !== 'receteler' && activePage !== 'faturagirisi' && activePage !== 'onlinesiparis' && activePage !== 'webmenu' && activePage !== 'toplufiyat' && activePage !== 'kullanicilar' && <BottomNav kullanici={kullanici} activePage={activePage} onNavigate={handleNavigate} paketciBekleyenSayisi={(data.cariTeslimatBildirimleri || []).filter((b) => b.durum === 'bekliyor').length} stokOkunmadi={stok.toplamOkunmadi} />}
+      {activePage !== 'products' && activePage !== 'pos' && activePage !== 'endofday' && activePage !== 'muhasebe2' && activePage !== 'muhasebe3' && activePage !== 'personelklasoru' && activePage !== 'stoksiparis' && activePage !== 'veri' && activePage !== 'receteler' && activePage !== 'faturagirisi' && activePage !== 'onlinesiparis' && activePage !== 'webmenu' && activePage !== 'toplufiyat' && activePage !== 'kullanicilar' && activePage !== 'tezgahhaberleri' && <BottomNav kullanici={kullanici} activePage={activePage} onNavigate={handleNavigate} paketciBekleyenSayisi={(data.cariTeslimatBildirimleri || []).filter((b) => b.durum === 'bekliyor').length} stokOkunmadi={stok.toplamOkunmadi} />}
     </>
   );
 }

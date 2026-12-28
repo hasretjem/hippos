@@ -1072,7 +1072,7 @@ export default function useHipposData(scope = 'full') {
         kontrolSuruyor = false;
       }
     }
-    const kontrolSayaci = scope === 'mutfak' ? null : setInterval(kacanKontrol, 60 * 1000);
+    const kontrolSayaci = (scope === 'mutfak' || scope === 'tezgah') ? null : setInterval(kacanKontrol, 60 * 1000);
     let canliBaglandi = false;
     let canliKoptu = false;
     let kopmaZamanlayici = null;
@@ -1085,10 +1085,10 @@ export default function useHipposData(scope = 'full') {
     const need = (tables) => scope === 'full' || tables.includes(scope);
     // 'full' => her tablo; 'paketci' => sadece kendi tablosu adı listede geçenler; aynı şekilde 'mutfak'.
     const wants = {
-      products: need(['paketci', 'mutfak']),
-      categories: need(['paketci', 'mutfak']),
-      subcategories: need(['mutfak']),
-      table_state: need(['paketci']),
+      products: need(['paketci', 'mutfak', 'tezgah']),
+      categories: need(['paketci', 'mutfak', 'tezgah']),
+      subcategories: need(['mutfak', 'tezgah']),
+      table_state: need(['paketci', 'tezgah']),
       packages: need(['paketci']),
       package_meta: need(['paketci']),
       sales_history: need([]),
@@ -1586,6 +1586,11 @@ export default function useHipposData(scope = 'full') {
       // görünmeye devam ediyordu. Paket kapanınca kendi geçmişini de kapatıyoruz.
       clearPaketTeslimatlariFor(table);
       clearBosvarBildirimleriFor(table);
+    } else if (table.startsWith('Tezgah ')) {
+      // Tezgah adisyonu ödemesiz boşaldı/taşındı: kasadaki kartı kapansın (ödenenler DirectSale'de 'odendi' olur)
+      supabase.from('tezgah_haber').update({ durum: 'kapandi' }).eq('tip', 'siparis').eq('masa', table).eq('durum', 'acik').then(({ error }) => {
+        if (error) console.error('tezgah adisyonu kapatılamadı:', error.message);
+      });
     }
     return masaYazmasiniIzle(table, supabase.from('table_state').upsert(patch, { onConflict: 'table_name' })).then((sonuc) => {
       const { error } = sonuc;
@@ -2840,6 +2845,7 @@ export default function useHipposData(scope = 'full') {
     mergeTable,
     closeTableWithPayment,
     odemeOncesiKontrol,
+    tazele: () => tazeleRef.current(),
     announceViewingTable,
     clearViewingTable,
     isTableOccupiedElsewhere,
