@@ -1,6 +1,5 @@
-// Tezgah tableti (/tezgah), dik tutulur. Tek ekran, iki kişi kullanır:
-//  - Müşteri: karşılama (paket / masada) → site → siparişi → "tableti tezgahtara uzat"
-//  - Tezgahtar: "Perpa Sandviç" yazısına basılı tutup şifresini girer; doğrudan kategorilerle başlar, üründe basılı tutunca tükendi olur.
+// Tezgah tableti (/tezgah), dik tutulur. Sadece tezgahtar kullanır: kategoriler → sipariş → kasaya gönder → bakarak hazırla.
+// Üründe 1 sn basılı tutunca tükendi olur. Tezgahtarın adı, tablette giriş yapan Hippos kullanıcısıdır.
 // Ürün seçme ekranları Perpa Sandviç sitesinin kendisidir (tezgah/siteKoprusu.js); sipariş sitesi değişince tablet de değişir.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '@fontsource/bricolage-grotesque/800.css';
@@ -34,15 +33,6 @@ const yaz = (k, v) => { try { if (v == null) localStorage.removeItem(k); else lo
 const yeniId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 const satirTutar = (s) => (s.web ? s.tutar : 0) || s.parcalar.reduce((t, x) => t + Number(x.p.fiyat || 0) * x.adet, 0);
 const enCok = 12;
-const KIP = 'hippos_tezgah_kip';
-const MUSTERI = 'musteri';
-const kipYaz = (ad) => yaz(KIP, ad || MUSTERI);
-// Tezgahtarın adı; tablet müşteriye verildiyse null. Tablet hiç müşteriye verilmediyse tezgahtarındır (kapanıp açılınca da kategorilerle başlar).
-const kipOku = (kullanici) => { const k = oku(KIP); return k === MUSTERI ? null : k || kullanici?.ad || 'Tezgah'; };
-
-const BOSTA = 75; // sn: müşteri bu kadar dokunmazsa "Devam ediyor musun?" sorulur
-const SAYIM = 20;
-
 // Tasarım 800 px genişliğe göre; tabletin ekranı kaç piksel olursa olsun orantılı büyür/küçülür.
 function useOlcek() {
   const hesapla = () => {
@@ -91,8 +81,6 @@ function Bardak({ p, cay, ikon, en = 1 }) {
 export default function Tezgah({ data, kullanici }) {
   const { products, orders, web, tezgah, dataLoaded } = data;
   const olcek = useOlcek();
-  const [kisi, setKisi] = useState(() => kipOku(kullanici)); // tezgahtarın adı; boşsa müşteri kullanıyor
-  const t = !!kisi;
   const kayit = useRef(undefined);
   if (kayit.current === undefined) { const s = oku(SEPET); kayit.current = s?.gun === bugun() && ((Array.isArray(s.l) && s.l.length) || s.site?.sepet?.length) ? { ...s, yer: s.yer === 'ayakta' ? 'paket' : s.yer } : null; }
   const [sepet, setSepet] = useState(() => kayit.current?.l || []);
@@ -100,8 +88,8 @@ export default function Tezgah({ data, kullanici }) {
   const [masa, setMasa] = useState(() => kayit.current?.masa || null);
   const [site, setSite] = useState(() => kayit.current?.site || { sepet: [], kalemler: [] }); // sitenin sepeti (ham) ve kasaya çevrilecek kalemleri
   const [caylar, setCaylar] = useState(() => kayit.current?.caylar || {}); // siteden eklenen çay: { satır: Açık | Normal | Demli }
-  // hosgeldin | site | masa | liste | icecek | sepet | ver | sifre | kontrol | hazirla | lazim
-  const [ekran, setEkran] = useState(() => (kayit.current ? (t ? 'kontrol' : 'sepet') : t ? 'site' : 'hosgeldin'));
+  // site | masa | liste | icecek | kontrol | hazirla | lazim
+  const [ekran, setEkran] = useState(() => (kayit.current ? 'kontrol' : 'site'));
   const [kategori, setKategori] = useState(null); // null: sık satılanlar
   const [grup, setGrup] = useState(0);
   const [no, setNo] = useState(() => { const n = oku(NO); return n?.gun === bugun() ? n.no : null; });
@@ -113,20 +101,17 @@ export default function Tezgah({ data, kullanici }) {
   const [gitti, setGitti] = useState(null);
   const [konan, setKonan] = useState({});
   const [izlenen, setIzlenen] = useState([]); // tamamlandı ama ödemesi beklenen adisyonlar
-  const [icecekSoruldu, setIcecekSoruldu] = useState(false);
-  const [soru, setSoru] = useState(false); // içecek ekranı "yanına ister misin" için mi açıldı
   const [sor, setSor] = useState(null); // alttan açılan seçim
-  const [donus, setDonus] = useState('hosgeldin');
   const [toast, setToast] = useState('');
   const toastZaman = useRef(null);
   // Ekrandaki bilgi yazısı kısa süre üstte durur, düğmelerin önüne geçmez
   const soyle = useCallback((m) => { setToast(m); clearTimeout(toastZaman.current); toastZaman.current = setTimeout(() => setToast(''), 2600); }, []);
-  const kim = kisi || kullanici?.ad || 'Tezgah';
+  const kim = kullanici?.ad || 'Tezgah';
 
   useEffect(() => { document.body.classList.add('tt-govde'); return () => document.body.classList.remove('tt-govde'); }, []);
   const dolu = sepet.length > 0 || site.kalemler.length > 0;
   useEffect(() => { yaz(SEPET, dolu ? { gun: bugun(), l: sepet, site, caylar, yer, masa } : null); }, [dolu, sepet, site, caylar, yer, masa]);
-  useEffect(() => { mesgulAyarla('tezgah', dolu || ekran === 'hazirla' || (ekran === 'site' && !t)); }, [dolu, ekran, t]);
+  useEffect(() => { mesgulAyarla('tezgah', dolu || ekran === 'hazirla'); }, [dolu, ekran]);
   useEffect(() => { tezgahAyarOku('favori').then((d) => { if (d) setFavori(d); }).catch(() => { /* ağ yoksa başlangıç favorileri */ }); }, []);
   // Saat ilerleyince sık satılanlar kendiliğinden Sabah → Öğle → İkindi olur
   useEffect(() => {
@@ -145,8 +130,6 @@ export default function Tezgah({ data, kullanici }) {
   const cerceve = useRef(null);
   const [siteHazir, setSiteHazir] = useState(false);
   const siteye = useCallback((tur, veri = {}) => { cerceve.current?.contentWindow?.postMessage({ hippos: 1, t: tur, ...veri }, SITE_KOK); }, []);
-  const tRef = useRef(t);
-  tRef.current = t;
   const siteRef = useRef(site);
   siteRef.current = site;
   const siteOlay = useRef(null);
@@ -158,7 +141,6 @@ export default function Tezgah({ data, kullanici }) {
   const siteMenu = web?.menu;
   const menuYolla = () => { if (siteMenu) siteye('menu', { menu: { ...siteMenu, hipposSira: hipposSira(products) } }); };
   useEffect(() => { if (siteHazir) menuYolla(); }, [siteHazir, siteMenu]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (siteHazir) siteye('kip', { tezgahtar: t }); }, [siteHazir, t, siteye]);
   // Bağlantı geç gelir ya da kopuksa: açılana kadar 15 sn'de bir yeniden dener
   const [cerceveNo, setCerceveNo] = useState(0);
   useEffect(() => { if (siteHazir) return undefined; const z = setTimeout(() => setCerceveNo((n) => n + 1), 15000); return () => clearTimeout(z); }, [siteHazir, cerceveNo]);
@@ -188,11 +170,10 @@ export default function Tezgah({ data, kullanici }) {
   const satirlar = [...siteSatirlari, ...sepet.map((s) => ({ ...s, parcalar: s.parcalar.map((x) => ({ ...x, p: byId.get(String(x.p.id)) || x.p })) }))];
   const toplam = satirlar.reduce((n, s) => n + satirTutar(s) * s.adet, 0);
   const adet = satirlar.reduce((n, s) => n + s.adet, 0);
-  const icecekVar = satirlar.some((s) => s.parcalar.some((x) => x.p.kategori === 'İÇECEKLER'));
 
   // Bir ürüne dokunuldu: tükendi modunda işaretler, tükenmişse uyarır, değilse işi yapar
   const dokun = (p, is) => {
-    if (mod && t) { web.tukendiDegis(p); return; }
+    if (mod) { web.tukendiDegis(p); return; }
     if (bitti(p)) { soyle(`${okunurAd(p)} tükendi`); return; }
     is();
   };
@@ -203,48 +184,15 @@ export default function Tezgah({ data, kullanici }) {
   const kategoriAc = (k) => {
     setGrup(0);
     setKategori(k);
-    if (k?.key === 'icecek' && !duzen) { setSoru(false); git('icecek'); return; }
+    if (k?.key === 'icecek' && !duzen) { git('icecek'); return; }
     setEkran('liste');
   };
   const bastan = useCallback(() => {
-    setSepet([]); setSite({ sepet: [], kalemler: [] }); setCaylar({}); setMasa(null); setYer('paket'); setIcecekSoruldu(false); setKategori(null); setGrup(0); setMod(false); setDuzen(false); setSor(null);
+    setSepet([]); setSite({ sepet: [], kalemler: [] }); setCaylar({}); setMasa(null); setYer('paket'); setKategori(null); setGrup(0); setMod(false); setDuzen(false); setSor(null);
     siteye('temizle'); siteye('git', { yol: '/' });
-    setEkran(tRef.current ? 'site' : 'hosgeldin');
+    setEkran('site');
   }, [siteye]);
   const bastanSor = () => { if (!dolu) { bastan(); return; } setSor({ baslik: 'Sipariş silinsin mi?', secenekler: [{ ad: 'Vazgeç' }, { ad: 'Evet, sil', koyu: true, is: bastan }] }); };
-
-  // ---- Tezgahtar / müşteri geçişi ----
-  const tezgahtarOl = useCallback((ad) => {
-    kipYaz(ad); setKisi(ad); setKategori(null); setGrup(0); setVakit(simdikiVakit()); setSor(null);
-    setEkran(dolu ? 'kontrol' : 'site');
-  }, [dolu]);
-  const sifreAc = () => {
-    if (t) return;
-    setDonus(ekran === 'sifre' ? 'hosgeldin' : ekran);
-    git('sifre');
-  };
-  const musteriyeVer = () => {
-    kipYaz(null); setKisi(null); setMod(false); setKategori(null); setGrup(0); setIcecekSoruldu(false);
-    if (gitti) { if (!gitti.masa && gittiOdeme === 'bekliyor') setIzlenen((l) => [...l.slice(-4), { id: gitti.id, no: gitti.no }]); setGitti(null); }
-    git(gitti || !dolu ? 'hosgeldin' : 'sepet');
-  };
-
-  // ---- Müşteri yarıda bırakırsa ekran kendiliğinden başa döner ----
-  const [sayim, setSayim] = useState(null);
-  const sonDokunus = useRef(0);
-  useEffect(() => {
-    sonDokunus.current = Date.now();
-    setSayim(null);
-    if (t || ekran === 'hosgeldin' || ekran === 'ver') return undefined;
-    const dokundu = () => { sonDokunus.current = Date.now(); setSayim(null); };
-    window.addEventListener('pointerdown', dokundu);
-    const z = setInterval(() => {
-      const gecen = Math.floor((Date.now() - sonDokunus.current) / 1000);
-      if (gecen >= BOSTA + SAYIM) bastan();
-      else if (gecen >= BOSTA) setSayim(BOSTA + SAYIM - gecen);
-    }, 1000);
-    return () => { window.removeEventListener('pointerdown', dokundu); clearInterval(z); };
-  }, [t, ekran, bastan]);
 
   // ---- Gönder ----
   const denemeId = useRef(null);
@@ -344,12 +292,10 @@ export default function Tezgah({ data, kullanici }) {
     soyle(`${okunurAd(p)} ${vardi ? 'yeniden satışta' : 'tükendi oldu'}`);
   };
   siteOlay.current = (d) => {
-    if (d.t === 'hazir') { setSiteHazir(true); menuYolla(); siteye('kip', { tezgahtar: t }); siteye('ek', { adet: ekAdet, tutar: ekTutar }); siteye('baslat', { sepet: siteRef.current.sepet }); }
+    if (d.t === 'hazir') { setSiteHazir(true); menuYolla(); siteye('ek', { adet: ekAdet, tutar: ekTutar }); siteye('baslat', { sepet: siteRef.current.sepet }); }
     else if (d.t === 'sepet' && Array.isArray(d.sepet) && Array.isArray(d.kalemler)) setSite({ sepet: d.sepet, kalemler: d.kalemler });
-    else if (d.t === 'sepeteGit') git(t ? 'kontrol' : 'sepet');
-    else if (d.t === 'sifre') sifreAc();
-    else if (d.t === 'dokundu') { sonDokunus.current = Date.now(); setSayim(null); }
-    else if (d.t === 'tukendi' && t && web?.aktif) {
+    else if (d.t === 'sepeteGit') git('kontrol');
+    else if (d.t === 'tukendi' && web?.aktif) {
       const p = basilanUrun(d, products, web);
       if (p) tukendiYap(p); else soyle('Hazır sandviçte biten malzemeyi ya da ekmeği işaretle');
     }
@@ -372,10 +318,9 @@ export default function Tezgah({ data, kullanici }) {
     const ids = (c.boylar || c.secenekler || [c]).map((x) => String(x.p.id));
     const hepsi = (c.boylar || c.secenekler || [c]).map((x) => x.p);
     const tk = hepsi.every(bitti);
-    if (!t && tk) return null; // müşteri tükeneni görmez
     const foto = c.foto && fotolar.get(String(c.foto.id));
     const resim = c.ikon ? <span className="tt-bardak"><Bardak ikon={c.ikon} /></span> : c.foto && cayMi(c.foto) ? <span className="tt-bardak"><Bardak p={c.foto} /></span> : foto ? <img src={foto} alt="" loading="lazy" onError={gizle} /> : null;
-    const n = t && c.p ? kalan(c.p) : null;
+    const n = c.p ? kalan(c.p) : null;
     const govde = <>{resim}<span className="tt-k-ad">{c.ad}{!tk && n > 0 ? <small>{n} kaldı</small> : null}</span></>;
     if (duzen) {
       const p = hepsi[hepsi.length - 1];
@@ -388,7 +333,6 @@ export default function Tezgah({ data, kullanici }) {
           <div className="tt-boylar">
             {c.boylar.map((b) => {
               const bt = bitti(b.p);
-              if (!t && bt) return <Dugme key={b.ad} disabled className="bitti">{b.ad}<b>Tükendi</b></Dugme>;
               const s = urunSayisi([String(b.p.id)]);
               return <Dugme key={b.ad} className={mod ? (bt ? 'bitti' : 'tt-kirmizi') : bt ? 'bitti' : s ? 'var' : 'tt-koyu'} onClick={() => dokun(b.p, () => (cayMi(b.p) ? caySor(b.p) : urunEkle(b.p)))}>{s && !mod ? `${s}× ` : ''}{b.ad}<b>{mod ? (bt ? 'Aç' : 'Bitti') : bt ? 'Bitti' : TLk(b.p.fiyat)}</b></Dugme>;
             })}
@@ -398,7 +342,7 @@ export default function Tezgah({ data, kullanici }) {
     }
     const s = urunSayisi(ids);
     const ilk = hepsi[0];
-    const ekle = c.secenekler ? () => (mod && t ? dokun(ilk) : turSor(c)) : () => dokun(c.p, () => (cayMi(c.p) ? caySor(c.p) : urunEkle(c.p)));
+    const ekle = c.secenekler ? () => (mod ? dokun(ilk) : turSor(c)) : () => dokun(c.p, () => (cayMi(c.p) ? caySor(c.p) : urunEkle(c.p)));
     return (
       <div key={c.key} className={`tt-kart ${tk ? 'bitti' : ''} ${resim ? '' : 'resimsiz'}`}>{govde}
         <span className="tt-k-fiyat">{TLk(ilk.fiyat)}</span>
@@ -416,26 +360,23 @@ export default function Tezgah({ data, kullanici }) {
     const l = kartlar.filter(Boolean);
     const fotolu = l.filter((c) => c.ikon || (c.foto && (fotolar.get(String(c.foto.id)) || cayMi(c.foto)))).length >= l.length / 2;
     const cizilen = l.map(kart).filter(Boolean);
-    return cizilen.length ? <div className={`tt-izgara ${t ? 'uc' : ''} ${fotolu ? '' : 'kisa'}`}>{cizilen}</div> : <p className="tt-bos">Bugün bu bölümde ürün yok.</p>;
+    return cizilen.length ? <div className={`tt-izgara uc ${fotolu ? '' : 'kisa'}`}>{cizilen}</div> : <p className="tt-bos">Bugün bu bölümde ürün yok.</p>;
   };
 
   // ---- Ortak parçalar ----
   const kasaNotu = tezgah.haberler.find((h) => h.tip === 'not' && h.durum === 'acik');
-  const serit = t && (
+  const haber = kasaNotu || odenen || bekleyen;
+  const serit = haber && (
     <div className="tt-serit">
-      <Dugme className="tt-kisi" onClick={() => setSor({ baslik: kisi, secenekler: [{ ad: 'Vazgeç' }, { ad: 'Oturumu kapat', koyu: true, is: () => { yaz(KIP, null); kullaniciDegistir(); } }] })}>{kisi}</Dugme>
-      <span>
-        {kasaNotu ? <Dugme className="tt-haber" onClick={() => tezgah.kapat(kasaNotu)}><span>Kasa: {(kasaNotu.maddeler || []).join(', ')}</span><em>Tamam</em></Dugme>
+      {kasaNotu ? <Dugme className="tt-haber" onClick={() => tezgah.kapat(kasaNotu)}><span>Kasa: {(kasaNotu.maddeler || []).join(', ')}</span><em>Tamam</em></Dugme>
           : odenen ? <Dugme className="tt-haber iyi" onClick={() => izlemeyiBirak(odenen.id)}><span>{odenen.no} {odemeDurumu(odenen.id) === 'odendi' ? 'ödemesini yaptı' : 'kasada kapatıldı'}</span><em>Tamam</em></Dugme>
             : bekleyen ? <Dugme className="tt-haber" onClick={() => setIzlenen((l) => l.map((x) => (x.id === bekleyen.id ? { ...x, gizli: true } : x)))}><span>{bekleyen.no} daha ödemedi</span><em>Tamam</em></Dugme> : null}
-      </span>
-      <Dugme className="tt-ver" onClick={musteriyeVer}>Müşteriye ver</Dugme>
     </div>
   );
-  const basKismi = (geri, sagda) => (
+  const basKismi = (baslik, geri, sagda) => (
     <div className="tt-bas">
       {geri ? <Dugme className="tt-cizgili tt-geri" onClick={geri}>Geri</Dugme> : <span />}
-      <AdDugme ac={sifreAc} />
+      <b className="tt-baslik">{baslik}</b>
       {sagda || <Dugme className="tt-acik" onClick={bastanSor}>Baştan başla</Dugme>}
     </div>
   );
@@ -447,40 +388,25 @@ export default function Tezgah({ data, kullanici }) {
       {ekran !== 'site' && web?.aktif && <Dugme className={mod ? 'tt-kirmizi' : 'tt-acik'} aria-pressed={mod} onClick={() => { setMod(!mod); setDuzen(false); }}>{mod ? 'Bitti, geri dön' : 'Tükendi işaretle'}</Dugme>}
       {!mod && <Dugme className="tt-acik" onClick={() => git('lazim')}>Kasaya yaz</Dugme>}
       {!mod && <Dugme className="tt-acik" onClick={bastanSor}>Baştan başla</Dugme>}
+      {ekran === 'site' && <Dugme className="tt-cizgili tt-kisi" onClick={() => setSor({ baslik: kim, secenekler: [{ ad: 'Vazgeç' }, { ad: 'Oturumu kapat', koyu: true, is: kullaniciDegistir }] })}>{kim}</Dugme>}
     </div>
   );
   const katSerit = (
-    <div className={`tt-katlar ${t ? 'yedi' : ''}`}>
-      {t && <Dugme className={!kategori ? 'secili' : ''} aria-pressed={!kategori} onClick={() => { setKategori(null); setGrup(0); setEkran('liste'); }}><i className="tt-yildiz" aria-hidden="true">★</i>Sık</Dugme>}
+    <div className="tt-katlar yedi">
+      <Dugme className={!kategori ? 'secili' : ''} aria-pressed={!kategori} onClick={() => { setKategori(null); setGrup(0); setEkran('liste'); }}><i className="tt-yildiz" aria-hidden="true">★</i>Sık</Dugme>
       {KATEGORILER.map((k) => <Dugme key={k.key} className={kategori?.key === k.key ? 'secili' : ''} aria-pressed={kategori?.key === k.key} onClick={() => kategoriAc(k)}><img src={k.img} alt="" />{k.ad}</Dugme>)}
     </div>
   );
   const sepetCubugu = adet > 0 && !mod && (
-    <Dugme className="tt-cubuk" onClick={() => git(t ? 'kontrol' : 'sepet')}><b>{adet}</b><span>{t ? 'Siparişe bak' : 'Siparişime bak'}</span><strong>{TLk(toplam)}</strong></Dugme>
+    <Dugme className="tt-cubuk" onClick={() => git('kontrol')}><b>{adet}</b><span>Siparişe bak</span><strong>{TLk(toplam)}</strong></Dugme>
   );
   const modYazi = mod && <p className="tt-mod">Biten ürünü işaretle. Tekrar dokununca satışa açılır.</p>;
 
   // ---- Ekranlar ----
   let icerik = null;
   if (!dataLoaded) icerik = <p className="tt-bos">Açılıyor…</p>;
-  else if (ekran === 'hosgeldin') {
-    icerik = (
-      <div className="tt-hos">
-        <div><AdDugme ac={sifreAc} buyuk /><img src="/tezgah-gorsel/karsilama.webp" alt="" /></div>
-        <section>
-          <h1>Hoş geldin</h1>
-          <p>Siparişini buradan hazırla, ödemeyi kasada yap.</p>
-          <div>
-            <Dugme className="tt-kirmizi" onClick={() => { setYer('paket'); setMasa(null); eve(); }}>Paket olsun</Dugme>
-            <Dugme className="tt-koyu" onClick={() => { setYer('masa'); setMasa(null); eve(); }}>Masada yiyeceğim</Dugme>
-          </div>
-        </section>
-      </div>
-    );
-  } else if (ekran === 'sifre') {
-    icerik = <Sifre kullanici={kullanici} tamam={tezgahtarOl} vazgec={() => git(donus)} soyle={soyle} />;
-  } else if (ekran === 'site') {
-    icerik = <>{t && tezgahAraclari}{!siteHazir && <p className="tt-bos">Menü açılıyor…</p>}</>;
+  else if (ekran === 'site') {
+    icerik = <>{tezgahAraclari}{!siteHazir && <p className="tt-bos">Menü açılıyor…</p>}</>;
   } else if (ekran === 'masa') {
     // Masa numarasını tezgahtar seçer: göndermeden önce o masanın hesabına yazar, gittikten sonra sadece kartta masa numarası görünür
     const sec = async (ad) => {
@@ -497,7 +423,7 @@ export default function Tezgah({ data, kullanici }) {
     };
     icerik = (
       <>
-        {basKismi(() => git(gitti ? 'hazirla' : 'kontrol'), gitti ? <span /> : null)}
+        {basKismi('', () => git(gitti ? 'hazirla' : 'kontrol'), gitti ? <span /> : null)}
         <div className="tt-govde-ic tt-masalar">
           <h1>Hangi masa?</h1>
           <h2>Salon</h2><div>{SALON.map((n) => kare(`Masa ${n}`, n))}</div>
@@ -515,9 +441,9 @@ export default function Tezgah({ data, kullanici }) {
         {katSerit}
         {modYazi}
         <div className="tt-altbas">
-          {t && !kategori && <div className="tt-secim">{VAKITLER.map(([k, ad]) => <Dugme key={k} aria-pressed={vakit === k} className={vakit === k ? 'on' : ''} onClick={() => setVakit(k)}>{ad}</Dugme>)}</div>}
+          {!kategori && <div className="tt-secim">{VAKITLER.map(([k, ad]) => <Dugme key={k} aria-pressed={vakit === k} className={vakit === k ? 'on' : ''} onClick={() => setVakit(k)}>{ad}</Dugme>)}</div>}
           {gl.length > 1 && <div className="tt-secim">{gl.map((x, i) => <Dugme key={x.key} aria-pressed={x === g} className={x === g ? 'on' : ''} onClick={() => setGrup(i)}>{x.ad}</Dugme>)}</div>}
-          {t && !mod && (duzen || !kategori) && <Dugme className={duzen ? 'tt-koyu' : 'tt-acik'} onClick={() => { if (duzen) { setKategori(null); setGrup(0); } setDuzen(!duzen); }}>{duzen ? 'Bitti' : 'Düzenle'}</Dugme>}
+          {!mod && (duzen || !kategori) && <Dugme className={duzen ? 'tt-koyu' : 'tt-acik'} onClick={() => { if (duzen) { setKategori(null); setGrup(0); } setDuzen(!duzen); }}>{duzen ? 'Bitti' : 'Düzenle'}</Dugme>}
         </div>
         {duzen && !kategori && <p className="tt-mod sakin">Çıkarmak için dokun. Eklemek için yukarıdan bölüm aç.</p>}
         <div className="tt-kaydir" key={`${kategori?.key || 'sik'}${grup}`}>{kategori ? (g ? izgara(g.kartlar) : <p className="tt-bos">Bugün bu bölümde ürün yok.</p>) : izgara(kartYap(favKart, azlar))}</div>
@@ -529,69 +455,43 @@ export default function Tezgah({ data, kullanici }) {
     const { sicak, soguk } = icecekKartlari(products.filter((p) => k.kat.includes(p.kategori) && aktifMi(p)), okunurAd);
     icerik = (
       <>
-        {t ? tezgahAraclari : basKismi(() => (soru ? git('sepet') : eve()))}
-        {soru ? <h1 className="tt-soru">Yanına içecek ister misin?</h1> : katSerit}
+        {tezgahAraclari}
+        {katSerit}
         {modYazi}
-        <div className="tt-kaydir"><div className={`tt-izgara uc icecek ${t ? '' : 'musteri'}`}>{[...sicak, ...soguk.map((x) => ({ ...x, foto: x.p }))].map(kart)}</div></div>
-        {soru
-          ? <div className="tt-alt"><Dugme className={`tt-ana ${icecekVar ? 'tt-kirmizi' : 'tt-koyu'}`} onClick={() => git('ver')}>{icecekVar ? 'Tamam' : 'İstemiyorum'}</Dugme></div>
-          : sepetCubugu}
+        <div className="tt-kaydir"><div className="tt-izgara uc icecek">{[...sicak, ...soguk.map((x) => ({ ...x, foto: x.p }))].map(kart)}</div></div>
+        {sepetCubugu}
       </>
     );
-  } else if (ekran === 'sepet' || ekran === 'kontrol') {
-    const kontrol = ekran === 'kontrol';
-    const bitir = () => { if (!dolu) return; if (!icecekVar && !icecekSoruldu) { setIcecekSoruldu(true); setSoru(true); git('icecek'); } else git('ver'); };
+  } else if (ekran === 'kontrol') {
     icerik = (
       <>
-        {basKismi(eve)}
+        {basKismi('Sipariş', eve)}
         <div className="tt-govde-ic">
-          {kontrol
-            ? (
               <div className="tt-yer">
                 <div className="tt-secim uc">{[['paket', 'Paket'], ['masa', 'Masada']].map(([k, ad]) => <Dugme key={k} aria-pressed={yer === k} className={yer === k ? 'on' : ''} onClick={() => { setYer(k); if (k === 'paket') setMasa(null); }}>{ad}</Dugme>)}</div>
                 {yer === 'masa' && <Dugme className={masa ? 'tt-koyu' : 'tt-cizgili'} onClick={() => git('masa')}>{masa ? masaKisa(masa) : 'Masa numarası seç'}</Dugme>}
                 {masa && <Dugme className="tt-cizgili" aria-label="Masa numarasını kaldır" onClick={() => setMasa(null)}>Kaldır</Dugme>}
               </div>
-            )
-            : <h1>Siparişin</h1>}
           <div className="tt-satirlar">
             {satirlar.map((s) => (
               <div key={s.key} className="tt-satir">
                 <div>
-                  <div><b>{s.ad}</b>{(!kontrol || !s.sandvic) && s.not && <span>{s.not}</span>}{s.musteriNotu && <span>Not: {s.musteriNotu}</span>}{s.eksik && <span className="tt-eksik">Bir ürünü kasada bulunamadı, kasaya söyle</span>}<strong>{TLk(satirTutar(s) * s.adet)}</strong></div>
+                  <div><b>{s.ad}</b>{!s.sandvic && s.not && <span>{s.not}</span>}{s.musteriNotu && <span>Not: {s.musteriNotu}</span>}{s.eksik && <span className="tt-eksik">Bir ürünü kasada bulunamadı, kasaya söyle</span>}<strong>{TLk(satirTutar(s) * s.adet)}</strong></div>
                   <div className="tt-s-sag"><Sayac n={s.adet} ad={s.ad} eksi={() => adetDegis(s.key, -1)} arti={() => adetDegis(s.key, 1)} /></div>
                 </div>
                 {s.cayli && <div className="tt-secim tt-cay">{CAY_TURLERI.map((c) => <Dugme key={c} aria-pressed={s.cay === c} className={s.cay === c ? 'on' : ''} onClick={() => setCaylar((o) => ({ ...o, [s.uid]: c }))}>{c}</Dugme>)}</div>}
-                {s.sandvic && kontrol && <Malzemeler satir={s} />}
+                {s.sandvic && <Malzemeler satir={s} />}
               </div>
             ))}
-            {!satirlar.length && <p className="tt-bos">{kontrol ? 'Sipariş boş.' : 'Henüz bir şey eklemedin.'}</p>}
+            {!satirlar.length && <p className="tt-bos">Sipariş boş.</p>}
             <Dugme className="tt-kesik" onClick={eve}>Başka bir şey ekle</Dugme>
           </div>
           <div className="tt-toplam"><span>Toplam</span><b>{TLk(toplam)}</b></div>
         </div>
         <div className="tt-alt">
-          {kontrol
-            ? <Dugme className="tt-kirmizi tt-ana" disabled={!dolu || gonderiyor} onClick={gonder}>{gonderiyor ? 'Gönderiliyor…' : masa ? `${masaKisa(masa)} hesabına yaz` : 'Kasaya gönder'}</Dugme>
-            : <Dugme className="tt-kirmizi tt-ana" disabled={!dolu} onClick={bitir}>Siparişimi bitir</Dugme>}
+          <Dugme className="tt-kirmizi tt-ana" disabled={!dolu || gonderiyor} onClick={gonder}>{gonderiyor ? 'Gönderiliyor…' : masa ? `${masaKisa(masa)} hesabına yaz` : 'Kasaya gönder'}</Dugme>
         </div>
       </>
-    );
-  } else if (ekran === 'ver') {
-    const sandvicVar = satirlar.some((s) => s.sandvic);
-    const numara = no;
-    icerik = (
-      <div className="tt-uzat">
-        <Dugme className="tt-geri" onClick={() => git('sepet')}>Siparişe dön</Dugme>
-        <div>
-          {numara && <><h2>Sipariş numaran</h2><strong>{numara}</strong></>}
-          <h1>Tableti tezgahtara uzatır mısın?</h1>
-          <p>{yer === 'masa' ? 'İstediğin masaya geç. Hesabı kalkarken kasada bu numarayla ödersin.' : 'Siparişin hazırlanırken kasada ödemeni yapabilirsin.'}</p>
-          {yer !== 'masa' && sandvicVar && <p>İstersen burada kal, sandviçinin hazırlanışını izle.</p>}
-          <b>{TLk(toplam)}</b>
-        </div>
-        <Dugme className="tt-ana" onClick={sifreAc}>Tezgahtar: siparişi al</Dugme>
-      </div>
     );
   } else if (ekran === 'hazirla' && gitti) {
     icerik = <Hazirla gitti={gitti} odeme={gittiOdeme} fotolar={fotolar} konan={konan} setKonan={setKonan} yazAc={() => git('lazim')} masaAc={() => git('masa')} tamamla={tamamla} />;
@@ -599,12 +499,12 @@ export default function Tezgah({ data, kullanici }) {
     icerik = <Lazim kim={kim} yon={tezgah.yon} geri={() => git(gitti ? 'hazirla' : 'site')} soyle={soyle} />;
   }
 
-  const siteUst = t ? 182 * olcek.o : 0; // tezgahtarda üstte ad şeridi (84) ve araçlar (98) durur
+  const siteUst = (98 + (haber ? 84 : 0)) * olcek.o; // üstte araçlar (98), haber varsa haber şeridi (84) durur
   return (
     <>
     <iframe key={cerceveNo} ref={cerceve} className="tt-site" title="Perpa Sandviç menüsü" src={SITE_ADRES} style={{ top: siteUst, height: `calc(100% - ${siteUst}px)`, visibility: ekran === 'site' && siteHazir ? 'visible' : 'hidden' }} />
-    <div className={`tt-kok ${t ? 'tezgah' : ''} ${ekran === 'site' ? 'sitede' : ''}`} style={{ width: olcek.w, height: olcek.h, zoom: olcek.o }} onContextMenu={(e) => e.preventDefault()}>
-      {ekran !== 'sifre' && serit}
+    <div className={`tt-kok ${ekran === 'site' ? 'sitede' : ''}`} style={{ width: olcek.w, height: olcek.h, zoom: olcek.o }} onContextMenu={(e) => e.preventDefault()}>
+      {serit}
       {icerik}
       {sor && (
         <div className="tt-perde" onClick={() => setSor(null)}>
@@ -616,64 +516,10 @@ export default function Tezgah({ data, kullanici }) {
           </div>
         </div>
       )}
-      {sayim != null && <div className="tt-perde"><div className="tt-sor"><h2>Devam ediyor musun?</h2><p>{sayim} saniye sonra ekran başa dönecek.</p><div><Dugme className="tt-kirmizi" onClick={() => setSayim(null)}><b>Devam et</b></Dugme></div></div></div>}
       {olcek.yan && <p className="tt-yan">Tableti dik çevir</p>}
       {toast && <div className="tt-toast" role="status">{toast}</div>}
     </div>
     </>
-  );
-}
-
-// Tezgahtar yazıya basılı tutar; kısa dokunuşta bir şey olmaz, müşteri fark etmez
-function AdDugme({ ac, buyuk }) {
-  const z = useRef(null);
-  const birak = () => clearTimeout(z.current);
-  useEffect(() => () => clearTimeout(z.current), []);
-  return <div className={`tt-logo ${buyuk ? 'buyuk' : ''}`} onPointerDown={() => { birak(); z.current = setTimeout(ac, 700); }} onPointerUp={birak} onPointerLeave={birak} onPointerCancel={birak}><span>Perpa Sandviç</span></div>;
-}
-
-function Sifre({ kullanici, tamam, vazgec, soyle }) {
-  const [sifre, setSifre] = useState('');
-  const [bakiyor, setBakiyor] = useState(true);
-  const [hata, setHata] = useState('');
-  const kapat = useRef(vazgec);
-  kapat.current = vazgec;
-  useEffect(() => {
-    let iptal = false;
-    // Hiç şifre belirlenmemişse (ya da şifre bölümü henüz kurulmadıysa) doğrudan açılır
-    supabase.rpc('tezgah_sifre_liste').then(({ data, error }) => {
-      if (iptal) return;
-      if ((error && error.code === 'PGRST202') || (!error && !(data || []).length)) { soyle('Şifre henüz belirlenmemiş'); tamam(kullanici?.ad || 'Tezgah'); return; }
-      if (error) setHata('İnternete ulaşılamadı');
-      setBakiyor(false);
-    });
-    return () => { iptal = true; };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const z = setTimeout(() => kapat.current(), 30000); return () => clearTimeout(z); }, [sifre]);
-  const bas = async (x) => {
-    if (bakiyor) return;
-    setHata('');
-    if (x === 'Sil') { setSifre((s) => s.slice(0, -1)); return; }
-    const y = sifre + x;
-    setSifre(y);
-    if (y.length < 4) return;
-    setBakiyor(true);
-    const { data, error } = await supabase.rpc('tezgah_sifre_bak', { p_sifre: y });
-    setBakiyor(false);
-    if (data?.ad) { tamam(data.ad); return; }
-    setSifre('');
-    setHata(error ? 'İnternete ulaşılamadı' : data?.bekle ? 'Çok denendi, üç dakika bekle' : 'Şifre yanlış');
-  };
-  return (
-    <div className="tt-sifre">
-      <h1>Tezgahtar şifresi</h1>
-      <div className="tt-noktalar">{[0, 1, 2, 3].map((i) => <i key={i} className={i < sifre.length ? 'dolu' : ''} />)}</div>
-      <p role="alert">{hata}</p>
-      <div className="tt-tuslar">
-        {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((x) => <Dugme key={x} onClick={() => bas(x)}>{x}</Dugme>)}
-        <Dugme className="yazi tt-geri" onClick={vazgec}>Vazgeç</Dugme><Dugme onClick={() => bas('0')}>0</Dugme><Dugme className="yazi" onClick={() => bas('Sil')}>Sil</Dugme>
-      </div>
-    </div>
   );
 }
 
