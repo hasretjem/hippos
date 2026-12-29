@@ -70,7 +70,7 @@ export default function PlatformOdemeSerit({ data }) {
       <div className="po-baslik"><Banknote size={18} /> Platform ödemeleri <span className="po-sayi">{bildirimler.length}</span></div>
       <div className="po-liste">
         {bildirimler.map(({ f, pl, tur, kalan, beklenen }) => (
-          <div key={f.id} className={`po-kart ${tur}`} style={{ '--pl-bg': pl.renk || '#444', '--pl-fg': pl.yazi || '#fff' }}>
+          <div key={f.id} className={`po-kart ${tur}`} title={tur === 'odeme' ? `${pl.ad} ${donemYazi(f)} · ${kisaTarih(beklenen)} ${gunAdi(beklenen)} yatmış olmalıydı` : undefined} style={{ '--pl-bg': pl.renk || '#444', '--pl-fg': pl.yazi || '#fff' }}>
             <div className="po-kart-ust">
               <span className="po-platform">{pl.logo && <img src={pl.logo} alt="" />}{pl.ad}</span>
               <span className="po-donem">{donemYazi(f)}</span>
@@ -79,8 +79,8 @@ export default function PlatformOdemeSerit({ data }) {
               <>
                 <div className="po-tutar">{TL(kalan)}</div>
                 <div className="po-not">
-                  {beklenen < bugun ? `${kisaTarih(beklenen)} ${gunAdi(beklenen)} yatmış olmalıydı` : 'Bugün yatması bekleniyor'}
-                  {f.kontrol?.gelmedi && <span className="po-gelmedi"><Clock size={12} /> {kisaTarih(f.kontrol.gelmedi)} bakıldı, gelmemişti</span>}
+                  {beklenen < bugun ? `${kisaTarih(beklenen)} yatmalıydı` : 'Bugün yatacak'}
+                  {f.kontrol?.gelmedi && <span className="po-gelmedi" title={`${kisaTarih(f.kontrol.gelmedi)} bakıldı, gelmemişti`}><Clock size={11} /> {kisaTarih(f.kontrol.gelmedi)} gelmedi</span>}
                 </div>
                 <div className="po-dugmeler">
                   <button type="button" className="po-geldi" onClick={() => geldiAc(f, pl)}>Geldi</button>
@@ -90,7 +90,7 @@ export default function PlatformOdemeSerit({ data }) {
             ) : (
               <>
                 <div className="po-tutar borc">−{TL(-f.tutar)}</div>
-                <div className="po-not">{pl.ad}'a borç (yemek kartı komisyonu). Sonraki ödemeden düşülebilir ya da panelden ödenir; Cariler'den kapatılır.</div>
+                <div className="po-not" title={`${pl.ad}'a borç (yemek kartı komisyonu). Sonraki ödemeden düşülebilir ya da panelden ödenir; Cariler'den kapatılır.`}>{pl.ad}'a borç</div>
               </>
             )}
           </div>

@@ -1,20 +1,20 @@
 /* Masalar › genel bildirimler: platform ödemeleri */
-.po-serit { margin: 0 0 14px; padding: 12px 14px 14px; border-radius: 18px; background: #FFF8E6 !important; border: 2px solid #F0D58A; }
-.po-baslik { display: flex; align-items: center; gap: 8px; font: 800 18px 'Inter', sans-serif; color: #B5321E !important; margin-bottom: 10px; }
+.po-serit { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 7px 10px; border-radius: 14px; background: #FFF8E6 !important; border: 2px solid #F0D58A; }
+.po-baslik { display: flex; align-items: center; gap: 8px; font: 800 14px 'Inter', sans-serif; color: #B5321E !important; margin: 0; flex: none; white-space: nowrap; }
 .po-baslik svg { color: #B5321E !important; }
-.po-sayi { background: #B5321E !important; color: #fff !important; border-radius: 999px; padding: 1px 9px; font-size: 14px; }
-.po-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
-.po-kart { background: #fff !important; border-radius: 14px; padding: 10px 12px; border-left: 6px solid var(--pl-bg); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-.po-kart-ust { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.po-platform { display: inline-flex; align-items: center; gap: 6px; background: var(--pl-bg) !important; color: var(--pl-fg) !important; font-weight: 800; font-size: 13.5px; padding: 3px 9px; border-radius: 8px; }
-.po-platform img { height: 18px; width: auto; max-width: 48px; border-radius: 4px; background: #fff; padding: 1px; }
-.po-donem { font-size: 13px; font-weight: 700; color: #4A5054 !important; }
-.po-tutar { font: 800 22px 'Inter', sans-serif; margin: 6px 0 2px; color: #1F2326 !important; }
+.po-sayi { background: #B5321E !important; color: #fff !important; border-radius: 999px; padding: 1px 8px; font-size: 12px; }
+.po-liste { display: flex; gap: 8px; flex: 1; min-width: 0; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.po-kart { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; background: #fff !important; border-radius: 10px; padding: 5px 8px; border-left: 5px solid var(--pl-bg); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.po-kart-ust { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.po-platform { display: inline-flex; align-items: center; gap: 6px; background: var(--pl-bg) !important; color: var(--pl-fg) !important; font-weight: 800; font-size: 11.5px; padding: 1px 7px; border-radius: 6px; white-space: nowrap; }
+.po-platform img { height: 14px; width: auto; max-width: 48px; border-radius: 4px; background: #fff; padding: 1px; }
+.po-donem { font-size: 11.5px; font-weight: 700; color: #4A5054 !important; white-space: nowrap; }
+.po-tutar { font: 800 16px 'Inter', sans-serif; margin: 0; white-space: nowrap; color: #1F2326 !important; }
 .po-tutar.borc { color: #A04000 !important; }
-.po-not { font-size: 13px; color: #4A5054 !important; line-height: 1.35; }
-.po-gelmedi { display: flex; align-items: center; gap: 4px; margin-top: 3px; font-weight: 700; color: #B5321E !important; }
+.po-not { font-size: 11px; color: #4A5054 !important; line-height: 1.2; white-space: nowrap; }
+.po-gelmedi { display: flex; align-items: center; gap: 3px; margin-top: 1px; font-weight: 700; color: #B5321E !important; }
 .po-gelmedi svg { color: #B5321E !important; }
-.po-dugmeler { display: flex; gap: 8px; margin-top: 8px; }
+.po-dugmeler { display: flex; gap: 6px; margin: 0; }
 .po-dugmeler button, .po-modal-dugmeler button { flex: 1; height: 40px; border-radius: 10px; font: 800 15px 'Inter', sans-serif; cursor: pointer; }
 .po-geldi { border: 0; background: #2E7D32 !important; color: #fff !important; }
 .po-geldi:disabled { opacity: .55; cursor: default; }
@@ -29,4 +29,6 @@
 .po-banka select { height: 40px; border-radius: 10px; border: 2px solid #8B9196; padding: 0 8px; font-size: 15px; color: #1F2326 !important; background: #fff !important; }
 .po-hata { color: #B5321E !important; font-weight: 700; }
 .po-modal-dugmeler { display: flex; gap: 8px; margin-top: 6px; }
+/* kart düğmeleri: şerit tek satır kalsın */
+.po-dugmeler button { flex: none; height: 34px; padding: 0 12px; font-size: 13px; border-radius: 8px; }
 @media print { .po-serit { display: none !important; } }
