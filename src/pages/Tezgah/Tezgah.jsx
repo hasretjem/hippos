@@ -123,9 +123,9 @@ export default function Tezgah({ data, kullanici }) {
   const menuYolla = () => { if (tabletMenu) siteye('menu', { menu: tabletMenu }); };
   useEffect(() => { if (siteHazir) menuYolla(); }, [siteHazir, tabletMenu]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (siteHazir) siteye('kisi', { ad: kim }); }, [siteHazir, siteye, kim]);
-  // Bağlantı geç gelir ya da kopuksa: açılana kadar 15 sn'de bir yeniden dener
+  // Bağlantı geç gelir, kopuksa ya da önbellekten eski sayfa geldiyse: açılana kadar yeniden dener (önbelleği atlatarak)
   const [cerceveNo, setCerceveNo] = useState(0);
-  useEffect(() => { if (siteHazir) return undefined; const z = setTimeout(() => setCerceveNo((n) => n + 1), 15000); return () => clearTimeout(z); }, [siteHazir, cerceveNo]);
+  useEffect(() => { if (siteHazir) return undefined; const z = setTimeout(() => setCerceveNo(Date.now()), cerceveNo ? 15000 : 7000); return () => clearTimeout(z); }, [siteHazir, cerceveNo]);
   const siteAc = (yol = '/') => { siteye('git', { yol }); git('site'); };
 
   // ---- Adisyon numarası: ilk ürünle birlikte alınır; gönderilmezse sonraki siparişte kullanılır ----
@@ -422,7 +422,7 @@ export default function Tezgah({ data, kullanici }) {
   const siteUst = (kasaNotu ? 84 : 0) * olcek.o;
   return (
     <>
-    <iframe key={cerceveNo} ref={cerceve} className="tt-site" title="Perpa Sandviç menüsü" src={SITE_ADRES} style={{ top: siteUst, height: `calc(100% - ${siteUst}px)`, visibility: ekran === 'site' && siteHazir ? 'visible' : 'hidden' }} />
+    <iframe key={cerceveNo} ref={cerceve} className="tt-site" title="Perpa Sandviç menüsü" src={cerceveNo ? `${SITE_ADRES}&y=${cerceveNo}` : SITE_ADRES} style={{ top: siteUst, height: `calc(100% - ${siteUst}px)`, visibility: ekran === 'site' && siteHazir ? 'visible' : 'hidden' }} />
     <div className={`tt-kok ${ekran === 'site' ? 'sitede' : ''}`} style={{ width: olcek.w, height: olcek.h, zoom: olcek.o }} onContextMenu={(e) => e.preventDefault()}>
       {kasaNotu && <div className="tt-serit"><Dugme className="tt-haber" onClick={() => tezgah.kapat(kasaNotu)}><span>Kasa: {(kasaNotu.maddeler || []).join(', ')}</span><em>Tamam</em></Dugme></div>}
       {icerik}
