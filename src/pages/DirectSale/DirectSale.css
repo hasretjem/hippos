@@ -293,6 +293,10 @@
 .ds-cari-firma-btn:hover { background: #fff; border-color: var(--olive); }
 
 .ds-cari-bireysel-list { max-height: 300px; overflow-y: auto; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+/* Çok cari olunca kartlar ezilmesin: satırlar kendi boyunda kalır, liste kayar; arama ve Yeni Cari küçülmez */
+.ds-modal.ds-cari-modal { max-height: 94vh; }
+.ds-cari-modal > * { flex-shrink: 0; }
+.ds-cari-modal > .ds-cari-bireysel-list { flex: 0 1 auto; min-height: 120px; max-height: 440px; grid-auto-rows: max-content; }
 .ds-cari-bireysel-row { position: relative; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .ds-cari-bireysel-main {
   width: 100%; min-width: 0;
