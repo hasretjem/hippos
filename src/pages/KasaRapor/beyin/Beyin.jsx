@@ -127,7 +127,7 @@ function Harita({ harita, onUrun }) {
   return (
     <section className="by-blok by-harita-blok">
       <h2>Menü haritası <small>son 4 hafta · "çok satıyor" = 4 haftada {Math.round(harita.adetSinir)}+ adet · "iyi kazandırıyor" = kâr oranı {yuzde(harita.marjSinir)}+</small></h2>
-      <p className="by-ipucu">Reçetesi olmayan ürünler (çoğu yemek) bu haritada yok.</p>
+      <p className="by-ipucu">Reçetesi olmayan ürünler (çoğu yemek) ve küçük/büyük ekmek sandviç satırları bu haritada yok.</p>
       <div className="by-harita">
         {KUTU.map((k) => (
           <div key={k.id} className={`by-hkutu ${k.s}`}>

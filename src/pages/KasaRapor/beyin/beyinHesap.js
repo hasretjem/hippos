@@ -860,7 +860,8 @@ export function ozetKartlari(model, tespitler) {
 
 // ---------- ürün haritası ----------
 export function urunHaritasi(model) {
-  const l = model.menuListe.filter((u) => u.eslesti && u.adet >= 4 && u.marj !== null);
+  // Küçük/büyük sandviç ve ekmek satırları gerçek ürün değil: haritaya ve sınır hesabına girmez
+  const l = model.menuListe.filter((u) => !u.sanal && !ekmekMi(u.ad, u.k) && u.eslesti && u.adet >= 4 && u.marj !== null);
   if (!l.length) return null;
   const med = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
   const adetSinir = med(l.map((u) => u.adet));

@@ -87,6 +87,14 @@
 .us-blok { background: #fff; border: 2px solid #dee2e6; border-radius: 18px; padding: 12px 14px; min-width: 0; }
 .us-blok h2 { font-size: 20px; font-weight: 900; color: #e94f37 !important; }
 .us-blok h2 small { font-size: 14px; font-weight: 700; color: #495057 !important; }
+.us-liste-bas { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 4px; }
+.us-liste-bas h2 small { white-space: nowrap; }
+/* Kaymalı üçlü sıralama düğmesi (adet / ciro / kâr) */
+.us-olcut { position: relative; flex: 0 1 240px; display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border-radius: 14px; background: #e9ecef; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.us-olcut-kayan { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); border-radius: 11px; background: #e94f37; transition: transform .22s ease; }
+.us-olcut button { position: relative; border: 0; background: transparent; min-height: 42px; padding: 6px 4px; font-size: 16px; font-weight: 800; color: #1f2326 !important; cursor: pointer; }
+.us-olcut button.on { color: #fff !important; }
+@media (prefers-reduced-motion: reduce) { .us-olcut-kayan { transition: none; } }
 .us-urunler { display: flex; flex-direction: column; }
 .us-urun { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 0; border: 0; border-bottom: 1.5px solid #e9ecef; background: transparent; text-align: left; cursor: pointer; font-family: inherit; }
 .us-urunler > .us-urun:last-child { border-bottom: 0; }
@@ -98,6 +106,7 @@
 .us-urun-orta .us-cizgi { flex: none; height: 5px; }
 .us-urun-sag { flex: 0 0 auto; min-width: 58px; display: flex; flex-direction: column; align-items: flex-end; }
 .us-urun-sag b { font-size: 23px; font-weight: 900; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.us-urun-sag b.us-tutar { font-size: 19px; white-space: nowrap; }
 .us-urun-sag > span { font-size: 14px; font-weight: 700; }
 .us-hepsi { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 48px; margin-top: 8px; border: 0; border-radius: 12px; background: #fff0ed; font-size: 16px; font-weight: 800; color: #c2381f !important; cursor: pointer; }
 .us-hepsi svg { color: #c2381f; }
@@ -192,6 +201,7 @@
   .us-altlar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
   .us-altlar:has(button:nth-child(4)) { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); }
   .us-altlar button { padding: 6px 6px; }
+  .us-olcut { flex: 1 1 100%; }
   .us-arac { flex-wrap: nowrap; }
   .us-ara { flex: 1 1 0; min-width: 0; padding: 0 10px; }
   .us-anahtar { flex: 0 0 auto; }

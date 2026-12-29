@@ -280,6 +280,11 @@ export function satisOzeti(satirlar, motor, { bas, bit, suz, gruplu = true }) {
   };
 }
 
+// Listeyi adet, ciro ya da kâra göre sıralar. Kârda reçetesi (maliyeti) olmayanlar en sonda kalır.
+export function olcutSirala(liste, olcut) {
+  return [...liste].sort((p, q) => (olcut === 'kar' ? (q.mc > 0) - (p.mc > 0) : 0) || q[olcut] - p[olcut] || q.ciro - p.ciro || q.adet - p.adet);
+}
+
 // Seçilen dönemde hiç satılmamış, satışta olan menü ürünleri (aile bazında)
 export function satilmayanlar(ozet, motor, suz, gruplu = true) {
   if (!motor) return [];

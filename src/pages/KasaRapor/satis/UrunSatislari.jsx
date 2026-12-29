@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, CalendarDays, ChevronDown, ChevronRight, Download, Image as ImageIcon, RefreshCw, Search, X } from 'lucide-react';
 import { maliyetMotoru, maliyetSerisiGetir, bayrakYazi, adNorm } from '../maliyetMotoru';
-import { aralikHesapla, bugunIso, satisOzeti, satilmayanlar, malzemeTuketimi, kullanimHaritasi, zamGecmisi, csvYap, katAdi, BOLUMLER, bolumSuzgeci, KANAL_ADI, tarihKisa, gunEkle, gunAdi } from './satisHesap';
+import { olcutSirala, aralikHesapla, bugunIso, satisOzeti, satilmayanlar, malzemeTuketimi, kullanimHaritasi, zamGecmisi, csvYap, katAdi, BOLUMLER, bolumSuzgeci, KANAL_ADI, tarihKisa, gunEkle, gunAdi } from './satisHesap';
 import './UrunSatislari.css';
 
 // Kasa & Rapor > Ürün Satışları: seçilen günlerde ne sattık, ne kazandık. Önce telefon için tasarlandı:
@@ -21,6 +21,12 @@ const HAZIR = [
   ['hafta', 'Bu Hafta'],
   ['ay', 'Bu Ay'],
 ];
+// Liste sıralaması: hangi düğmeye basılırsa sayfadaki bütün listeler birlikte değişir
+const OLCUTLER = [
+  ['adet', 'Adet', 'En çok satanlar'],
+  ['ciro', 'Ciro', 'En çok ciro yapanlar'],
+  ['kar', 'Kâr', 'En çok kâr edenler'],
+];
 const YENILE_MS = 60000;
 const GUN_KISA = { Pazartesi: 'Pzt', Salı: 'Sal', Çarşamba: 'Çar', Perşembe: 'Per', Cuma: 'Cum', Cumartesi: 'Cmt', Pazar: 'Paz' };
 
@@ -30,6 +36,25 @@ function Fark({ simdi, once, ters }) {
   if (Math.abs(d) < 0.005) return <span className="us-fark us-notr">aynı</span>;
   const iyi = ters ? d < 0 : d > 0;
   return <span className={`us-fark ${iyi ? 'us-iyi' : 'us-kotu'}`}>{d > 0 ? '▲' : '▼'} %{Math.round(Math.abs(d) * 100)}</span>;
+}
+
+// Kaymalı üçlü düğme: dokununca ya da parmağı üstünde kaydırınca seçim değişir
+function OlcutDugmesi({ deger, degistir }) {
+  const sira = Math.max(0, OLCUTLER.findIndex((o) => o[0] === deger));
+  const kaydir = (e) => {
+    if (e.pointerType === 'mouse' && !(e.buttons & 1)) return;
+    const k = e.currentTarget.getBoundingClientRect();
+    const i = Math.min(2, Math.max(0, Math.floor(((e.clientX - k.left) / k.width) * 3)));
+    if (OLCUTLER[i][0] !== deger) degistir(OLCUTLER[i][0]);
+  };
+  return (
+    <div className="us-olcut us-png-yok" role="group" aria-label="Sıralama" onPointerMove={kaydir}>
+      <i className="us-olcut-kayan" style={{ transform: `translateX(${sira * 100}%)` }} aria-hidden="true" />
+      {OLCUTLER.map(([id, ad, uzun]) => (
+        <button key={id} type="button" className={deger === id ? 'on' : ''} aria-pressed={deger === id} aria-label={uzun} onClick={() => degistir(id)}>{ad}</button>
+      ))}
+    </div>
+  );
 }
 
 function aralikYazi(ar) {
@@ -173,6 +198,7 @@ export default function UrunSatislari() {
   const [hata, setHata] = useState('');
   const [yukleniyor, setYukleniyor] = useState(false);
   const [arama, setArama] = useState('');
+  const [olcut, setOlcut] = useState('adet'); // adet | ciro | kar — bütün listelerde ortak
   // Varsayılan: bütün ürünler kasadaki adıyla tek tek. "Gruplu": küçük/büyük ve kahvaltı/sandviç aynı satırda.
   const [gruplu, setGruplu] = useState(() => {
     try {
@@ -257,7 +283,8 @@ export default function UrunSatislari() {
 
   const q = adNorm(arama);
   const eslesir = (x) => !q || adNorm(x.ad).includes(q) || x.uyeler.some((u) => adNorm(u.ad).includes(q));
-  const sirala = (o) => o.aileler.filter((x) => !x.ek && eslesir(x)).sort((p, r) => r.adet - p.adet || r.ciro - p.ciro);
+  const sirala = (o) => olcutSirala(o.aileler.filter((x) => !x.ek && eslesir(x)), olcut);
+  const olcutBaslik = OLCUTLER.find((o) => o[0] === olcut)[2];
   const ekListe = oz.aileler.filter((x) => x.ek && eslesir(x));
   const acik = acikAile ? ((bolum ? oz : (bolumler.find((b) => b.id === acikAile.bolum) || {}).oz)?.aileler.find((x) => x.key === acikAile.key) || null) : null;
   const t = oz.toplam;
@@ -268,11 +295,11 @@ export default function UrunSatislari() {
   const adetYaz = (id, x) => (id === 'sandvic' ? `${adetY(x.sandvic)} sandviç` : `${adetY(x.adet)} adet`);
   const baslik = `Ürün Satışları · ${aralikYazi(ar)}${bolumAdi ? ` · ${bolumAdi}` : ''}`;
 
-  // Bir bölümün ürünleri, en çok satan üstte. sinir verilirse ilk N ürün.
+  // Bir bölümün ürünleri, seçilen ölçüte (adet/ciro/kâr) göre sıralı. sinir verilirse ilk N ürün.
   const urunListesi = (kaynakOz, oncekiOz, bolumId, sinir) => {
     const hepsi = sirala(kaynakOz);
     const oncMap = new Map(oncekiOz.aileler.map((x) => [x.key, x]));
-    const enCok = Math.max(1, ...hepsi.map((x) => x.adet));
+    const enCok = Math.max(1, ...hepsi.map((x) => x[olcut]));
     const liste = sinir && !q ? hepsi.slice(0, sinir) : hepsi;
     if (!hepsi.length) return <p className="us-bos">{q ? 'Aramaya uyan ürün yok' : 'Bu seçimde satış yok'}</p>;
     return (
@@ -280,18 +307,25 @@ export default function UrunSatislari() {
         <div className="us-urunler">
           {liste.map((x, i) => {
             const o = oncMap.get(x.key);
+            const karYok = olcut === 'kar' && !x.mc;
+            const altYazi = [
+              olcut !== 'adet' && `${adetY(x.adet)} adet`,
+              olcut !== 'ciro' && tl(x.ciro),
+              x.mc ? `kâr ${yuzdeY(x.marj)}` : 'reçete yok',
+              x.uyeler.length > 1 && `${x.uyeler.length} çeşit`,
+            ].filter(Boolean).join(' · ');
             return (
               <button key={x.key} type="button" className="us-urun" onClick={() => setAcikAile({ key: x.key, bolum: bolumId })}>
                 <span className="us-sira">{i + 1}</span>
                 <span className="us-urun-orta">
                   <b>{x.ad}</b>
-                  <span className="us-urun-alt">{tl(x.ciro)}{x.mc ? ` · kâr ${yuzdeY(x.marj)}` : ' · reçete yok'}{x.uyeler.length > 1 ? ` · ${x.uyeler.length} çeşit` : ''}</span>
-                  <i className="us-cizgi"><i style={{ width: `${Math.max(1, (x.adet / enCok) * 100)}%` }} /></i>
+                  <span className="us-urun-alt">{altYazi}</span>
+                  <i className="us-cizgi"><i style={{ width: `${karYok ? 0 : Math.max(1, (x[olcut] / enCok) * 100)}%` }} /></i>
                 </span>
                 <span className="us-urun-sag">
-                  <b>{adetY(x.adet)}</b>
-                  <span>adet</span>
-                  <Fark simdi={x.adet} once={o ? o.adet : 0} />
+                  <b className={olcut === 'adet' ? '' : 'us-tutar'}>{olcut === 'adet' ? adetY(x.adet) : karYok ? '—' : tl(x[olcut])}</b>
+                  <span>{OLCUTLER.find((k) => k[0] === olcut)[1].toLocaleLowerCase('tr')}</span>
+                  {!karYok && <Fark simdi={x[olcut]} once={o ? o[olcut] : 0} />}
                 </span>
               </button>
             );
@@ -434,14 +468,20 @@ export default function UrunSatislari() {
 
           {secili ? (
             <section className="us-blok">
-              <h2>En çok satanlar</h2>
+              <div className="us-liste-bas">
+                <h2>{olcutBaslik}</h2>
+                <OlcutDugmesi deger={olcut} degistir={setOlcut} />
+              </div>
               {urunListesi(oz, onc, bolum)}
             </section>
           ) : (
             <div className="us-izgara">
               {bolumler.filter((b) => b.oz.toplam.adet > 0 && (!q || sirala(b.oz).length)).map((b) => (
                 <section key={b.id} className="us-blok">
-                  <h2>{b.simge} {b.ad} <small>en çok satanlar</small></h2>
+                  <div className="us-liste-bas">
+                    <h2>{b.simge} {b.ad} <small>{olcutBaslik.toLocaleLowerCase('tr')}</small></h2>
+                    <OlcutDugmesi deger={olcut} degistir={setOlcut} />
+                  </div>
                   {urunListesi(b.oz, b.onc, b.id, 5)}
                 </section>
               ))}
