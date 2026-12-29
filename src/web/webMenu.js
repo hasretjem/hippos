@@ -1,5 +1,5 @@
 import { balikYayini, grupAyari } from './balikAyar.js';
-import { porsiyonBulucu } from './porsiyon.js';
+import { porsiyonBulucu, turBul } from './porsiyon.js';
 import { yeniKalemId } from '../utils/kalemId.js';
 // Hippos ürünlerinden web sitesinin menüsünü (tek JSON) üretir. Saf fonksiyonlar — test edilebilir.
 // Ürün başına ayarlar (gizle, fotoğraf, içerik, malzeme hapları, yanına iyi gider, kategori değiştirme)
@@ -398,7 +398,7 @@ export const boyAdi = (b) => BOY_ADI[b] || b;
 //                 kapalıysa toplam değişince "güncel değil" uyarısı verilir.
 export function boyAyari(ay, olBoy) {
   const kayitli = ay?.fiyat?.[olBoy?.__boy] || null;
-  if (kayitli) return { mod: kayitli.mod === 'manuel' ? 'manuel' : 'urun', urunler: (kayitli.urunler || []).map(Number), tutar: Number(kayitli.tutar) || 0, taban: Number(kayitli.taban) || 0, oto: !!kayitli.oto };
+  if (kayitli) return { mod: kayitli.mod === 'manuel' ? 'manuel' : 'urun', urunler: (kayitli.urunler?.length ? kayitli.urunler : olBoy?.dukkan_urunler || []).map(Number), tutar: Number(kayitli.tutar) || 0, taban: Number(kayitli.taban) || 0, oto: !!kayitli.oto };
   const urunler = (olBoy?.dukkan_urunler || []).map(Number);
   const df = Number(olBoy?.dukkan_fiyat) || 0;
   if (df > 0) return { mod: 'manuel', urunler, tutar: df, taban: 0, oto: false };
@@ -900,7 +900,15 @@ export function siparisiKalemlereCevir(siparis, products, menu, ctx = {}) {
             else if (n === 0 && i === 0) eksikler.push(`Ekstra ${e.ad || e.key}`);
           }
         });
-        (k.secimler || []).forEach((x) => items.push(notKalemi(`${x.soru}: ${x.ad}`)));
+        (k.secimler || []).forEach((x) => {
+          // Müşterinin seçtiği malzeme (Perpa Karışık'ın ezmesi) fiyata dahildir: kasaya 0 ₺'lik kendi ürünüyle düşer,
+          // fişte diğer sürmeliler gibi ekmeğin altında miktarıyla yazar. Ürünü bulunamazsa not olarak kalır.
+          const tur = urunler.length ? turBul(x.ad)?.[0] : null;
+          const m = tur && (menu?.byo?.malzemeler || []).find((y) => turBul(y.ad)?.[0] === tur);
+          const u = m && byId.get(String(m.id?.[boy]));
+          if (u) items.push(prsli({ ...kasaKalemi(u), fiyat: 0 }, prs.tek(u, boy)));
+          else items.push(notKalemi(`${x.soru}: ${x.ad}`));
+        });
         if (k.not) items.push(notKalemi(`Not: ${k.not}`));
         etiketle(k, sira, n);
       }

@@ -15,7 +15,7 @@ const TURLER = [
   ['biber', /biber/], ['kivircik', /kıvırcık/], ['roka', /roka/], ['maydanoz', /maydanoz/],
   ['havuc', /havuç/], ['lahana', /lahana/],
 ];
-const turBul = (ad) => {
+export const turBul = (ad) => {
   const s = String(ad || '').normalize('NFC').replace(/\u0307/g, '').toLocaleLowerCase('tr-TR');
   return /ekmek/.test(s) ? null : TURLER.find(([, re]) => re.test(s)) || null;
 };
