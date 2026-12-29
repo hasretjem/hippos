@@ -152,3 +152,13 @@ export function malzemeGorseli(ad, ekmek) {
   const k = malzemeKati(ad);
   return k && ekmek ? gorselYolu(`${ekmek.kucuk ? 'k' : 'b'}-${k.gorsel}`) : null;
 }
+
+// Tabletteki adımlar: malzeme hangi sekmede dursun
+export function malzemeAdimi(ad) {
+  const a = kucult(ad);
+  if (/peynir|ka[şs]ar|[çc]edd?ar/.test(a)) return 'peynir';
+  if (/salam|jambon|sosis|kavurma|yumurta|ton\s*bal|tavuk/.test(a)) return 'et';
+  if (/domates|salatal[ıi]k|biber|havu[çc]|lahana|tur[şs]u|k[ıi]v[ıi]rc[ıi]k|marul|roka|maydanoz/.test(a)) return 'yesil';
+  return 'ekstra';
+}
+export const diziSirasi = (ad) => malzemeKati(ad)?.sira ?? 90;

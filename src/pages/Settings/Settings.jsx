@@ -510,7 +510,7 @@ export default function Settings({ data, onNavigate, kullanici }) {
             <button className="st-action-card" onClick={() => onNavigate('tezgahhaberleri')}>
               <span className="st-action-ico"><TabletSmartphone size={22} /></span>
               <span className="st-action-title">Tezgah haberleri</span>
-              <span className="st-action-sub">Lazım listesi, haber kime gitsin</span>
+              <span className="st-action-sub">Tablet şifreleri, lazım listesi, haberler</span>
             </button>
             <button className="st-action-card" onClick={() => onNavigate('kullanicilar')}>
               <span className="st-action-ico"><KeyRound size={22} /></span>

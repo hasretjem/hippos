@@ -60,6 +60,34 @@ export default function TezgahHaberleri({ data, onNavigate }) {
     try { await tezgahAyarYaz('yon', y); data.tezgah?.yonYukle?.(); } catch { setYon(onceki); setHata('Kaydedilemedi, tekrar dene'); }
   }
 
+  // ---- Tabletteki tezgahtar şifreleri: yalnız yönetici belirler, kaydedilen şifre bir daha görünmez ----
+  const [sifreliler, setSifreliler] = useState(null); // null: okunamadı ya da bölüm henüz kurulmadı
+  const [kisi, setKisi] = useState({ ad: '', sifre: '' });
+  const [sifreMesaj, setSifreMesaj] = useState(null);
+  const sifreYukle = useCallback(async () => {
+    const { data: l, error } = await supabase.rpc('tezgah_sifre_liste');
+    setSifreliler(error ? null : l || []);
+  }, []);
+  useEffect(() => { sifreYukle(); }, [sifreYukle]);
+  async function sifreKaydet(e) {
+    e.preventDefault();
+    const { error } = await supabase.rpc('tezgah_sifre_yaz', { p_ad: kisi.ad, p_sifre: kisi.sifre });
+    if (error) {
+      const m = error.message || '';
+      setSifreMesaj({ kotu: true, m: /AYNI/.test(m) ? 'Bu şifreyi başkası kullanıyor, başka dört rakam seç' : /YETKI|permission/.test(m) ? 'Şifreyi yalnız yönetici belirler. Yönetici olarak giriş yap' : 'Kaydedilemedi, tekrar dene' });
+      return;
+    }
+    setSifreMesaj({ m: `${kisi.ad.trim()} için şifre kaydedildi` });
+    setKisi({ ad: '', sifre: '' });
+    sifreYukle();
+  }
+  async function sifreSil(ad) {
+    if (!window.confirm(`${ad} için şifre silinsin mi?`)) return;
+    const { error } = await supabase.rpc('tezgah_sifre_sil', { p_ad: ad });
+    setSifreMesaj(error ? { kotu: true, m: 'Silinemedi. Yönetici olarak giriş yap' } : null);
+    sifreYukle();
+  }
+
   return (
     <div className="kl-sayfa th-sayfa">
       <div className="kl-ust">
@@ -82,6 +110,24 @@ export default function TezgahHaberleri({ data, onNavigate }) {
           </div>
           {liste && !liste.length && <p className="kl-not">Liste boş.</p>}
         </section>
+        <div>
+        <section className="kl-kart">
+          <h2>Tablet şifreleri</h2>
+          {sifreliler == null
+            ? <p className="kl-not">Şifreler okunamadı. Giriş yaptığından emin ol, sayfayı tekrar aç.</p>
+            : (
+              <>
+                <form className="th-sifre" onSubmit={sifreKaydet}>
+                  <input aria-label="Tezgahtarın adı" value={kisi.ad} onChange={(e) => setKisi({ ...kisi, ad: e.target.value })} maxLength={20} placeholder="Ad, örn. Fadime" autoComplete="off" />
+                  <input aria-label="Dört rakam" value={kisi.sifre} onChange={(e) => setKisi({ ...kisi, sifre: e.target.value.replace(/\D/g, '').slice(0, 4) })} inputMode="numeric" placeholder="4 rakam" autoComplete="off" />
+                  <button className="kl-ana" disabled={!kisi.ad.trim() || kisi.sifre.length !== 4}>Kaydet</button>
+                </form>
+                {sifreMesaj && <p className={`kl-mesaj ${sifreMesaj.kotu ? 'kotu' : ''}`} role="status">{sifreMesaj.m}</p>}
+                <div className="th-liste">{sifreliler.map((ad) => <div key={ad}><span><b>{ad}</b></span><button type="button" onClick={() => setKisi({ ad, sifre: '' })}>Değiştir</button><button type="button" aria-label={`${ad} şifresini sil`} onClick={() => sifreSil(ad)}>Sil</button></div>)}</div>
+                <p className="kl-not">Tezgahtar, tablette üstteki logoya basılı tutup şifresini girer. Şifre yoksa tezgahtar ekranı şifresiz açılır.</p>
+              </>
+            )}
+        </section>
         <section className="kl-kart">
           <h2>Haber kime gitsin?</h2>
           {yon && TURLER.map(([tur, ad, ornek]) => (
@@ -92,6 +138,7 @@ export default function TezgahHaberleri({ data, onNavigate }) {
           ))}
           <p className="kl-not">Paketçi seçiliyken telefonu kilitli olsa da bildirim gelir. Önce onun telefonunda bir kez "Bildirimleri aç"a basılmalı.</p>
         </section>
+        </div>
       </div>
     </div>
   );

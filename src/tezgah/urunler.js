@@ -89,3 +89,44 @@ export function kalemYap(p, { cay, grup } = {}) {
     tz: grup ? { g: grup.g, ad: grup.ad } : {},
   };
 }
+
+// ---- Tablet kartları: aynı ürünün Az/Tam, Küçük/Büyük, Küçük/Yarım boyları tek kartta ----
+const BOY = /(^|\s)(küçük|büyük|yarım)(?=\s|$)/iu;
+const tabanAd = (ad) => kucuk(ad.replace(BOY, ' ')).replace(/[+,.()-]/g, ' ').split(/\s+/).filter(Boolean).map((w) => w.replace(/l[ıiuü]$/, '')).join(' ');
+// Hazır soğuk sandviçlerin adı iki boyda farklı yazılmış, tek ada iner
+export function hazirSandvicAdi(p) {
+  const a = kucuk(`${p.ad} ${p.satisAdi || ''}`);
+  return /karışık/.test(a) ? 'Karışık' : /ton/.test(a) ? 'Ton Balıklı' : /tavuk/.test(a) ? 'Tavuklu' : /menü/.test(a) ? 'Beyaz Peynirli' : null;
+}
+// Dönen: [{ key, ad, p (tek boy) | boylar: [{ ad, p }] }]
+export function kartYap(urunler, azlar) {
+  const m = new Map();
+  urunler.forEach((p) => {
+    const az = azlar?.get(String(p.id));
+    const ad = okunurAd(p);
+    if (az) { m.set(`p${p.id}`, { key: `p${p.id}`, ad, foto: p, boylar: [{ ad: 'Az', p: az }, { ad: 'Tam', p }] }); return; }
+    const hazir = p.kategori === 'SOĞUK SANDVİÇ' ? hazirSandvicAdi(p) : null;
+    const b = hazir ? (/büyük|yarım/i.test(`${p.altKategori || ''}`) ? 'Büyük' : 'Küçük') : baslik(kucuk((ad.match(BOY) || [])[2] || ''));
+    if (!b) { m.set(`p${p.id}`, { key: `p${p.id}`, ad, foto: p, p }); return; }
+    const k = `${p.kategori}:${hazir || tabanAd(ad)}`;
+    const e = m.get(k);
+    const x = { ad: b, p, tam: hazir ? `${b} ${hazir} Sandviç` : nokta(`${b} ${ad.replace(BOY, ' ')}`) }; // "Köfte Küçük" → "Küçük Köfte"
+    if (!e) m.set(k, { key: k, ad: hazir ? `${hazir} Sandviç` : nokta(ad.replace(BOY, ' ')), foto: p, boylar: [x] });
+    else if (!e.boylar.some((y) => y.ad === b)) e.boylar.push(x);
+    else m.set(`p${p.id}`, { key: `p${p.id}`, ad, foto: p, p });
+  });
+  return [...m.values()].map((c) => {
+    if (!c.boylar) return c;
+    if (c.boylar.length === 1) return { ...c, p: c.boylar[0].p, ad: c.boylar[0].tam || c.ad, boylar: undefined };
+    return { ...c, boylar: c.boylar.sort((a, b) => Number(a.p.fiyat) - Number(b.p.fiyat)) };
+  });
+}
+// Kategorinin sekmeleri: boyu ayrı grupta duranlar (Küçük Salata / BÜYÜK Salata) birleşir
+export function kartGruplari(products, k, azlar) {
+  const gl = k.kat.flatMap((x) => gruplar(products, x));
+  const birlesik = [...new Set(gl.map((g) => (/^(küçük|büyük)/i.test(g.key) ? 'boy' : g.key)))];
+  return birlesik.map((b) => {
+    const l = gl.filter((g) => (b === 'boy' ? /^(küçük|büyük)/i.test(g.key) : g.key === b));
+    return { key: b, ad: b === 'boy' ? k.ad : l[0].ad, kartlar: kartYap(l.flatMap((g) => g.urunler), azlar) };
+  });
+}

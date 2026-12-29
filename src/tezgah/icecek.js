@@ -31,3 +31,19 @@ export function icecekListesi(satirlar) {
   const sira = { b: 0, k: 1, h: 2, s: 3 };
   return [...m.values()].sort((a, b) => sira[a.t] - sira[b.t]);
 }
+
+// Tabletteki içecek kartları: çaylar ve kahveler tek karttır, dokununca türü sorulur
+// { key, ad, fiyat, ikon: 'k'|'b'|'h'|null, p | secenekler: [{ ad, p, cay }] }
+const ONCE = [/^su$/, /^ayran$/, /^coca cola$/, /^cola zero$/, /^fanta$/, /^sprite$/, /^sarıyer/, /^ice tea limon/, /^ice tea şeftali/, /^ice tea mango/];
+export function icecekKartlari(urunler, okunur) {
+  const sicak = urunler.filter(sicakIcecekMi);
+  const l = sicak.filter(cayMi).sort((a, b) => Number(buyukMu(a)) - Number(buyukMu(b)))
+    .map((p) => ({ key: `p${p.id}`, ad: buyukMu(p) ? 'Büyük çay' : 'Küçük çay', soru: 'Çay nasıl olsun?', ikon: buyukMu(p) ? 'b' : 'k', secenekler: CAY_TURLERI.map((c) => ({ ad: c, p, cay: c })) }));
+  const turler = new Map();
+  sicak.filter((p) => !cayMi(p)).forEach((p) => { const { tur, cins } = kahveAdi(p); const k = tur === 'Sıcak' ? `p${p.id}` : tur; if (!turler.has(k)) turler.set(k, { key: `h${k}`, ad: tur === 'Türk' ? 'Türk kahvesi' : tur === 'Sıcak' ? okunur(p) : tur, soru: 'Kahve nasıl olsun?', ikon: 'h', secenekler: [] }); turler.get(k).secenekler.push({ ad: cins, p }); });
+  const C = ['Sade', 'Orta', 'Şekerli', 'Sütlü', 'Sütsüz'];
+  turler.forEach((t) => { if (t.secenekler.length === 1) l.push({ key: t.key, ad: okunur(t.secenekler[0].p), ikon: 'h', p: t.secenekler[0].p }); else l.push({ ...t, secenekler: t.secenekler.sort((a, b) => C.indexOf(a.ad) - C.indexOf(b.ad)) }); });
+  const s = (ad) => { const i = ONCE.findIndex((re) => re.test(kucult(ad))); return i < 0 ? 99 : i; };
+  const soguk = urunler.filter((p) => !sicakIcecekMi(p)).map((p) => ({ key: `p${p.id}`, ad: okunur(p), p })).sort((a, b) => s(a.ad) - s(b.ad) || a.ad.localeCompare(b.ad, 'tr'));
+  return { sicak: l, soguk };
+}

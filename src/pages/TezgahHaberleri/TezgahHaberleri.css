@@ -19,3 +19,6 @@
 .th-tur button.on svg { color: #fff !important; }
 @media (max-width: 900px) { .th-iki { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .th-liste { grid-template-columns: 1fr; } }
+.th-sifre { display: grid; grid-template-columns: 1fr 110px auto; gap: 10px; margin-bottom: 14px; }
+.th-sifre input { min-width: 0; }
+@media (max-width: 520px) { .th-sifre { grid-template-columns: 1fr 110px; } .th-sifre .kl-ana { grid-column: 1 / -1; } }

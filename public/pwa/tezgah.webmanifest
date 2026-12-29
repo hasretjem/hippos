@@ -6,7 +6,7 @@
   "start_url": "/tezgah",
   "scope": "/tezgah",
   "display": "fullscreen",
-  "orientation": "landscape",
+  "orientation": "portrait",
   "background_color": "#393E41",
   "theme_color": "#393E41",
   "icons": [
