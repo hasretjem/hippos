@@ -41,3 +41,15 @@ grant select on public.giris_ayar to anon;
 alter policy "teslimat foto herkes silebilir" on storage.objects to authenticated using (bucket_id = 'teslimat-fotograflari' and (select public.girisli_mi()));
 alter policy "teslimat foto herkes yukleyebilir" on storage.objects to authenticated with check (bucket_id = 'teslimat-fotograflari' and (select public.girisli_mi()));
 alter policy "teslimat foto herkese acik okuma" on storage.objects to authenticated using (bucket_id = 'teslimat-fotograflari' and (select public.girisli_mi()));
+
+-- Dışarıdan üye olunamaz: kullanıcıyı yalnız Hippos (yönetici) açar; onun açtığı hesapların adresi hep bu alandadır.
+-- Bu alana e-posta gitmediği için dışarıdan aynı alanla açılan hesap da onaylanamaz, giriş yapamaz.
+create or replace function public.dis_uyelik_engelle() returns trigger
+language plpgsql security definer set search_path = '' as
+$$ begin
+  if coalesce(new.email, '') not like '%@kullanici.perpasandvic.com' then raise exception 'Dışarıdan üyelik kapalı'; end if;
+  return new;
+end $$;
+revoke execute on function public.dis_uyelik_engelle() from public, anon, authenticated;
+drop trigger if exists dis_uyelik_engelle on auth.users;
+create trigger dis_uyelik_engelle before insert on auth.users for each row execute function public.dis_uyelik_engelle();
