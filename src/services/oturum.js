@@ -131,6 +131,21 @@ export async function girisYap(ad, sifre) {
   ayarla({ durum: 'acik', kullanici, uyari: '' });
 }
 
+// Giren kullanıcı kendi şifresini değiştirir: önce şimdiki şifre doğrulanır
+export async function sifreDegistir(eski, yeni) {
+  const { data } = await girisIstemcisi.auth.getSession();
+  const email = data?.session?.user?.email;
+  if (!email) throw new Error('Oturum bulunamadı, çıkıp tekrar gir');
+  const enAz = durum.kullanici?.rol === 'yonetici' ? 8 : 6;
+  if (yeni.length < enAz) throw new Error(`Yeni şifre en az ${enAz} karakter olmalı`);
+  if (/^(.)\1+$/.test(yeni) || ['123456', '1234567', '12345678', '654321', '87654321'].includes(yeni)) throw new Error('Bu şifre çok kolay, başka bir şifre seç');
+  const hataCevir = (e, yanlis) => new Error(e.name === 'AuthRetryableFetchError' ? 'İnternete ulaşılamadı, tekrar dene' : e.status === 429 ? 'Çok fazla deneme yapıldı. Birkaç dakika bekle' : e.code === 'same_password' ? 'Yeni şifre eskisiyle aynı' : yanlis);
+  const { error: e1 } = await girisIstemcisi.auth.signInWithPassword({ email, password: eski });
+  if (e1) throw hataCevir(e1, 'Şimdiki şifre yanlış');
+  const { error: e2 } = await girisIstemcisi.auth.updateUser({ password: yeni });
+  if (e2) throw hataCevir(e2, 'Şifre değiştirilemedi, tekrar dene');
+}
+
 export async function kullaniciDegistir() {
   yaz(sessionStorage, SIFRESIZ, null);
   giriseDon();

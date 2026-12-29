@@ -1,6 +1,6 @@
 // Tablette görünen ürünler: kasadaki aynı ürün listesi, okunur adlarla ve sitedeki fotoğraflarla.
 import { FOTO_SITE } from '../web/webApi';
-import { boyCiftleri, ekmekUrunuMu, hazirSalataVarsayilanFoto, olIcecekleri, sandvicMalzemeAdi } from '../web/webMenu';
+import { boyCiftleri, hazirSalataVarsayilanFoto, olIcecekleri } from '../web/webMenu';
 import { yeniKalemId } from '../utils/kalemId';
 
 const nokta = (s) => String(s || '').replace(/\u0307/g, '').replace(/\s+/g, ' ').trim();
@@ -34,50 +34,6 @@ export function fotoHaritasi(products, web) {
   products.forEach((p) => { if (p.isAzVariant && p.parentId != null) koy(p.id, m.get(String(p.parentId))); });
   return m;
 }
-
-export const KATEGORILER = [
-  { key: 'sandvic', ad: 'Sandviç', img: '/tezgah-gorsel/kat-sandvic.webp', kat: ['SOĞUK SANDVİÇ', 'SICAK SANDVİÇ', 'TATLI SANDVİÇ'] },
-  { key: 'yemek', ad: 'Yemek', img: '/tezgah-gorsel/kat-sicak.webp', kat: ['YEMEKLER'] },
-  { key: 'salata', ad: 'Salata', img: '/tezgah-gorsel/kat-salata.webp', kat: ['SALATALAR'] },
-  { key: 'kahvalti', ad: 'Kahvaltı', img: '/tezgah-gorsel/kat-kahvalti.webp', kat: ['KAHVALTI'] },
-  { key: 'yumurta', ad: 'Yumurta', img: '/tezgah-gorsel/kat-sahanda.webp', kat: ['SICAK YUMURTA'] },
-  { key: 'icecek', ad: 'İçecek', img: '/tezgah-gorsel/kat-icecek.webp', kat: ['İÇECEKLER'] },
-];
-const GRUP_SIRA = { 'Kahvaltı Tabağı': 0, 'Pastahane Çeşitleri': 1, 'Kahvaltı Çeşitleri': 2, 'Küçük Salata': 0, 'BÜYÜK Salata': 1, 'Küçük Sıcak Sandviç': 0, 'BÜYÜK Sıcak Sandviç': 1, 'Sıcak Tabak': 2, 'Küçük Tatlı Sandviç': 0, 'BÜYÜK Tatlı Sandviç': 1 };
-const GRUP_AD = { 'BÜYÜK Salata': 'Büyük', 'Küçük Salata': 'Küçük', 'Pastahane Çeşitleri': 'Börek, Poğaça', 'Kahvaltı Tabağı': 'Tabaklar', 'Kahvaltı Çeşitleri': 'Tek tek', 'Küçük Sıcak Sandviç': 'Küçük', 'BÜYÜK Sıcak Sandviç': 'Yarım', 'Sıcak Tabak': 'Patates', 'Küçük Tatlı Sandviç': 'Küçük', 'BÜYÜK Tatlı Sandviç': 'Büyük', 'Yoğurt - Z.Yağlı': 'Adetli, Zeytinyağlı' };
-const sirala = (l) => [...l].sort((a, b) => (a.menuSirasi || 0) - (b.menuSirasi || 0) || String(a.id).localeCompare(String(b.id)));
-// [{ key, ad, urunler }] — sadece içinde satılan ürün olan gruplar
-export function gruplar(products, hippoKategori) {
-  const m = new Map();
-  sirala(products.filter((p) => p.kategori === hippoKategori && aktifMi(p))).forEach((p) => { const g = p.altKategori || ''; if (!m.has(g)) m.set(g, []); m.get(g).push(p); });
-  return [...m.entries()].map(([key, urunler]) => ({ key, ad: GRUP_AD[key] || baslik(kucuk(key)), urunler })).sort((a, b) => (GRUP_SIRA[a.key] ?? 5) - (GRUP_SIRA[b.key] ?? 5));
-}
-export const azHaritasi = (products) => new Map(products.filter((x) => x.isAzVariant && x.parentId != null && x.durum !== 'PASIF' && Number(x.fiyat) > 0).map((x) => [String(x.parentId), x]));
-
-// ---- Kendi sandviçi: Küçük ve Büyük taraftaki aynı malzemeler tek karoda ----
-const boyu = (p) => (/^BÜYÜK Sandviç$/i.test(p.altKategori || '') ? 'buyuk' : /^Küçük Sandviç$/i.test(p.altKategori || '') ? 'kucuk' : null);
-export function sandvicVerisi(products) {
-  const l = sirala(products.filter((p) => p.kategori === 'SOĞUK SANDVİÇ' && aktifMi(p)));
-  const ekmekler = [];
-  const malz = new Map();
-  const hazir = { kucuk: [], buyuk: [] };
-  l.forEach((p) => {
-    const b = boyu(p);
-    if (!b) { const h = /küçük/i.test(p.altKategori || '') ? 'kucuk' : 'buyuk'; hazir[h].push(p); return; }
-    if (/menü/i.test(`${p.ad} ${p.satisAdi || ''}`)) { hazir[b].push(p); return; }
-    if (ekmekUrunuMu(p)) {
-      const kepek = /kepek|tahıl|domates/i.test(`${p.ad} ${p.satisAdi || ''}`);
-      ekmekler.push({ p, boy: b, tur: kepek ? 'kepek' : 'beyaz', ad: `${b === 'buyuk' ? 'Büyük' : 'Küçük'} ${kepek ? 'Kepek' : 'Beyaz'}`, img: `/tezgah-gorsel/ekmek-${b === 'buyuk' ? 'buyuk' : 'normal'}-${kepek ? 'kepek' : 'beyaz'}.webp` });
-      return;
-    }
-    const k = sandvicMalzemeAdi(p);
-    if (!malz.has(k)) malz.set(k, { key: k, ad: malzemeKisa(okunurAd(p)), tam: okunurAd(p) });
-    malz.get(k)[b] = p;
-  });
-  ekmekler.sort((a, b) => (a.boy === b.boy ? (a.tur === 'beyaz' ? -1 : 1) : a.boy === 'kucuk' ? -1 : 1));
-  return { ekmekler, malzemeler: [...malz.values()], hazir };
-}
-const malzemeKisa = (ad) => ({ 'Burger (Çedar) Peyniri': 'Çedar', 'Dilim Salatalık': 'Salatalık', 'Patates Kızartması': 'Patates', 'Karışık Kesik Zeytin': 'Karışık Zeytin', 'Kesik Siyah Zeytin': 'Kesik Siyah', 'Kesik Yeşil Zeytin': 'Kesik Yeşil', 'Çekirdekli Siyah Zeytin': 'Çekirdekli Siyah', 'Çekirdekli Yeşil Zeytin': 'Çekirdekli Yeşil', 'Amerikan Salatası': 'Amerikan Sal.' }[ad] || ad);
 
 // Kasadaki satış ekranının oluşturduğu kalemle aynı alanlar + tz (tezgahtan geldi)
 export function kalemYap(p, { cay, grup } = {}) {
@@ -119,14 +75,5 @@ export function kartYap(urunler, azlar) {
     if (!c.boylar) return c;
     if (c.boylar.length === 1) return { ...c, p: c.boylar[0].p, ad: c.boylar[0].tam || c.ad, boylar: undefined };
     return { ...c, boylar: c.boylar.sort((a, b) => Number(a.p.fiyat) - Number(b.p.fiyat)) };
-  });
-}
-// Kategorinin sekmeleri: boyu ayrı grupta duranlar (Küçük Salata / BÜYÜK Salata) birleşir
-export function kartGruplari(products, k, azlar) {
-  const gl = k.kat.flatMap((x) => gruplar(products, x));
-  const birlesik = [...new Set(gl.map((g) => (/^(küçük|büyük)/i.test(g.key) ? 'boy' : g.key)))];
-  return birlesik.map((b) => {
-    const l = gl.filter((g) => (b === 'boy' ? /^(küçük|büyük)/i.test(g.key) : g.key === b));
-    return { key: b, ad: b === 'boy' ? k.ad : l[0].ad, kartlar: kartYap(l.flatMap((g) => g.urunler), azlar) };
   });
 }
