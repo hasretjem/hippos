@@ -7,7 +7,7 @@
 //  - Tahsilat Makbuzu    : cari ALACAK, ödeme yöntemi BORÇ.
 //  - Ödeme Makbuzu       : cari BORÇ, ödeme yöntemi ALACAK.
 // KDV yok. Her evrak bir grup (grup_id + işlem no) oluşturur; grup toplam borç = toplam alacak olmalıdır (mizan).
-import { createClient } from '@supabase/supabase-js';
+import { dbAl, girisli } from './_giris.js';
 import { randomUUID } from 'node:crypto';
 
 const ODEME_TURLERI = { Nakit: 'kasa', 'Kredi Kartı': 'kart', 'Banka Havalesi': 'banka', Ortaklar: 'ortak' };
@@ -23,12 +23,6 @@ class HataMesaji extends Error {
   }
 }
 
-function dbAl() {
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
-  if (!url || !key) throw new HataMesaji(500, 'SUPABASE_URL / SUPABASE_ANON_KEY tanımlı değil');
-  return createClient(url, key, { auth: { persistSession: false } });
-}
 
 function kontrol(error) {
   if (!error) return;
@@ -148,7 +142,7 @@ async function islemNoHaritasi(db) {
 }
 
 // ---------------------------------------------------------------------------
-export default async function handler(req, res) {
+async function handler(req, res) {
   try {
     const db = dbAl();
     const resource = req.query?.resource;
@@ -446,3 +440,5 @@ export default async function handler(req, res) {
     return res.status(durum).json({ error: e.message || 'Sunucu hatası' });
   }
 }
+
+export default girisli(handler);

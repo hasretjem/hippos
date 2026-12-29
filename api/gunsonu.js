@@ -2,13 +2,9 @@
 // gs_kayitlar tablosunda. Kolon SIRASI eski Sheets başlıklarıyla BİREBİR aynı,
 // bu yüzden rowToRecord/recordToRow fonksiyonları HİÇ değişmedi.
 // Anahtar sütun ID değil TARİH (gün başına tek satır) — POST upsert ile yazıyor.
-import { createClient } from '@supabase/supabase-js';
+import { dbAl, girisli } from './_giris.js';
 
-const db = createClient(
-  process.env.SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY,
-  { auth: { persistSession: false } },
-);
+const db = dbAl();
 
 // Sheets başlık sırasıyla birebir: Tarih, Toplam Nakit Para, ... Kaydeden Saat
 const KOLONLAR = [
@@ -105,7 +101,7 @@ function recordToRow({ tarih, toplamNakitPara, nakitKupurDetayi, kasaAvansi, pos
   ];
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   try {
     // Ayarlar (şimdilik yalnızca "bozukluk_hedefi": kupür -> gereken adet). GET ?ayar=bozukluk_hedefi, POST { ayar, deger }
     if (req.method === 'GET' && req.query?.ayar === 'bozukluk_hedefi') {
@@ -153,3 +149,5 @@ export default async function handler(req, res) {
     res.status(500).json({ error: err.message });
   }
 }
+
+export default girisli(handler);

@@ -13,7 +13,7 @@
 //         -> ödeme şekli cari olarak borçlanır / bizden çıkan para yazılır
 //  - Elle girilen makbuzda da aynı mantık: ters yönde otomatik karşı makbuz ödeme şekli carisine yazılır.
 // Firma bakiyesi (m2_firma_bakiye): fatura - ödeme makbuzu + tahsilat makbuzu (pozitif = borcumuz).
-import { createClient } from '@supabase/supabase-js';
+import { dbAl, girisli } from './_giris.js';
 import { randomUUID, createHash } from 'node:crypto';
 
 export const FATURA_ODEME_TURLERI = ['Cari', 'Nakit', 'Kredi Kartı', 'Banka Havalesi', 'Ortaklar'];
@@ -33,12 +33,6 @@ class HataMesaji extends Error {
   }
 }
 
-function dbAl() {
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
-  if (!url || !key) throw new HataMesaji(500, 'SUPABASE_URL / SUPABASE_ANON_KEY tanımlı değil');
-  return createClient(url, key, { auth: { persistSession: false } });
-}
 
 // Supabase hata nesnesini anlaşılır mesaja çevirir.
 function kontrol(error) {
@@ -2014,7 +2008,7 @@ async function musteriHavaleTahsilat(db, g) {
   return { yazildi: data !== false };
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   try {
     const db = dbAl();
     const resource = req.query?.resource;
@@ -3647,3 +3641,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: e?.message || 'Beklenmeyen hata' });
   }
 }
+
+export default girisli(handler);

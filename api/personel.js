@@ -1,4 +1,5 @@
 import { google } from 'googleapis';
+import { girisli } from './_giris.js';
 
 function getAuth() {
   const b64 = process.env.GOOGLE_SERVICE_ACCOUNT_B64;
@@ -63,7 +64,7 @@ function rowToOdeme(r) {
   return { id: r[0], personelId: r[1], personelAdi: r[2], tarih: r[3], tutar: Number(r[4]) || 0, tur: r[5] || '', aciklama: r[6] || '', eklenmeSaati: r[7] || '' };
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   try {
     const auth = getAuth();
     const sheets = google.sheets({ version: 'v4', auth });
@@ -141,3 +142,5 @@ export default async function handler(req, res) {
     res.status(500).json({ error: err.message });
   }
 }
+
+export default girisli(handler);

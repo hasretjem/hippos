@@ -9,15 +9,11 @@
 //  * Maliyet = malzemenin SON ALIŞ fiyatı (fatura tarihine göre en yeni).
 //  * Menü fiyatı KDV dahildir (%10); kâr = KDV hariç satış fiyatı - maliyet.
 //  * XML faturalar yalnızca fiyat okumak ve Fiş/Fatura formunu doldurmak içindir; asla otomatik fiş/fatura kesilmez.
-import { createClient } from '@supabase/supabase-js';
+import { dbAl, girisli } from './_giris.js';
 import AdmZip from 'adm-zip';
 import { parseFaturaXml, KENDI_VKN } from './_faturaXml.js';
 
-const db = createClient(
-  process.env.SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY,
-  { auth: { persistSession: false } },
-);
+const db = dbAl();
 
 export const MENU_KDV = 10;
 
@@ -489,7 +485,7 @@ async function maliyetSerisiHesapla() {
 }
 
 // ------------------------------ Handler ------------------------------
-export default async function handler(req, res) {
+async function handler(req, res) {
   try {
     const body = req.body || {};
     const resource = req.method === 'GET' ? req.query.resource : body.resource || req.query.resource;
@@ -1409,3 +1405,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: err.message });
   }
 }
+
+export default girisli(handler);

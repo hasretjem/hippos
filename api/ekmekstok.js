@@ -1,4 +1,5 @@
 import { google } from 'googleapis';
+import { girisli } from './_giris.js';
 
 function getAuth() {
   const b64 = process.env.GOOGLE_SERVICE_ACCOUNT_B64;
@@ -40,7 +41,7 @@ async function ensureTab(sheets) {
   }
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   try {
     const auth = getAuth();
     const sheets = google.sheets({ version: 'v4', auth });
@@ -112,3 +113,5 @@ export default async function handler(req, res) {
     res.status(500).json({ error: err.message });
   }
 }
+
+export default girisli(handler);

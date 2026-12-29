@@ -1,4 +1,5 @@
 import { google } from 'googleapis';
+import { girisli } from './_giris.js';
 
 function getAuth() {
   // Servis hesabı kimlik bilgileri tek parça base64 olarak tutuluyor — böylece
@@ -24,7 +25,7 @@ function toNum(v, def = 0) {
   return isNaN(n) ? def : n;
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   try {
     const auth = getAuth();
     const sheets = google.sheets({ version: 'v4', auth });
@@ -136,3 +137,5 @@ export default async function handler(req, res) {
     res.status(500).json({ error: err.message });
   }
 }
+
+export default girisli(handler);
