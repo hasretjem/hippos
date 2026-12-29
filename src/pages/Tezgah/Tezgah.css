@@ -35,8 +35,8 @@ body.tt-govde { overflow: hidden; overscroll-behavior: none; background: #FBF5EC
 .tt-bas.iki h1 { font-size: 44px; }
 .tt-logo { justify-self: center; padding: 12px 14px; display: flex; align-items: center; gap: 12px; touch-action: none; }
 .tt-logo span { font: 800 26px var(--baslik); letter-spacing: -0.02em; white-space: nowrap; color: var(--kahve) !important; }
-.tt-logo.buyuk { gap: 16px; }
-.tt-logo.buyuk span { font-size: 38px; }
+.tt-logo.buyuk { padding: 0 20px; }
+.tt-logo.buyuk span { font-size: 92px; line-height: 1; letter-spacing: -0.04em; }
 .tt-serit { height: 84px; flex-shrink: 0; padding: 0 20px 0 20px; background: var(--kahve); display: flex; align-items: center; gap: 14px; }
 .tt-serit > span { flex: 1; min-width: 0; }
 .tt-kisi { background: transparent; color: #FFFFFF !important; padding: 0 12px; height: 60px; font: 800 28px var(--baslik); max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -70,18 +70,14 @@ body.tt-govde { overflow: hidden; overscroll-behavior: none; background: #FBF5EC
 
 /* Karşılama, bölümler, masalar */
 .tt-hos { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.tt-hos > div { flex: 1; min-height: 0; background: #FFFFFF; display: flex; flex-direction: column; align-items: center; padding: 30px 20px 14px; gap: 16px; }
-.tt-hos > div > img { flex: 1; min-height: 0; max-width: 100%; object-fit: contain; }
-.tt-hos section { flex-shrink: 0; padding: 32px 40px 38px; }
-.tt-hos h1 { font-size: 82px; line-height: 1; }
-.tt-hos p { margin: 12px 0 30px; font-size: 29px; font-weight: 600; line-height: 1.3; color: var(--kahve2) !important; }
-.tt-hos section > div { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.tt-hos > div { flex: 1; min-height: 0; background: #FFFFFF; display: flex; flex-direction: column; align-items: center; padding: 26px 20px 0; gap: 6px; }
+.tt-hos > div > img { flex: 1; min-height: 0; width: calc(100% + 40px); object-fit: cover; object-position: center top; }
+.tt-hos section { flex-shrink: 0; padding: 24px 40px 34px; }
+.tt-kok .tt-hos h1 { font-size: 60px; line-height: 1; }
+.tt-hos p { margin: 8px 0 20px; font-size: 28px; font-weight: 600; line-height: 1.3; color: var(--kahve2) !important; }
+.tt-hos section > div { display: grid; grid-template-columns: 1fr; gap: 14px; }
 .tt-hos section .tt-d { height: 116px; border-radius: 28px; font: 800 37px var(--baslik); }
-.tt-hos section .tt-d:first-child { grid-column: 1 / -1; height: 130px; font-size: 44px; }
-.tt-buyuk-katlar { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 18px; }
-.tt-buyuk-katlar .tt-d { min-height: 0; border-radius: 28px; padding: 16px 18px 20px; display: flex; flex-direction: column; align-items: center; gap: 10px; box-shadow: 0 4px 14px rgba(43, 29, 20, .07); }
-.tt-buyuk-katlar img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
-.tt-buyuk-katlar b { font: 800 37px/1 var(--baslik); letter-spacing: -0.02em; }
+.tt-hos section .tt-d:first-child { height: 130px; font-size: 44px; }
 .tt-masalar { overflow-y: auto; }
 .tt-masalar > div { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
 .tt-masa { height: 126px; border: 4px solid #FFFFFF; border-radius: 24px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 22px; }
@@ -261,3 +257,17 @@ body.tt-govde { overflow: hidden; overscroll-behavior: none; background: #FBF5EC
 .tt-sor .tt-d small { font-size: 22px; }
 .tt-yan { position: absolute; inset: 0; z-index: 80; margin: 0; display: flex; align-items: center; justify-content: center; background: var(--turuncu); font: 800 60px var(--baslik); color: #FFFFFF !important; }
 .tt-toast { position: absolute; left: 32px; right: 32px; top: 100px; z-index: 90; padding: 20px 26px; border-radius: 20px; background: var(--kahve); text-align: center; font-size: 27px; font-weight: 700; color: #FFFFFF !important; box-shadow: 0 12px 30px rgba(43, 29, 20, .35); pointer-events: none; }
+
+/* Site çerçevesi: ürün seçme ekranları (Perpa Sandviç sitesi). Hippos'un üst şeridi ve açılan pencereleri üstünde kalır. */
+.tt-site { position: fixed; left: 0; width: 100%; border: 0; z-index: 0; background: #FBF5EC; }
+.tt-kok.sitede { background: transparent; pointer-events: none; }
+.tt-kok.sitede > * { pointer-events: auto; }
+.tt-kok.sitede .tt-toast { pointer-events: none; }
+.tt-kok.sitede .tt-araclar { background: #FBF5EC; }
+.tt-yer { flex-shrink: 0; display: flex; gap: 12px; }
+.tt-yer .tt-secim.uc { flex: 1; }
+.tt-yer > .tt-d { height: 80px; white-space: nowrap; }
+.tt-cay { margin-top: 14px; }
+.tt-satir > div > div > .tt-eksik { color: #7E2212 !important; font-weight: 700; }
+.tt-h-diger b span { display: block; margin-top: 3px; font-size: 23px; font-weight: 500; color: var(--kahve2) !important; }
+.tt-h-not { margin: 0; padding: 12px 18px; border-radius: 16px; background: #F9D9CC; font-size: 26px; font-weight: 700; color: #7E2212 !important; }
