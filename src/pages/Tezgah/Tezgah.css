@@ -35,7 +35,6 @@ body.tt-govde { overflow: hidden; overscroll-behavior: none; background: #FBF5EC
 .tt-secim { flex: 1; min-width: 0; display: flex; background: var(--krem2); border-radius: 20px; padding: 5px; gap: 5px; }
 .tt-secim .tt-d { flex: 1; height: 56px; padding: 0 8px; border-radius: 15px; background: transparent; font-size: 23px; }
 .tt-secim .tt-d.on { background: var(--kahve); color: #FFFFFF !important; }
-.tt-mod { flex-shrink: 0; margin: 14px 32px 0; padding: 14px 18px; border-radius: 16px; background: #F9D9CC; font-size: 23px; font-weight: 700; color: #7E2212 !important; }
 
 /* Hazırlama */
 .tt-hazirla { flex: 1; min-height: 0; padding: 22px 32px 28px; display: flex; flex-direction: column; gap: 18px; }
@@ -102,7 +101,7 @@ body.tt-govde { overflow: hidden; overscroll-behavior: none; background: #FBF5EC
 .tt-ic b { font-size: 24px; line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
 .tt-ic small { font-size: 23px; font-weight: 700; color: var(--turuncu-k) !important; }
 .tt-ic em { position: absolute; top: 6px; right: 6px; min-width: 44px; height: 44px; padding: 0 8px; border-radius: 22px; display: flex; align-items: center; justify-content: center; background: var(--turuncu); font-size: 26px; font-weight: 700; color: #FFFFFF !important; }
-.tt-ic.secili, .tt-ic.fav { border-color: var(--turuncu); }
+.tt-ic.secili { border-color: var(--turuncu); }
 .tt-ic.arti { background: var(--krem2); border-color: var(--krem2); box-shadow: none; }
 .tt-ic.arti i { font: 800 76px/1 var(--baslik); color: var(--kahve) !important; }
 .tt-icler.buyuk { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -222,3 +221,18 @@ body.tt-govde { overflow: hidden; overscroll-behavior: none; background: #FBF5EC
 .tt-hazirla.dar .tt-f-iki > section:nth-child(n+3) { padding-top: 8px; }
 .tt-kok .tt-hazirla.dar .tt-f-iki h2 { margin-bottom: 2px; font-size: 23px; letter-spacing: -.035em; white-space: nowrap; }
 .tt-hazirla.dar .tt-f-iki .tt-sahne { margin-bottom: 4px; }
+
+/* Salon planı: Masalar sayfasındaki yerleşim */
+.tt-masalar > div.tt-salon { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.tt-kok .tt-masa.sol { border-radius: 20px 4px 4px 20px; margin-right: -4px; }
+.tt-kok .tt-masa.sag { border-radius: 4px 20px 20px 4px; margin-left: -4px; }
+
+/* Hızlı içecekleri yerinde düzenleme */
+.tt-h2-satir { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.tt-h2-satir h2 { margin: 0 !important; }
+.tt-kok .tt-h2-satir .tt-d { min-height: 0; height: 58px; padding: 0 24px; border-radius: 18px; font-size: 24px; }
+.tt-ipucu { margin: 0 0 14px; font-size: 22px; font-weight: 600; color: var(--kahve2) !important; }
+.tt-ic.tasinir { touch-action: none; cursor: grab; background: #FFFFFF; border: 4px dashed var(--turuncu); }
+.tt-ic.tasinir img, .tt-ic.tasinir svg { pointer-events: none; }
+.tt-ic.tutulan { border-style: solid; background: #F9D9CC; transform: scale(1.06); z-index: 2; box-shadow: 0 10px 26px rgba(43, 29, 20, .25); }
+.tt-cikar { position: absolute; top: -8px; right: -8px; width: 48px; height: 48px; border: 4px solid #FFFFFF; border-radius: 24px; background: var(--kahve); font: 700 30px/1 var(--baslik); color: #FFFFFF !important; display: flex; align-items: center; justify-content: center; padding: 0; }

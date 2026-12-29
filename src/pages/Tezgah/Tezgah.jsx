@@ -21,13 +21,14 @@ import { ekmekUrunuMu } from '../../web/webMenu';
 
 const TLk = (n) => `${Number(n || 0).toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ₺`;
 const bugun = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
-const SALON = [3, 4, 5, 6, 7, 8, 9, 10, 11];
+// Masalar sayfasındaki salon planı (Tables.jsx › renderSalonGrid): [masa, sütun, satır]; 10-11 ve 4-3 yapışık
+const SALON = [[9, 1, 1], [8, 3, 1], [7, 5, 1], [6, 7, 1], [5, 7, 2], [10, 3, 3, 'sol'], [11, 4, 3, 'sag'], [4, 6, 3, 'sol'], [3, 7, 3, 'sag']];
 const ALT_KAT = [1, 2, 3, 4, 5, 6];
 const masaKisa = (m) => String(m).replace('Alt Masa', 'Alt Kat');
 const SEPET = 'hippos_tezgah_sepet';
 const NO = 'hippos_tezgah_no';
 const FAVORI = 'icecek_favori';
-const EN_COK_FAVORI = 11; // "Diğer" ile iki sıra
+const EN_COK_FAVORI = 17; // "Diğer" ile üç sıra
 const ILK_FAVORI = [/^büyük çay$/, /^küçük çay$/, /^su$/, /^coca cola$/, /^cola zero$/, /^niğde gazoz/, /^çamlıca gazoz/, /^[iı]ce tea limon/, /^[iı]ce tea şeftali/, /^[iı]ce tea mango/];
 const BOS_SITE = { sepet: [], kalemler: [] };
 const oku = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
@@ -82,7 +83,8 @@ export default function Tezgah({ data, kullanici }) {
   const [no, setNo] = useState(() => { const n = oku(NO); return n?.gun === bugun() ? n.no : null; });
   const [favori, setFavori] = useState(null);
   const yerRef = useRef(null); // "Paket mi, burada mı?" bölümü: cevaplanmadan alttaki düğme oraya indirir
-  const [duzen, setDuzen] = useState(false); // hızlı içecekleri seçme
+  const [duzen, setDuzen] = useState(false); // hızlı içecekleri düzenleme: sürükle, çıkar, ekle
+  const [tutulan, setTutulan] = useState(null);
   const [gonderiyor, setGonderiyor] = useState(false);
   const [gitti, setGitti] = useState(null);
   const [konan, setKonan] = useState({});
@@ -92,13 +94,14 @@ export default function Tezgah({ data, kullanici }) {
   const toastZaman = useRef(null);
   // Ekrandaki bilgi yazısı kısa süre üstte durur, düğmelerin önüne geçmez
   const soyle = useCallback((m) => { setToast(m); clearTimeout(toastZaman.current); toastZaman.current = setTimeout(() => setToast(''), 2600); }, []);
-  const git = (e) => { setEkran(e); setDuzen(false); setSor(null); };
+  const git = (e, duzende = false) => { setEkran(e); setDuzen(duzende); setSor(null); };
 
   useEffect(() => { document.body.classList.add('tt-govde'); return () => document.body.classList.remove('tt-govde'); }, []);
   const dolu = sepet.length > 0 || site.kalemler.length > 0;
   useEffect(() => { yaz(SEPET, dolu ? { gun: bugun(), l: sepet, site, caylar, yer, masa } : null); }, [dolu, sepet, site, caylar, yer, masa]);
   useEffect(() => { mesgulAyarla('tezgah', dolu || ekran === 'hazirla'); }, [dolu, ekran]);
-  useEffect(() => { tezgahAyarOku(FAVORI).then((d) => { if (Array.isArray(d)) setFavori(d); }).catch(() => { /* ağ yoksa başlangıç seçimi */ }); }, []);
+  const sitede = ekran === 'site';
+  useEffect(() => { if (sitede || !favori) tezgahAyarOku(FAVORI).then((d) => { if (Array.isArray(d)) setFavori(d); }).catch(() => { /* ağ yoksa başlangıç seçimi */ }); }, [sitede]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const byId = useMemo(() => new Map(products.map((p) => [String(p.id), p])), [products]);
   const fotolar = useMemo(() => fotoHaritasi(products, web), [products, web?.ayarlar, web?.ol]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -293,12 +296,27 @@ export default function Tezgah({ data, kullanici }) {
   const kartUrunleri = (c) => (c.secenekler || [c]).map((x) => String(x.p.id));
   const varsayilan = ILK_FAVORI.map((re) => icecekler.find((c) => re.test(c.ad.toLocaleLowerCase('tr-TR')))).filter(Boolean).map((c) => c.key);
   const favKeyler = (favori || varsayilan).filter((k) => icecekler.some((c) => c.key === k));
-  const favDegis = (k) => {
-    const var_ = favKeyler.includes(k);
-    if (!var_ && favKeyler.length >= EN_COK_FAVORI) { soyle(`En çok ${EN_COK_FAVORI} içecek olur, önce birini çıkar`); return; }
-    const yeni = var_ ? favKeyler.filter((x) => x !== k) : [...favKeyler, k];
-    setFavori(yeni);
-    tezgahAyarYaz(FAVORI, yeni).catch(() => soyle('Kaydedilemedi'));
+  const favYaz = (yeni) => { setFavori(yeni); tezgahAyarYaz(FAVORI, yeni).catch(() => soyle('Kaydedilemedi')); };
+  // Tutulan kutu parmağın altındaki kutunun yerine geçer. Kutular DOM'da yer değiştirmez (CSS order), yoksa dokunma kopar.
+  const surukle = (e, k) => {
+    if (e.button) return;
+    e.preventDefault();
+    let l = favKeyler;
+    setTutulan(k);
+    const oynat = (h) => {
+      const hedef = document.elementFromPoint(h.clientX, h.clientY)?.closest('[data-fav]')?.dataset.fav;
+      if (!hedef || hedef === k) return;
+      const i = l.indexOf(hedef);
+      l = l.filter((x) => x !== k);
+      l.splice(i, 0, k);
+      setFavori(l);
+    };
+    const birak = () => {
+      window.removeEventListener('pointermove', oynat); window.removeEventListener('pointerup', birak); window.removeEventListener('pointercancel', birak);
+      setTutulan(null);
+      if (l !== favKeyler) favYaz(l);
+    };
+    window.addEventListener('pointermove', oynat); window.addEventListener('pointerup', birak); window.addEventListener('pointercancel', birak);
   };
   const icecekEkle = (c) => {
     const urunler = (c.secenekler || [c]).map((x) => x.p);
@@ -307,17 +325,28 @@ export default function Tezgah({ data, kullanici }) {
     else if (c.secenekler) setSor({ baslik: c.ad, secenekler: c.secenekler.map((x) => ({ ad: x.ad, bitti: bitti(x.p), is: () => satirEkle(icecekSatiri(x.p)) })) });
     else satirEkle(icecekSatiri(c.p));
   };
-  const icecekKutusu = (c) => {
+  const kutuIci = (c, tk) => {
+    const foto = c.p && fotolar.get(String(c.p.id));
+    return <><i>{c.ikon ? <Bardak ikon={c.ikon} en={0.8} /> : foto ? <img src={foto} alt="" loading="lazy" draggable={false} onError={gizle} /> : null}</i><b>{c.ad}</b><small>{tk ? 'Tükendi' : TLk((c.secenekler || [c])[0].p.fiyat)}</small></>;
+  };
+  // Düzenlerken kutular: tutup sürükle, çarpıyla çıkar
+  const duzenKutusu = (k) => {
+    const c = icecekler.find((x) => x.key === k);
+    return (
+      <div key={k} data-fav={k} className={`tt-d tt-ic tasinir ${tutulan === k ? 'tutulan' : ''}`} style={{ order: favKeyler.indexOf(k) }} onPointerDown={(e) => surukle(e, k)}>
+        {kutuIci(c)}
+        <button type="button" className="tt-cikar" aria-label={`${c.ad} çıkar`} onPointerDown={(e) => e.stopPropagation()} onClick={() => favYaz(favKeyler.filter((x) => x !== k))}>×</button>
+      </div>
+    );
+  };
+  const icecekKutusu = (c, ekleme) => {
     const ids = kartUrunleri(c);
     const n = satirlar.reduce((t, s) => t + (s.parcalar.length === 1 && ids.includes(String(s.parcalar[0].p.id)) ? s.adet : 0), 0);
     const tk = (c.secenekler || [c]).every((x) => bitti(x.p));
-    const foto = c.p && fotolar.get(String(c.p.id));
-    const fav = favKeyler.includes(c.key);
     return (
-      <Dugme key={c.key} className={`tt-ic ${n && !duzen ? 'secili' : ''} ${tk ? 'bitti' : ''} ${duzen && fav ? 'fav' : ''}`} aria-pressed={duzen ? fav : n > 0} onClick={() => (duzen ? favDegis(c.key) : icecekEkle(c))}>
-        <i>{c.ikon ? <Bardak ikon={c.ikon} en={0.8} /> : foto ? <img src={foto} alt="" loading="lazy" onError={gizle} /> : null}</i>
-        <b>{c.ad}</b><small>{tk ? 'Tükendi' : TLk((c.secenekler || [c])[0].p.fiyat)}</small>
-        {duzen ? <em>{fav ? '★' : '☆'}</em> : n > 0 && <em>{n}</em>}
+      <Dugme key={c.key} className={`tt-ic ${n && !ekleme ? 'secili' : ''} ${tk ? 'bitti' : ''}`} aria-pressed={n > 0} onClick={() => { if (ekleme) { favYaz([...favKeyler, c.key]); git('siparis', true); } else icecekEkle(c); }}>
+        {kutuIci(c, tk)}
+        {!ekleme && n > 0 && <em>{n}</em>}
       </Dugme>
     );
   };
@@ -351,8 +380,11 @@ export default function Tezgah({ data, kullanici }) {
         <div className="tt-kaydir tt-siparis">
           <div className="tt-satirlar">{satirlar.map(satirCiz)}</div>
           <section>
-            <h2>İçecek ister misiniz?</h2>
-            <div className="tt-icler kucuk">{favKeyler.map((k) => icecekKutusu(icecekler.find((c) => c.key === k)))}<Dugme className="tt-ic arti" aria-label="Bütün içecekler" onClick={() => git('icecek')}><i>+</i><b>Diğer</b></Dugme></div>
+            <div className="tt-h2-satir"><h2>İçecek ister misiniz?</h2><Dugme className={duzen ? 'tt-koyu' : 'tt-acik'} onClick={() => setDuzen(!duzen)}>{duzen ? 'Bitti' : 'Düzenle'}</Dugme></div>
+            {duzen && <p className="tt-ipucu">Yerini değiştirmek için tutup sürükle, çıkarmak için çarpıya bas.</p>}
+            {duzen
+              ? <div className="tt-icler kucuk">{[...favKeyler].sort().map(duzenKutusu)}{favKeyler.length < EN_COK_FAVORI && <Dugme className="tt-ic arti" style={{ order: 99 }} onClick={() => git('icecekSec', true)}><i>+</i><b>Ekle</b></Dugme>}</div>
+              : <div className="tt-icler kucuk">{favKeyler.map((k) => icecekKutusu(icecekler.find((c) => c.key === k)))}<Dugme className="tt-ic arti" aria-label="Bütün içecekler" onClick={() => git('icecek')}><i>+</i><b>Diğer</b></Dugme></div>}
           </section>
           <section ref={yerRef}>
             <h2>Paket mi, burada mı?</h2>
@@ -369,10 +401,16 @@ export default function Tezgah({ data, kullanici }) {
   } else if (ekran === 'icecek') {
     icerik = (
       <>
-        <div className="tt-bas"><Dugme className="tt-cizgili" onClick={() => git('siparis')}>Geri</Dugme><h1>İçecekler</h1><Dugme className={duzen ? 'tt-koyu' : 'tt-acik'} onClick={() => setDuzen(!duzen)}>{duzen ? 'Bitti' : 'Düzenle'}</Dugme></div>
-        {duzen && <p className="tt-mod">Sipariş ekranında hemen görünecek içecekleri seç.</p>}
-        <div className="tt-kaydir"><div className="tt-icler buyuk">{icecekler.map(icecekKutusu)}</div></div>
-        {!duzen && <div className="tt-alt"><Dugme className="tt-kirmizi tt-ana" onClick={() => git('siparis')}>Tamam</Dugme></div>}
+        <div className="tt-bas"><Dugme className="tt-cizgili" onClick={() => git('siparis')}>Geri</Dugme><h1>İçecekler</h1><span /></div>
+        <div className="tt-kaydir"><div className="tt-icler buyuk">{icecekler.map((c) => icecekKutusu(c))}</div></div>
+        <div className="tt-alt"><Dugme className="tt-kirmizi tt-ana" onClick={() => git('siparis')}>Tamam</Dugme></div>
+      </>
+    );
+  } else if (ekran === 'icecekSec') {
+    icerik = (
+      <>
+        <div className="tt-bas"><Dugme className="tt-cizgili" onClick={() => git('siparis', true)}>Geri</Dugme><h1>Hangisi eklensin?</h1><span /></div>
+        <div className="tt-kaydir"><div className="tt-icler buyuk">{icecekler.filter((c) => !favKeyler.includes(c.key)).map((c) => icecekKutusu(c, true))}</div></div>
       </>
     );
   } else if (ekran === 'hazirla' && gitti) {
@@ -412,10 +450,10 @@ export default function Tezgah({ data, kullanici }) {
 }
 
 function MasaSec({ secili, dolu, sec }) {
-  const kare = (ad, n) => <Dugme key={ad} aria-pressed={secili === ad} className={`tt-masa ${secili === ad ? 'secili' : ''} ${dolu(ad) ? 'dolu' : ''}`} onClick={() => sec(ad)}><b>{n}</b>{dolu(ad) ? 'Dolu' : 'Boş'}</Dugme>;
+  const kare = (ad, n, yer, cift = '') => <Dugme key={ad} style={yer} aria-pressed={secili === ad} className={`tt-masa ${cift} ${secili === ad ? 'secili' : ''} ${dolu(ad) ? 'dolu' : ''}`} onClick={() => sec(ad)}><b>{n}</b>{dolu(ad) ? 'Dolu' : 'Boş'}</Dugme>;
   return (
     <div className="tt-masalar">
-      <h3>Salon</h3><div>{SALON.map((n) => kare(`Masa ${n}`, n))}</div>
+      <h3>Salon</h3><div className="tt-salon">{SALON.map(([n, s, r, cift]) => kare(`Masa ${n}`, n, { gridColumn: s, gridRow: r }, cift))}</div>
       <h3>Alt kat</h3><div>{ALT_KAT.map((n) => kare(`Alt Masa ${n}`, n))}</div>
     </div>
   );

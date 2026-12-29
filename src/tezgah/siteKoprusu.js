@@ -9,11 +9,12 @@ const YEREL = import.meta.env.DEV && import.meta.env.VITE_TABLET_SITE;
 export const SITE_KOK = YEREL || FOTO_SITE;
 export const SITE_ADRES = `${SITE_KOK}/?tablet=1`;
 
-// Satış ekranındaki ürün sırası: menü sırası, aynıysa ad (DirectSale ile aynı kural). { ürün no: sıra }
+// Satış ekranındaki yeri: menü sırası, aynıysa ad (DirectSale ile aynı kural). { ürün no: kendi alt kategorisinde kaçıncı kutu }
 export function hipposSira(products) {
   const l = products.filter((p) => (p.kategori === 'SOĞUK SANDVİÇ' || p.kategori === 'KAHVALTI') && p.durum !== 'PASIF')
     .sort((a, b) => (a.menuSirasi ?? 50) - (b.menuSirasi ?? 50) || String(a.ad).localeCompare(String(b.ad), 'tr'));
-  return Object.fromEntries(l.map((p, i) => [p.id, i]));
+  const say = {};
+  return Object.fromEntries(l.map((p) => { const a = `${p.kategori}|${p.altKategori}`; say[a] = (say[a] ?? -1) + 1; return [p.id, say[a]]; }));
 }
 
 // Sitede basılı tutulan şey → kasadaki ürün. Bulunamazsa null (hazır sandviçler: tek ürün değil).
