@@ -5,7 +5,8 @@ import { olYukle } from './olVeri';
 import { urunBul, yaziRengi } from './olRenk';
 import { useSvgIcon } from '../../components/ProductButton';
 import { resolveButtonStyle } from '../../constants/themeDefaults';
-import { BUFE_AD, EKMEKLER, boyAd, bufeKalemi, ekstraKalemi, icecekKalemi, menuKalemi, menuListesi, menuSorulari, platformP, siparisNoBul, yatan } from './olSatis';
+import { YEMEK_KARTLARI } from '../../constants/yemekKartlari';
+import { BUFE_AD, EKMEKLER, boyAd, bufeKalemi, ekstraKalemi, icecekKalemi, menuKalemi, menuListesi, menuSorulari, odemeBul, platformP, siparisNoBul, yatan } from './olSatis';
 
 const TL0 = (n) => `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(Number(n) || 0)} ₺`;
 const SEKMELER = [
@@ -54,8 +55,8 @@ function Ikili({ secenekler, deger, onSec }) {
   );
 }
 
-// Tek pencere: ekmek seçimi, alternatif ekmek, müşteri seçimli sorular, müşteri notu, sipariş no — hepsi alt alta.
-function SiparisPopup({ popup, ilkSiparisNo, onKapat, onEkle }) {
+// Tek pencere: ekmek seçimi, alternatif ekmek, müşteri seçimli sorular, müşteri notu, sipariş no, ödeme yöntemi — hepsi alt alta.
+function SiparisPopup({ popup, ilkSiparisNo, ilkOdeme, onKapat, onEkle }) {
   const { boy, menu } = popup;
   const sorular = useMemo(() => (menu ? menuSorulari(menu.h) : []), [menu]);
   const [ekmek, setEkmek] = useState(null);
@@ -63,13 +64,20 @@ function SiparisPopup({ popup, ilkSiparisNo, onKapat, onEkle }) {
   const [secimler, setSecimler] = useState({});
   const [not, setNot] = useState('');
   const [siparisNo, setSiparisNo] = useState(ilkSiparisNo || '');
+  // Ödeme yöntemi: aynı siparişin önceki sandviçinde seçildiyse hazır gelir
+  const [odemeTur, setOdemeTur] = useState(ilkOdeme?.tur || null);
+  const [marka, setMarka] = useState(ilkOdeme?.marka || null);
   const [uyari, setUyari] = useState('');
-  const hazir = ekmek !== null && altEkmek !== null && sorular.every((q) => secimler[q.index]);
+  const odemeTamam = odemeTur === 'kart' || (odemeTur === 'yemek' && !!marka);
+  const secimTamam = ekmek !== null && altEkmek !== null && sorular.every((q) => secimler[q.index]);
+  const hazir = secimTamam && odemeTamam;
+  const odeme = odemeTur === 'yemek' ? { tur: 'yemek', marka } : { tur: 'kart' };
 
-  async function yapistir() {
+  async function yapistir(yaz) {
+    setUyari('');
     try {
       const metin = await navigator.clipboard.readText();
-      if (metin && metin.trim()) setNot((n) => (n ? `${n} ${metin.trim()}` : metin.trim()));
+      if (metin && metin.trim()) yaz(metin.trim());
       else setUyari('Panoda metin yok');
     } catch {
       setUyari('Panoya erişilemedi');
@@ -112,7 +120,7 @@ function SiparisPopup({ popup, ilkSiparisNo, onKapat, onEkle }) {
           <div className="os-not">
             <textarea rows={3} placeholder="Müşterinin notu varsa buraya yaz ya da yapıştır" value={not} onChange={(e) => setNot(e.target.value)} />
             <div className="os-not-dugmeler">
-              <button type="button" onClick={yapistir}><ClipboardPaste size={16} /> Yapıştır</button>
+              <button type="button" onClick={() => yapistir((m) => setNot((n) => (n ? `${n} ${m}` : m)))}><ClipboardPaste size={16} /> Yapıştır</button>
               <button type="button" className="sil" onClick={() => setNot('')}><Trash2 size={16} /> Sil</button>
             </div>
           </div>
@@ -120,14 +128,34 @@ function SiparisPopup({ popup, ilkSiparisNo, onKapat, onEkle }) {
 
         <div className="os-alan">
           <span className="os-etiket">Sipariş no (isteğe bağlı)</span>
-          <input className="os-sipno" inputMode="text" placeholder="Platformdaki sipariş numarası" value={siparisNo} onChange={(e) => setSiparisNo(e.target.value)} />
+          <div className="os-not os-sipno-satir">
+            <input className="os-sipno" inputMode="text" placeholder="Platformdaki sipariş numarası" value={siparisNo} onChange={(e) => setSiparisNo(e.target.value)} />
+            <div className="os-not-dugmeler">
+              <button type="button" onClick={() => yapistir((m) => setSiparisNo(m.replace(/\s+/g, ' ')))}><ClipboardPaste size={16} /> Yapıştır</button>
+              <button type="button" className="sil" onClick={() => setSiparisNo('')}><Trash2 size={16} /> Sil</button>
+            </div>
+          </div>
+        </div>
+
+        <div className="os-alan">
+          <span className="os-etiket">Ödeme yöntemi</span>
+          <Ikili secenekler={[['kart', 'Kredi Kartı'], ['yemek', 'Yemek Kartı']]} deger={odemeTur} onSec={setOdemeTur} />
+          {odemeTur === 'yemek' && (
+            <div className="os-ikili os-yemek-kartlari">
+              {YEMEK_KARTLARI.map((m) => (
+                <button key={m} type="button" className={marka === m ? 'on' : ''} onClick={() => setMarka(m)}>
+                  {marka === m && <Check size={18} />} {m}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {uyari && <p className="os-uyari">{uyari}</p>}
         <div className="os-popup-alt">
           <span className="os-popup-fiyat">{menu ? TL0(menu.fiyat) : ''}</span>
-          <button className="os-ekle" disabled={!hazir} onClick={() => onEkle({ ekmek, altEkmek, secimler, not, siparisNo })}>
-            {hazir ? 'Ekle' : 'Ekmek ve seçimleri işaretle'}
+          <button className="os-ekle" disabled={!hazir} onClick={() => onEkle({ ekmek, altEkmek, secimler, not, siparisNo, odeme })}>
+            {hazir ? 'Ekle' : !secimTamam ? 'Ekmek ve seçimleri işaretle' : odemeTur === 'yemek' ? 'Hangi yemek kartı? Seç' : 'Ödeme yöntemini seç'}
           </button>
         </div>
       </div>
@@ -246,11 +274,11 @@ export default function OnlineSatis({ data, draftItems, onEkle, onSiparisNo, bil
     return m;
   }, [draftItems]);
 
-  function popupEkle({ ekmek, altEkmek, secimler, not, siparisNo: no }) {
+  function popupEkle({ ekmek, altEkmek, secimler, not, siparisNo: no, odeme }) {
     const p = pp;
     const kalem = popup.menu
-      ? menuKalemi({ menu: popup.menu, p, ekmek, altEkmek, secimler, not, siparisNo: no })
-      : bufeKalemi({ boy: popup.boy, p, ekmek, altEkmek, not, siparisNo: no });
+      ? menuKalemi({ menu: popup.menu, p, ekmek, altEkmek, secimler, not, siparisNo: no, odeme })
+      : bufeKalemi({ boy: popup.boy, p, ekmek, altEkmek, not, siparisNo: no, odeme });
     onEkle([kalem]);
     if (no && no.trim()) onSiparisNo(no.trim());
     if (!popup.menu) {
@@ -395,7 +423,7 @@ export default function OnlineSatis({ data, draftItems, onEkle, onSiparisNo, bil
         </div>
       )}
 
-      {popup && veri && <SiparisPopup popup={popup} ilkSiparisNo={siparisNo} onKapat={() => setPopup(null)} onEkle={popupEkle} />}
+      {popup && veri && <SiparisPopup popup={popup} ilkSiparisNo={siparisNo} ilkOdeme={odemeBul(draftItems)} onKapat={() => setPopup(null)} onEkle={popupEkle} />}
     </div>
   );
 }

@@ -30,7 +30,7 @@ import useMusteriOzet from '../../web/musteriOzet';
 import { mesgulAyarla } from '../../services/surum';
 import { odemeAcBekliyor, odemeAcBitir } from '../../tezgah/odemeAc';
 import { OTO_YAZDIR_OLAY, yazdirAl } from '../../web/otoYazdir';
-import { ONLINE_KATEGORI, ONLINE_ETIKET, kurus, netDagit, notaSiparisNoEkle, onlineFiyatla, onlineOzet, siparisNoBul, yemekKartiOzet, musteriTutariKalem } from '../OnlineSiparis/olSatis';
+import { ONLINE_KATEGORI, ONLINE_ETIKET, kurus, netDagit, notaSiparisNoEkle, onlineFiyatla, onlineOzet, odemeYemekMarkasi, siparisNoBul, yemekKartiOzet, musteriTutariKalem } from '../OnlineSiparis/olSatis';
 import { YEMEK_KARTLARI } from '../../constants/yemekKartlari';
 import usePlatformLogolari from '../../hooks/usePlatformLogolari';
 
@@ -741,7 +741,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   const [cariSearch, setCariSearch] = useState('');
   const [cariYeniForm, setCariYeniForm] = useState(null); // { ad, telefon, adres }
   const [cariConfirm, setCariConfirm] = useState(null); // { cari }
-  const [tutarTeyit, setTutarTeyit] = useState(null); // { cari } — online siparişte cariye göndermeden önce platform tutarı teyidi
+  const [tutarTeyit, setTutarTeyit] = useState(null); // { cari, yk } — online siparişte cariye göndermeden önce platform tutarı teyidi
   const [onOdemeKalan, setOnOdemeKalan] = useState(null); // { tutar, cariId, ... }
   const [kalanCariOnay, setKalanCariOnay] = useState(null); // kalan tutar cariye yazılmadan önce onay: seçilen cari
   const [cariPickerMod, setCariPickerMod] = useState('normal'); // 'normal' | 'onOdemeKalan'
@@ -927,7 +927,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
     if (!cariConfirm) return;
     // Online siparişte önce platformdaki tutarla son bir teyit
     if (onlineOdeme.adet > 0) {
-      setTutarTeyit({ cari: cariConfirm.cari });
+      setTutarTeyit({ cari: cariConfirm.cari, yk: odemeYemekMarkasi(currentOrder) });
       setCariConfirm(null);
       return;
     }
@@ -952,7 +952,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
     const totalPayHam2 = toClose.reduce((s, i) => s + i.fiyat, 0);
     const totalPay2 = cariIskonto2 > 0 ? Math.round(totalPayHam2 * (1 - cariIskonto2 / 100)) : totalPayHam2;
     const iskontoSatir = cariIskonto2 > 0 ? `\n🏷️ %${cariIskonto2} İskonto: -${TL(Math.round(totalPayHam2 * cariIskonto2 / 100))}` : '';
-    handlePayToCari(cari.id);
+    handlePayToCari(cari.id, odemeYemekMarkasi(currentOrder));
     const simdi = new Date();
     const tarihSaat = `${simdi.toLocaleDateString('tr-TR')} · ${simdi.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`;
      const oncekiBakiye = getCariBakiye(cari.id);
@@ -990,7 +990,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
     const totalPayHam3 = toClose.reduce((s, i) => s + i.fiyat, 0);
     const totalPay3 = cariIskonto3 > 0 ? Math.round(totalPayHam3 * (1 - cariIskonto3 / 100)) : totalPayHam3;
     const iskontoSatir3 = cariIskonto3 > 0 ? `\n🏷️ %${cariIskonto3} İskonto: -${TL(Math.round(totalPayHam3 * cariIskonto3 / 100))}` : '';
-    handlePayToCari(cari.id);
+    handlePayToCari(cari.id, odemeYemekMarkasi(currentOrder));
     const simdi2 = new Date();
     const tarihSaat2 = `${simdi2.toLocaleDateString('tr-TR')} · ${simdi2.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`;
     const oncekiBakiye2 = getCariBakiye(cari.id);
@@ -2092,7 +2092,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                 <button
                   className="os-platform-cari"
                   style={{ '--pl-bg': onlineOdeme.platform.renk || '#444', '--pl-fg': onlineOdeme.platform.yazi || '#fff' }}
-                  onClick={() => setTutarTeyit({ cari: onlinePlatformCari })}
+                  onClick={() => setTutarTeyit({ cari: onlinePlatformCari, yk: odemeYemekMarkasi(currentOrder) })}
                 >
                   <span>{platformLogolari[onlineOdeme.platform.anahtar] && <img className="os-pl-logo" src={platformLogolari[onlineOdeme.platform.anahtar]} alt="" />}{onlineOdeme.platform.ad} carisine yaz</span>
                   <small>Cariye ve Günsonu'na hesabına yatacak <b>{TL(onlineOdeme.net)}</b> yazılır</small>

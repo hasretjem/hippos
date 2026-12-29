@@ -88,7 +88,7 @@ function online(p, alanlar) {
   return { netOran: netOran(p), oran: oranlar(p), ind: Number(p.indirim) || 0, platform: p.platform || null, ...alanlar };
 }
 
-export function menuKalemi({ menu, p, ekmek, altEkmek, secimler, not, siparisNo }) {
+export function menuKalemi({ menu, p, ekmek, altEkmek, secimler, not, siparisNo, odeme }) {
   const sorular = menuSorulari(menu.h);
   return {
     id: yeniId(),
@@ -106,6 +106,7 @@ export function menuKalemi({ menu, p, ekmek, altEkmek, secimler, not, siparisNo 
       altEkmek: !!altEkmek,
       not: (not || '').trim(),
       siparisNo: (siparisNo || '').trim(),
+      odeme: odeme || null,
       liste: menu.liste,
       secim: sorular.map((q) => (q.secenekler.find((o) => o.id === Number(secimler?.[q.index])) || q.secenekler[0]).ad).join(', '),
       kalemler: fisKalemleri(menu.h, secimler),
@@ -113,7 +114,7 @@ export function menuKalemi({ menu, p, ekmek, altEkmek, secimler, not, siparisNo 
   };
 }
 
-export function bufeKalemi({ boy, p, ekmek, altEkmek, not, siparisNo }) {
+export function bufeKalemi({ boy, p, ekmek, altEkmek, not, siparisNo, odeme }) {
   const liste = boy === 'buyuk' ? p.ekmek_fiyat_buyuk : p.ekmek_fiyat_kucuk;
   return {
     id: yeniId(),
@@ -124,7 +125,7 @@ export function bufeKalemi({ boy, p, ekmek, altEkmek, not, siparisNo }) {
     altKategori: 'Menüler',
     selected: false,
     note: false,
-    online: online(p, { tur: 'bufe', boy, ekmek, altEkmek: !!altEkmek, not: (not || '').trim(), siparisNo: (siparisNo || '').trim(), liste: Number(liste), kalemler: [] }),
+    online: online(p, { tur: 'bufe', boy, ekmek, altEkmek: !!altEkmek, not: (not || '').trim(), siparisNo: (siparisNo || '').trim(), odeme: odeme || null, liste: Number(liste), kalemler: [] }),
   };
 }
 
@@ -175,6 +176,20 @@ export function siparisNoBul(items) {
   }
   return '';
 }
+
+// Müşterinin platformda nasıl ödediği (en son seçilen): { tur: 'kart' } ya da { tur: 'yemek', marka: 'Edenred' }; sorulmadıysa null
+export function odemeBul(items) {
+  for (let i = (items || []).length - 1; i >= 0; i -= 1) {
+    const o = items[i]?.online?.odeme;
+    if (o?.tur) return o;
+  }
+  return null;
+}
+// Yemek kartıyla ödendiyse markası, değilse null
+export const odemeYemekMarkasi = (items) => {
+  const o = odemeBul(items);
+  return o?.tur === 'yemek' && o.marka ? o.marka : null;
+};
 
 // Masa notuna sipariş no ekler (zaten varsa dokunmaz).
 export function notaSiparisNoEkle(not, siparisNo) {
