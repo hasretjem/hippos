@@ -1256,6 +1256,8 @@
 .cr-po-satir.fatura { grid-template-columns: 20px 1fr auto; }
 .cr-po-tahmini { font-size: 12px; font-weight: 700; margin: 2px 0 6px; color: var(--ink-muted) !important; }
 .cr-po-tahmini.gecti { color: #c0392b !important; }
+.cr-po-borc { font-size: 12.5px; margin: 2px 0 6px; padding: 6px 8px; border-radius: 6px; background: #fff3e0 !important; color: #8a4b00 !important; }
+.cr-po-borc b { color: #8a4b00 !important; }
 .cr-po-ozet { background: var(--panel-2); border: 1px solid var(--border-soft); border-radius: var(--r-card); padding: 9px 12px; margin-bottom: 10px; font-size: 13px; line-height: 1.5; color: var(--ink) !important; }
 .cr-po-ozet b { color: var(--ink) !important; }
 .cr-po-duzelt { width: 100%; margin-top: 8px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: var(--r-btn); border: 1px dashed #E94F37; background: #fff5f3; font-size: 12.5px; font-weight: 700; color: #E94F37 !important; cursor: pointer; }
@@ -1298,3 +1300,11 @@
 /* Satış ekranındaki web müşteri kutusundan "Cari" ile gelindiyse: siparişe geri dönüş */
 .cr-siparise-don { display: flex; align-items: center; justify-content: center; width: 100%; height: 48px; margin: 0 0 10px; border: none; border-radius: 12px; background: #E94F37; color: #FFFFFF !important; font-size: 17px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
 .cr-siparise-don:active { transform: scale(0.98); }
+
+.cr-pa-logo { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; font-size: 13px; color: #393e41 !important; }
+.cr-pa-logo img { height: 32px; width: auto; max-width: 96px; border-radius: 6px; background: #fff; border: 1px solid #e3e0d8; padding: 2px; }
+.cr-pa-logo em { color: #8a8d84 !important; }
+.cr-pa-logo-sec { cursor: pointer; font-weight: 700; color: #E94F37 !important; }
+.cr-pa-logo-sil { border: 0; background: none !important; color: #8a8d84 !important; cursor: pointer; font-size: 12.5px; }
+.cr-pa-donem { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px 22px; font-size: 13px; color: #393e41 !important; }
+.cr-pa-donem label { color: #393e41 !important; }

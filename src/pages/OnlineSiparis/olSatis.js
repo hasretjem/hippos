@@ -1,6 +1,6 @@
 // Satış ekranındaki "Online sipariş" kategorisi: sipariş kalemi üretimi, mutfak fişi yapısı ve yatacak tutar hesabı.
 // Saf fonksiyonlar — ekrandan bağımsız, test edilebilir.
-import { boyHesap, kurus, netOran, oranlar, yatanTutar } from './olHesap';
+import { boyHesap, kurus, netOran, oranlar, yatanDetay, yatanTutar } from './olHesap';
 import { yeniKalemId } from '../../utils/kalemId';
 
 export { kurus };
@@ -275,6 +275,27 @@ export function onlineOzet(items) {
   const platform = online.find((i) => i.online.platform)?.online.platform || null;
   return { adet: online.length, musteri, ara, net, platform };
 }
+
+// Müşteri platformda YEMEK KARTIYLA ödediyse: parayı platform değil yemek kartı şirketi öder (müşteri tutarının tamamı),
+// platform ise komisyonunu (iletim + dağıtım + KDV, stopaj yok) bizden alacak yazar.
+export function yemekKartiOzet(items) {
+  const online = (items || []).filter((i) => i.online && !i.note);
+  const musteri = kurus(online.reduce((t, i) => t + musteriTutari(i), 0));
+  if (!online.length) return { musteri: 0, borc: 0, net: 0, paylar: new Map() };
+  const d = yatanDetay(musteri, kalemOrani(online));
+  const borc = kurus(d.komisyon + d.vale + d.kdv);
+  const net = kurus(musteri - borc);
+  // Satış günlüğü için net tutar kalemlere müşteri tutarı oranında paylaştırılır (kuruş farkı son kaleme)
+  const paylar = new Map();
+  let kalan = net;
+  online.forEach((i, k) => {
+    const pay = k === online.length - 1 ? kurus(kalan) : kurus(musteri > 0 ? (musteriTutari(i) / musteri) * net : 0);
+    paylar.set(i.id, pay);
+    kalan = kurus(kalan - pay);
+  });
+  return { musteri, borc, net, paylar };
+}
+export const musteriTutariKalem = musteriTutari;
 
 // Yatacak tutarı kalemlere paylaştırır (cari hareketi / satış günlüğü için); toplamı onlineOzet().net ile birebir aynı.
 export function netDagit(items) {

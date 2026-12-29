@@ -162,7 +162,7 @@ function rowToDuzeltme(r) {
   };
 }
 function rowToHareket(r) {
-  return { id: r.id, cariId: r.cari_id, ts: Number(r.ts), urunler: r.urunler || [], toplam: Number(r.toplam), mutfakNotu: r.mutfak_notu || '', personelAd: r.personel_ad || null };
+  return { id: r.id, cariId: r.cari_id, ts: Number(r.ts), urunler: r.urunler || [], toplam: Number(r.toplam), mutfakNotu: r.mutfak_notu || '', personelAd: r.personel_ad || null, yemekKarti: r.yemek_karti || null };
 }
 function rowToOdeme(r) {
   return { id: r.id, cariId: r.cari_id, ts: Number(r.ts), tutar: Number(r.tutar), tur: r.tur, kaynak: r.kaynak || 'hareket' };
@@ -182,6 +182,8 @@ function rowToFatura(r) {
     // Faturalandırınca silinen hareket/ödemelerin kopyası. Eski faturalarda null (kayıt yok).
     hareketlerSnapshot: Array.isArray(r.hareketler_snapshot) ? r.hareketler_snapshot : null,
     odemelerSnapshot: Array.isArray(r.odemeler_snapshot) ? r.odemeler_snapshot : null,
+    // Platform ödeme bildirimi: { gelmedi: 'YYYY-MM-DD' } — "Gelmedi" dendiyse bildirim çözülene kadar durur
+    kontrol: r.kontrol || null,
   };
 }
 function rowToGecmis(r) {
@@ -1254,6 +1256,9 @@ export default function useHipposData(scope = 'full') {
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'cari_faturalar' }, (payload) => {
           setCariFaturalar((prev) => (prev.some((f) => f.id === payload.new.id) ? prev : [...prev, rowToFatura(payload.new)]));
         })
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'cari_faturalar' }, (payload) => {
+          setCariFaturalar((prev) => prev.map((f) => (f.id === payload.new.id ? rowToFatura(payload.new) : f)));
+        })
         .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'cari_faturalar' }, (payload) => {
           setCariFaturalar((prev) => prev.filter((f) => f.id !== payload.old.id));
         });
@@ -2163,13 +2168,14 @@ export default function useHipposData(scope = 'full') {
       .then(({ error }) => { if (error) console.error('personel silinemedi:', error.message); });
   }
 
-  function addCariHareket(cariId, { urunler, toplam, mutfakNotu, personelAd }) {
+  // yemekKarti: online siparişte müşteri yemek kartıyla ödediyse { marka, brut, komisyon } — cariye yalnız komisyon (eksi) yazılır
+  function addCariHareket(cariId, { urunler, toplam, mutfakNotu, personelAd, yemekKarti = null }) {
     const id = Date.now() + Math.floor(Math.random() * 1000);
     const ts = Date.now();
-    setCariHareketler((prev) => [...prev, { id, cariId, ts, urunler, toplam, mutfakNotu: mutfakNotu || '', personelAd: personelAd || null }]);
+    setCariHareketler((prev) => [...prev, { id, cariId, ts, urunler, toplam, mutfakNotu: mutfakNotu || '', personelAd: personelAd || null, yemekKarti }]);
     supabase
       .from('cari_hareketler')
-      .insert({ id, cari_id: cariId, ts, urunler, toplam, mutfak_notu: mutfakNotu || '', personel_ad: personelAd || null })
+      .insert({ id, cari_id: cariId, ts, urunler, toplam, mutfak_notu: mutfakNotu || '', personel_ad: personelAd || null, yemek_karti: yemekKarti })
       .then(({ error }) => { if (error) console.error('cari hareketi kaydedilemedi:', error.message); });
     return id;
   }
@@ -2239,7 +2245,7 @@ export default function useHipposData(scope = 'full') {
 
     if (hareketler.length > 0) {
       const { error } = await supabase.from('cari_hareketler').upsert(
-        hareketler.map((h) => ({ id: h.id, cari_id: fatura.cariId, ts: h.ts, urunler: h.urunler || [], toplam: h.toplam, mutfak_notu: h.mutfakNotu || '', personel_ad: h.personelAd || null })),
+        hareketler.map((h) => ({ id: h.id, cari_id: fatura.cariId, ts: h.ts, urunler: h.urunler || [], toplam: h.toplam, mutfak_notu: h.mutfakNotu || '', personel_ad: h.personelAd || null, yemek_karti: h.yemekKarti || null })),
         { onConflict: 'id' }
       );
       if (error) return { ok: false, mesaj: 'Hareketler geri yazılamadı, fatura silinmedi: ' + error.message };
@@ -2254,7 +2260,7 @@ export default function useHipposData(scope = 'full') {
     // Veritabanına yazıldı — ekranı da aynı anda güncelle (aynı id varsa tekrar eklenmez)
     setCariHareketler((prev) => {
       const ids = new Set(prev.map((h) => h.id));
-      return [...prev, ...hareketler.filter((h) => !ids.has(h.id)).map((h) => ({ id: h.id, cariId: fatura.cariId, ts: h.ts, urunler: h.urunler || [], toplam: Number(h.toplam), mutfakNotu: h.mutfakNotu || '', personelAd: h.personelAd || null }))];
+      return [...prev, ...hareketler.filter((h) => !ids.has(h.id)).map((h) => ({ id: h.id, cariId: fatura.cariId, ts: h.ts, urunler: h.urunler || [], toplam: Number(h.toplam), mutfakNotu: h.mutfakNotu || '', personelAd: h.personelAd || null, yemekKarti: h.yemekKarti || null }))];
     });
     setCariOdemeler((prev) => {
       const ids = new Set(prev.map((o) => o.id));
@@ -2316,6 +2322,26 @@ export default function useHipposData(scope = 'full') {
       archiveCari(fatura.cariId, Math.max(0, fatura.tutar - (fatura.tahsilatTutar || 0)), eklenenOdeme);
     }
     return { ok: true };
+  }
+
+  // Platform borç faturası (eksi tutar, ör. yemek kartı komisyonu): platforma ödendi ya da hakedişten düşüldü → kapatılır.
+  // Eksi faturalar Muhasebe2'ye hiç yazılmadığı için orada silinecek bir şey yok.
+  async function platformBorcKapat(faturaId) {
+    const fatura = cariFaturalar.find((f) => f.id === faturaId);
+    if (!fatura) return { ok: false, mesaj: 'Fatura bulunamadı' };
+    if (!(fatura.tutar < 0)) return { ok: false, mesaj: 'Bu fatura borç faturası değil' };
+    const { error } = await supabase.from('cari_faturalar').delete().eq('id', faturaId);
+    if (error) return { ok: false, mesaj: 'Kapatılamadı: ' + error.message };
+    setCariFaturalar((prev) => prev.filter((f) => f.id !== faturaId));
+    return { ok: true };
+  }
+
+  // Platform ödeme bildirimi: "Gelmedi" → bildirim çözülene kadar durur, kontrol günü yazılır
+  async function faturaKontrolYaz(faturaId, kontrol) {
+    setCariFaturalar((prev) => prev.map((f) => (f.id === faturaId ? { ...f, kontrol } : f)));
+    const { error } = await supabase.from('cari_faturalar').update({ kontrol }).eq('id', faturaId);
+    if (error) console.error('fatura kontrolü kaydedilemedi:', error.message);
+    return !error;
   }
 
   // Tahsilat alınmamış faturanın tutarını düzeltir (ör. platform reklam kesintisi): Muhasebe2'deki müşteri faturası silinip yeni tutarla yeniden yazılır.
@@ -2872,6 +2898,8 @@ export default function useHipposData(scope = 'full') {
     addCariPersonel,
     deleteCariPersonel,
     addCariFatura,
+    platformBorcKapat,
+    faturaKontrolYaz,
     geriAlFatura,
     futuraTamOde,
     futuraKismiOde,

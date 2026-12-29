@@ -31,8 +31,33 @@ function formdan(pl) {
     renk: pl?.renk || '#444444',
     yazi: pl?.yazi || '#ffffff',
     otoFatura: otoFaturaAcik(pl),
+    donem: pl?.donem || (pl?.anahtar === 'yemeksepeti' ? 'ys' : 'haftalik'),
+    logo: pl?.logo || '',
     ...Object.fromEntries(ALANLAR.map(([k]) => [k, yuzdeYaz(pl?.[k])])),
   };
+}
+
+// Logo küçük bir resim olarak platform ayarında saklanır (en uzun kenar 128 px, PNG)
+function logoKucult(dosya) {
+  return new Promise((coz) => {
+    if (!dosya) { coz(null); return; }
+    const okuyucu = new FileReader();
+    okuyucu.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const olcek = Math.min(1, 128 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * olcek));
+        c.height = Math.max(1, Math.round(img.height * olcek));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        coz(c.toDataURL('image/png'));
+      };
+      img.onerror = () => coz(null);
+      img.src = okuyucu.result;
+    };
+    okuyucu.onerror = () => coz(null);
+    okuyucu.readAsDataURL(dosya);
+  });
 }
 
 export default function PlatformAyarlari({ cari, platform, tumPlatformlar, onDegisti }) {
@@ -66,6 +91,8 @@ export default function PlatformAyarlari({ cari, platform, tumPlatformlar, onDeg
         renk: f.renk,
         yazi: f.yazi,
         otoFatura: !!f.otoFatura,
+        donem: f.donem,
+        logo: f.logo || null,
         ...Object.fromEntries(ALANLAR.map(([k]) => [k, sayi(f[k]) / 100])),
       };
       await platformKaydet(cari.id, yeni);
@@ -91,7 +118,7 @@ export default function PlatformAyarlari({ cari, platform, tumPlatformlar, onDeg
       <div className="cr-pa-kutu">
         <label className="cr-pa-anahtar">
           <input type="checkbox" checked={false} onChange={() => setAcik(true)} />
-          <span>Bu cari bir online platform (Yemeksepeti, Uber Eats, Getir…)</span>
+          <span>Bu cari bir online platform (Yemeksepeti, Trendyol Go, Migros Yemek…)</span>
         </label>
       </div>
     );
@@ -120,10 +147,25 @@ export default function PlatformAyarlari({ cari, platform, tumPlatformlar, onDeg
       <div className="cr-pa-ozet">
         Toplam kesinti <b>%{String(kesinti).replace('.', ',')}</b> · müşterinin ödediği 100 ₺'den hesabına yatan <b>{TL(ornek.yatan)}</b>
       </div>
+      <div className="cr-pa-logo">
+        <span>Logo</span>
+        {f.logo ? <img src={f.logo} alt="" /> : <em>yok</em>}
+        <label className="cr-pa-logo-sec">
+          {f.logo ? 'Değiştir' : 'Logo yükle'}
+          <input type="file" accept="image/*" hidden onChange={async (e) => { const d = await logoKucult(e.target.files?.[0]); e.target.value = ''; if (d) { setF({ ...f, logo: d }); setDurum(''); } }} />
+        </label>
+        {f.logo && <button type="button" className="cr-pa-logo-sil" onClick={() => { setF({ ...f, logo: '' }); setDurum(''); }}>Kaldır</button>}
+      </div>
       <label className="cr-pa-anahtar">
         <input type="checkbox" checked={!!f.otoFatura} onChange={(e) => { setF({ ...f, otoFatura: e.target.checked }); setDurum(''); }} />
-        <span>Otomatik dönem faturası (Pzt–Paz haftalık, ayın 15'inde ve sonunda bölünür; tahmini ödeme dönem bitişi + 2 gün)</span>
+        <span>Otomatik dönem faturası (saat başı kendiliğinden kesilir)</span>
       </label>
+      {f.otoFatura && (
+        <div className="cr-pa-donem">
+          <label><input type="radio" name={`donem-${cari.id}`} checked={f.donem === 'ys'} onChange={() => { setF({ ...f, donem: 'ys' }); setDurum(''); }} /> Ayın 1–7, 8–14, 15–21, 22–28, 29–sonu · ödeme sonraki Perşembe (Yemeksepeti)</label>
+          <label><input type="radio" name={`donem-${cari.id}`} checked={f.donem === 'haftalik'} onChange={() => { setF({ ...f, donem: 'haftalik' }); setDurum(''); }} /> Pazartesi–Pazar · ödeme ertesi Pazartesi (Trendyol Go)</label>
+        </div>
+      )}
       <div className="cr-pa-butonlar">
         <button className="cr-pa-kaydet" disabled={durum === 'kaydediliyor'} onClick={kaydet}>
           {durum === 'kaydediliyor' ? 'Kaydediliyor…' : 'Platform Ayarlarını Kaydet'}

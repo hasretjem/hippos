@@ -488,3 +488,6 @@
 .gs-hedef-kaydet { background: #e94f37; color: #fff !important; border-color: #e94f37; }
 .gs-hedef-vazgec { background: #fff; color: #1f2326 !important; }
 .gs-hedef-kaydet:disabled, .gs-hedef-vazgec:disabled { opacity: 0.5; cursor: default; }
+
+/* Online siparişlerden gelen yemek kartı tutarı — otomatik, elle değişmez */
+.gs-yemek-row input.gs-yemek-online { background: #f3f1ec !important; color: #393e41 !important; font-weight: 700; cursor: default; }

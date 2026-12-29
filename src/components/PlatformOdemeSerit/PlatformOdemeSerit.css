@@ -1,0 +1,32 @@
+/* Masalar › genel bildirimler: platform ödemeleri */
+.po-serit { margin: 0 0 14px; padding: 12px 14px 14px; border-radius: 18px; background: #FFF8E6 !important; border: 2px solid #F0D58A; }
+.po-baslik { display: flex; align-items: center; gap: 8px; font: 800 18px 'Inter', sans-serif; color: #B5321E !important; margin-bottom: 10px; }
+.po-baslik svg { color: #B5321E !important; }
+.po-sayi { background: #B5321E !important; color: #fff !important; border-radius: 999px; padding: 1px 9px; font-size: 14px; }
+.po-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.po-kart { background: #fff !important; border-radius: 14px; padding: 10px 12px; border-left: 6px solid var(--pl-bg); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.po-kart-ust { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.po-platform { display: inline-flex; align-items: center; gap: 6px; background: var(--pl-bg) !important; color: var(--pl-fg) !important; font-weight: 800; font-size: 13.5px; padding: 3px 9px; border-radius: 8px; }
+.po-platform img { height: 18px; width: auto; max-width: 48px; border-radius: 4px; background: #fff; padding: 1px; }
+.po-donem { font-size: 13px; font-weight: 700; color: #4A5054 !important; }
+.po-tutar { font: 800 22px 'Inter', sans-serif; margin: 6px 0 2px; color: #1F2326 !important; }
+.po-tutar.borc { color: #A04000 !important; }
+.po-not { font-size: 13px; color: #4A5054 !important; line-height: 1.35; }
+.po-gelmedi { display: flex; align-items: center; gap: 4px; margin-top: 3px; font-weight: 700; color: #B5321E !important; }
+.po-gelmedi svg { color: #B5321E !important; }
+.po-dugmeler { display: flex; gap: 8px; margin-top: 8px; }
+.po-dugmeler button, .po-modal-dugmeler button { flex: 1; height: 40px; border-radius: 10px; font: 800 15px 'Inter', sans-serif; cursor: pointer; }
+.po-geldi { border: 0; background: #2E7D32 !important; color: #fff !important; }
+.po-geldi:disabled { opacity: .55; cursor: default; }
+.po-gelmedi-btn, .po-vazgec { border: 2px solid #8B9196; background: #fff !important; color: #1F2326 !important; }
+.po-modal-arka { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 9000; padding: 16px; }
+.po-modal { background: #fff !important; border-radius: 16px; padding: 18px; width: min(420px, 100%); }
+.po-modal h3 { margin: 0 0 8px; font: 800 19px 'Inter', sans-serif; color: #B5321E !important; }
+.po-modal p { margin: 0 0 8px; font-size: 15px; color: #1F2326 !important; }
+.po-modal p b { color: #1F2326 !important; }
+.po-modal .po-modal-not { font-size: 13px; color: #4A5054 !important; }
+.po-banka { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; color: #4A5054 !important; margin: 6px 0 10px; }
+.po-banka select { height: 40px; border-radius: 10px; border: 2px solid #8B9196; padding: 0 8px; font-size: 15px; color: #1F2326 !important; background: #fff !important; }
+.po-hata { color: #B5321E !important; font-weight: 700; }
+.po-modal-dugmeler { display: flex; gap: 8px; margin-top: 6px; }
+@media print { .po-serit { display: none !important; } }

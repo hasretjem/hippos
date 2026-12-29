@@ -282,6 +282,7 @@ export default function OnlineSatis({ data, draftItems, onEkle, onSiparisNo, bil
           <div className="os-platform-dugmeler">
             {platformlar.map((x) => (
               <button key={x.anahtar} type="button" className="os-platform-dugme" style={{ '--pl-bg': x.renk || '#444', '--pl-fg': x.yazi || '#fff' }} onClick={() => platformSec(x.anahtar)}>
+                {x.logo && <img className="os-pl-logo buyuk" src={x.logo} alt="" />}
                 <span>{x.ad}</span>
               </button>
             ))}

@@ -4,6 +4,7 @@ import { TL } from '../../hooks/useHipposData';
 import HizliGider, { useHizliGider } from '../../components/HizliGider/HizliGider';
 import GunSonuPaylas from './GunSonuPaylas';
 import { paylasimVerisi } from './gunsonuPaylasVeri';
+import { YEMEK_KARTLARI } from '../../constants/yemekKartlari';
 import {
   ArrowLeft, Save, Banknote, Calculator, CreditCard, Users, Utensils,
   Plus, Trash2, Check, Lock, Delete, Pencil, Share2, MoreVertical,
@@ -13,7 +14,6 @@ const DENOMS = [5, 10, 20, 50, 100, 200];
 // Yarına bozukluk hedefi (kupür -> gereken adet). Varsayılan; kayıtlı değer sunucudan (ayarlar tablosu) gelir ve PIN'le değiştirilebilir.
 const HEDEF_KUPUR_VARSAYILAN = { 5: 20, 10: 40, 20: 30, 50: 10, 100: 4, 200: 0 };
 
-const YEMEK_KARTLARI = ['Edenred', 'Pluxee', 'Setcard', 'Multinet', 'Metropol', 'Tokenflex'];
 
 const EKMEK_TURLERI = [
   { key: 'buyukBeyaz', label: 'Büyük Beyaz Ekmeği' },
@@ -25,6 +25,7 @@ const EKMEK_TURLERI = [
 const SABIT_CARILER = ['FG Garanti Sigorta', 'Hukuk Bürosu', 'Murat Bey Marsa No:191', 'Anıl Şahin - Light 212', 'Wow Teknoloji', 'Buhur Mühendislik'];
 
 const KASA_AVANS_PIN = '1234';
+const ONLINE_KOLON = 'Online';
 
 function parseNum(v) {
   return parseFloat(String(v ?? '').replace(',', '.')) || 0;
@@ -234,10 +235,32 @@ export default function GunSonu({ data, onNavigate }) {
   function updateYemekTutar(marka, kolon, value) {
     setYemekTutarlari((prev) => ({ ...prev, [marka]: { ...(prev[marka] || {}), [kolon]: value } }));
   }
+  // Online siparişlerde (Yemeksepeti, Trendyol Go…) müşterinin yemek kartıyla ödediği tutarlar: bugünkü platform
+  // cari hareketlerinden kendiliğinden gelir, elle girilmez. Kayıtta markanın "Online" sütunu olarak saklanır,
+  // böylece yemek kartı fatura kesim toplamlarına da girer.
+  const onlineYemek = useMemo(() => {
+    const ts0 = new Date(isGunuBaslangicMs()).getTime();
+    const m = {};
+    (cariHareketler || []).forEach((h) => {
+      if (h.ts >= ts0 && h.yemekKarti?.marka) m[h.yemekKarti.marka] = Math.round(((m[h.yemekKarti.marka] || 0) + Number(h.yemekKarti.brut || 0)) * 100) / 100;
+    });
+    return m;
+  }, [cariHareketler]);
+  const onlineYemekVar = Object.keys(onlineYemek).length > 0;
   function yemekMarkaToplam(marka) {
     const row = yemekTutarlari[marka] || {};
-    return yemekKolonlari.reduce((s, k) => s + parseNum(row[k]), 0);
+    return yemekKolonlari.reduce((s, k) => s + parseNum(row[k]), 0) + (onlineYemek[marka] || 0);
   }
+  // Kayda giden yemek kartı tablosu: elle girilen sütunlar + hesaplanan "Online" sütunu
+  const yemekKayitKolonlari = onlineYemekVar ? [...yemekKolonlari.filter((k) => k !== ONLINE_KOLON), ONLINE_KOLON] : yemekKolonlari;
+  const yemekKayitTutarlari = onlineYemekVar
+    ? Object.fromEntries([...new Set([...Object.keys(yemekTutarlari), ...Object.keys(onlineYemek)])].map((m) => {
+      const satir = { ...(yemekTutarlari[m] || {}) };
+      delete satir[ONLINE_KOLON];
+      if (onlineYemek[m]) satir[ONLINE_KOLON] = String(onlineYemek[m]);
+      return [m, satir];
+    }))
+    : yemekTutarlari;
   const genelYemekToplami = YEMEK_KARTLARI.reduce((s, m) => s + yemekMarkaToplam(m), 0);
 
   const bugunFirmaTutarlari = useMemo(() => {
@@ -253,8 +276,9 @@ export default function GunSonu({ data, onNavigate }) {
 
   const otomatikCariListesi = useMemo(() => {
     // Firma carileri: sabit liste + bugün cari hareketi olan ve bakiyesi > 0 olanlar
+    // Platform carisinde günün toplamı eksi olabilir (yalnız yemek kartıyla ödenen sipariş: komisyon borcu) — o da listelenir
     const digerCariler = Object.keys(bugunFirmaTutarlari).filter(
-      (ad) => !SABIT_CARILER.includes(ad) && bugunFirmaTutarlari[ad] > 0
+      (ad) => !SABIT_CARILER.includes(ad) && Math.abs(bugunFirmaTutarlari[ad]) > 0.004
     );
     return [...SABIT_CARILER, ...digerCariler];
   }, [bugunFirmaTutarlari]);
@@ -486,8 +510,13 @@ export default function GunSonu({ data, onNavigate }) {
     setNakitAdet(d.nakitAdet || {});
     setKasaAvansi(typeof d.kasaAvansi === 'number' ? d.kasaAvansi : -2000);
     setPosTutarlari(d.posTutarlari && d.posTutarlari.length ? d.posTutarlari : POS_VARSAYILAN);
-    setYemekKolonlari(d.yemekKolonlari && d.yemekKolonlari.length ? d.yemekKolonlari : YEMEK_KOLON_VARSAYILAN);
-    setYemekTutarlari(d.yemekTutarlari || {});
+    // "Online" sütunu kayıtta durur ama ekranda her zaman bugünkü online siparişlerden yeniden hesaplanır
+    const kol = (d.yemekKolonlari || []).filter((k) => k !== ONLINE_KOLON);
+    setYemekKolonlari(kol.length ? kol : YEMEK_KOLON_VARSAYILAN);
+    setYemekTutarlari(Object.fromEntries(Object.entries(d.yemekTutarlari || {}).map(([m, satir]) => {
+      const { [ONLINE_KOLON]: _online, ...rest } = satir || {};
+      return [m, rest];
+    })));
     setCariOverrides(d.cariOverrides || {});
     setEkstraCariler(d.ekstraCariler || []);
   }
@@ -558,7 +587,7 @@ export default function GunSonu({ data, onNavigate }) {
   }
 
   const sabitlerHesap = otomatikCariListesi.reduce((acc, ad) => { acc[ad] = cariGosterilenTutar(ad); return acc; }, {});
-  const simdikiImza = imzaUret({ cariDuzeltme: cariDuzeltmeToplam, nakitKupurDetayi: nakitAdet, kasaAvansi, posTutarlari, yemekDetay: { kolonlar: yemekKolonlari, tutarlar: yemekTutarlari }, cariDetay: { sabitler: sabitlerHesap, ekstra: ekstraCariler, bireysel: bugunBireyselCariler.map((c) => ({ ad: c.ad, tutar: c.bugunTutar })) } });
+  const simdikiImza = imzaUret({ cariDuzeltme: cariDuzeltmeToplam, nakitKupurDetayi: nakitAdet, kasaAvansi, posTutarlari, yemekDetay: { kolonlar: yemekKayitKolonlari, tutarlar: yemekKayitTutarlari }, cariDetay: { sabitler: sabitlerHesap, ekstra: ekstraCariler, bireysel: bugunBireyselCariler.map((c) => ({ ad: c.ad, tutar: c.bugunTutar })) } });
   const durum = !kayitliKayit ? 'yok' : simdikiImza !== kayitImzasi(kayitliKayit) ? 'degisti' : Math.abs(gunlukKasaToplam - (kayitliKayit.gunlukKasaToplam || 0)) > 0.004 ? 'harcama' : 'tamam';
   const durumMetni = durum === 'tamam' ? `Kaydedildi ${kayitliKayit.kaydedenSaat || ''}`
     : durum === 'yok' ? 'Kaydedilmedi'
@@ -613,8 +642,8 @@ export default function GunSonu({ data, onNavigate }) {
 
         genelYemekToplami,
         yemekDetay: {
-          kolonlar: yemekKolonlari,
-          tutarlar: yemekTutarlari, // { marka: { kolon: tutar } }
+          kolonlar: yemekKayitKolonlari,
+          tutarlar: yemekKayitTutarlari, // { marka: { kolon: tutar } } — "Online" sütunu online siparişlerden hesaplanır
         },
 
         // Sheets'e artık Hippos'un Supabase'den hesapladığı ciro DEĞİL, kasiyerin bu ekranda
@@ -845,7 +874,7 @@ export default function GunSonu({ data, onNavigate }) {
             <section className="gs-card">
               <h2><Utensils size={16} /> Yemek Kartları</h2>
               <div className="gs-yemek-table">
-                <div className="gs-yemek-head" style={{ gridTemplateColumns: `88px repeat(${yemekKolonlari.length}, 1fr) 76px` }}>
+                <div className="gs-yemek-head" style={{ gridTemplateColumns: `88px repeat(${yemekKolonlari.length + (onlineYemekVar ? 1 : 0)}, 1fr) 76px` }}>
                   <span></span>
                   {yemekKolonlari.map((k, i) => (
                     <span key={k} className="gs-yemek-head-col">
@@ -853,14 +882,16 @@ export default function GunSonu({ data, onNavigate }) {
                       {i >= 2 && <button className="gs-yemek-kolon-sil" onClick={() => removeYemekKolon(i)}><Trash2 size={10} /></button>}
                     </span>
                   ))}
+                  {onlineYemekVar && <span className="gs-yemek-head-col" title="Yemeksepeti / Trendyol Go siparişlerinde yemek kartıyla ödenen tutar — otomatik">Online</span>}
                   <span>Toplam</span>
                 </div>
                 {YEMEK_KARTLARI.map((marka, mi) => (
-                  <div key={marka} className="gs-yemek-row" style={{ gridTemplateColumns: `88px repeat(${yemekKolonlari.length}, 1fr) 76px` }}>
+                  <div key={marka} className="gs-yemek-row" style={{ gridTemplateColumns: `88px repeat(${yemekKolonlari.length + (onlineYemekVar ? 1 : 0)}, 1fr) 76px` }}>
                     <span className="marka">{marka}</span>
                     {yemekKolonlari.map((k, ki) => (
                       <input key={k} id={`gs-y-${mi}-${ki}`} type="number" placeholder="0" value={(yemekTutarlari[marka] || {})[k] || ''} onChange={(e) => updateYemekTutar(marka, k, e.target.value)} onKeyDown={(e) => handleYemekEnter(e, mi, ki)} />
                     ))}
+                    {onlineYemekVar && <input type="text" readOnly tabIndex={-1} className="gs-yemek-online" value={onlineYemek[marka] ? TL(onlineYemek[marka]) : ''} placeholder="—" />}
                     <strong className="gs-yemek-toplam">{TL(yemekMarkaToplam(marka))}</strong>
                   </div>
                 ))}
@@ -1037,8 +1068,8 @@ export default function GunSonu({ data, onNavigate }) {
             toplamNakitPara,
             posTutarlari,
             yemekKartlari: YEMEK_KARTLARI,
-            yemekKolonlari,
-            yemekTutarlari,
+            yemekKolonlari: yemekKayitKolonlari,
+            yemekTutarlari: yemekKayitTutarlari,
             cariler: [
               ...otomatikCariListesi.map((ad) => ({ ad, tutar: cariGosterilenTutar(ad) })),
               ...ekstraCariler.map((r) => ({ ad: r.ad, tutar: parseNum(r.tutar) })),

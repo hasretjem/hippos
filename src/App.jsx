@@ -23,6 +23,7 @@ import BottomNav from './components/BottomNav/BottomNav';
 import MobilTabloYoneticisi from './components/MobilTablo/MobilTabloYoneticisi';
 import useIsMobile from './hooks/useIsMobile';
 import useHipposData, { QUICK_SALE } from './hooks/useHipposData';
+import usePlatformOtoFatura from './hooks/usePlatformOtoFatura';
 import useStokTakip from './hooks/useStokTakip';
 import { useGeriTusu } from './hooks/useGeriTusu';
 import { supabase } from './services/supabase';
@@ -63,6 +64,8 @@ export default function App({ kullanici = null }) {
   });
   // Tezgahtan gelen siparişler, masa haberleri, lazım listesi
   const tezgah = useTezgah();
+  // Platform dönem faturaları ve Muhasebe2 aktarımı — yalnız ana panelde (kasa PC'leri, yönetici telefonu)
+  usePlatformOtoFatura(dataScope === 'full', baseData.cariler, baseData.cariFaturalar);
   const data = { ...baseData, stok, web, tezgah };
   const [activePage, setActivePage] = useState('tables');
   // Telefon görünümü: tabloları ekrana sığdıran yardımcı (masaüstünde hiç bağlanmaz)

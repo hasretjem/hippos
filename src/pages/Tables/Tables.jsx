@@ -8,6 +8,7 @@ import { OTO_YAZDIR_OLAY, yazdirSiradaki } from '../../web/otoYazdir';
 import useMusteriOzet from '../../web/musteriOzet';
 import { telAnahtar, webMusteriBilgisi, paketSablonu, paketNotu } from '../../web/webMenu';
 import TezgahSerit from '../../tezgah/TezgahSerit';
+import PlatformOdemeSerit from '../../components/PlatformOdemeSerit/PlatformOdemeSerit';
 import { odemeAcIste } from '../../tezgah/odemeAc';
 import { SALON_TABLES, ALT_TABLES, TABLE_PAIRS, QUICK_SALE, TL, getElapsedMinutes, getColorTier, EKMEK_TURLERI_STOK } from '../../hooks/useHipposData';
 
@@ -806,9 +807,11 @@ export default function Tables({ data, setSelectedTable, onNavigate, kullanici }
         );
       })()}
 
+      {mobil && <PlatformOdemeSerit data={data} />}
       {mobil && tezgahSerit}
       <div className="tb-columns">
         <div className="tb-left">
+          {!mobil && <PlatformOdemeSerit data={data} />}
           {!mobil && tezgahSerit}
           <section className="tb-section">
             <h2 className="tb-section-title">Salon</h2>

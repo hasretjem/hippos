@@ -16,7 +16,8 @@ import { odemeGunuDurumu, odemeSecimiGecerli, trTarih, isGunuAnahtarMs } from '.
 import { supabase } from '../../services/supabase';
 import PlatformOdemeModal from './PlatformOdeme';
 import PlatformAyarlari, { otoFaturaAcik } from './PlatformAyarlari';
-import { bekleyenOzet, bitmisDonemler, bugunStr, donemFaturaId, gunStr, odemeNotu, tahminiOdeme, tutarOku } from './platformOdeme';
+import { platformLogolariYenile } from '../../hooks/usePlatformLogolari';
+import { bekleyenOzet, bugunStr, donemTipi, gunStr, odemeNotu, tahminiOdeme, tutarOku } from './platformOdeme';
 
 function fmtDateTime(ts) {
   if (!ts) return '—';
@@ -726,54 +727,27 @@ export default function Cariler({ data, onNavigate }) {
   }, []);
   useEffect(() => { setPlatformOdemeOpen(false); }, [selectedCari?.id]);
 
-  // Yemeksepeti: bitmiş her ödeme dönemi (Pzt–Paz, ayın 15'inde ve sonunda bölünür) kendiliğinden faturalanır.
-  // Veri doğrudan veritabanından okunur (eski önbellekle çift fatura açılmasın); dönem faturasının kimliği sabittir,
-  // iki kasa aynı anda denerse ikincisi reddedilir.
-  const otoFaturaCalisiyor = useRef(false);
+  // Platform dönemleri veritabanında saat başı kendiliğinden faturalanır (platform_oto_fatura).
+  // Sayfa açılınca bir kez daha tetiklenir ki bitmiş dönem beklemeden görünsün.
   useEffect(() => {
-    const ysIdler = Object.entries(platformCariler).filter(([, pl]) => otoFaturaAcik(pl)).map(([id]) => Number(id));
-    if (ysIdler.length === 0 || otoFaturaCalisiyor.current) return;
-    otoFaturaCalisiyor.current = true;
-    (async () => {
-      let olusan = 0;
-      try {
-        for (const cariId of ysIdler) {
-          const [{ data: hs, error: hErr }, { data: fs, error: fErr }] = await Promise.all([
-            supabase.from('cari_hareketler').select('id, ts, urunler, toplam, mutfak_notu, personel_ad').eq('cari_id', cariId),
-            supabase.from('cari_faturalar').select('id, hareketler_snapshot').eq('cari_id', cariId),
-          ]);
-          if (hErr || fErr) continue;
-          const faturadakiler = new Set();
-          const faturaIdler = new Set();
-          (fs || []).forEach((f) => { faturaIdler.add(Number(f.id)); (f.hareketler_snapshot || []).forEach((h) => faturadakiler.add(Number(h.id))); });
-          const hareketler = (hs || [])
-            .filter((h) => !faturadakiler.has(Number(h.id)))
-            .map((h) => ({ id: Number(h.id), ts: Number(h.ts), urunler: h.urunler || [], toplam: Number(h.toplam), mutfakNotu: h.mutfak_notu || '', personelAd: h.personel_ad || null }));
-          for (const d of bitmisDonemler(hareketler)) {
-            const sabitId = donemFaturaId(cariId, d.bas, d.bit);
-            const faturaId = await addCariFatura(cariId, {
-              id: faturaIdler.has(sabitId) ? null : sabitId, // aynı döneme sonradan girilen sipariş: ayrı fatura
-              tarih: bugunStr(),
-              faturaNo: '',
-              tutar: d.toplam,
-              donemBaslangic: d.bas,
-              donemBitis: d.bit,
-              hareketlerSnapshot: d.hareketler.map((h) => ({ id: h.id, ts: h.ts, urunler: h.urunler, toplam: h.toplam, mutfakNotu: h.mutfakNotu, personelAd: h.personelAd })),
-              odemelerSnapshot: [],
-            });
-            if (!faturaId) continue; // başka kasa az önce faturalamış olabilir
-            await deleteCariHareketler(d.hareketler.map((h) => h.id));
-            olusan += 1;
-          }
-        }
-      } finally {
-        otoFaturaCalisiyor.current = false;
-      }
-      if (olusan > 0) showToast(`${olusan} platform dönemi faturalandı`);
-    })();
-    // Sayfa açılışında ve platform listesi gelince bir kez çalışır.
+    if (Object.keys(platformCariler).length === 0) return;
+    supabase.rpc('platform_oto_fatura').then(({ data: adet, error }) => {
+      if (!error && adet > 0) showToast(`${adet} platform dönemi faturalandı`);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [platformCariler]);
+
+  // Platform borç faturası (eksi): ödendi / hakedişten düşüldü
+  const [borcKapatModal, setBorcKapatModal] = useState(null); // { faturaId, tutar, ad, hata, busy }
+  async function borcKapatOnay() {
+    const m = borcKapatModal;
+    if (!m || m.busy) return;
+    setBorcKapatModal({ ...m, busy: true, hata: '' });
+    const sonuc = await data.platformBorcKapat(m.faturaId);
+    if (!sonuc.ok) { setBorcKapatModal({ ...m, busy: false, hata: sonuc.mesaj || 'Kapatılamadı' }); return; }
+    setBorcKapatModal(null);
+    showToast('Borç kapatıldı');
+  }
 
   // Yemeksepeti faturası: yatan tutar farklıysa (ör. reklam kesintisi) tutar düzeltilir, fark nota yazılır
   const [tutarDuzeltModal, setTutarDuzeltModal] = useState(null); // { faturaId, eski, tutar, not, hata, busy }
@@ -1502,6 +1476,8 @@ export default function Cariler({ data, onNavigate }) {
 
                 {detailTab === 'fatura' && selectedCari.tip === 'firma' && (() => {
                   const ysCari = otoFaturaAcik(platformCariler[selectedCari.id]);
+                  const plTip = donemTipi(platformCariler[selectedCari.id]);
+                  const plAd = platformCariler[selectedCari.id]?.ad || selectedCari.ad;
                   // Yemeksepeti dönem faturaları ödeme sırasıyla (en eski dönem üstte); diğerleri en yeni üstte
                   const futuraFaturalar = cariFaturalar
                     .filter((f) => f.cariId === selectedCari.id)
@@ -1513,11 +1489,14 @@ export default function Cariler({ data, onNavigate }) {
                         const bek = bekleyenOzet(cariHareketler.filter((h) => h.cariId === selectedCari.id));
                         const acik = cariFaturalar.filter((f) => f.cariId === selectedCari.id && f.tutar - (f.tahsilatTutar || 0) > 0.005);
                         const acikToplam = acik.reduce((t, f) => t + Math.max(0, f.tutar - (f.tahsilatTutar || 0)), 0);
+                        const borclar = cariFaturalar.filter((f) => f.cariId === selectedCari.id && f.tutar < 0);
+                        const borcToplam = borclar.reduce((t, f) => t + f.tutar, 0);
                         // Yemeksepeti: dönemler otomatik faturalandığı için yalnızca tek satır özet (para yatınca faturadan Tahsil Et)
                         if (otoFaturaAcik(pl)) {
                           return (
                             <div className="cr-po-ozet">
                               Bekleyen: <b>{acik.length} fatura · {TL(acikToplam)}</b>
+                              {borclar.length > 0 && <> · {pl.ad || 'Platform'}'a borç: <b>{TL(-borcToplam)}</b></>}
                               {bek && <> · Bu dönem: <b>{bek.adet} sipariş · {TL(bek.toplam)}</b></>}
                             </div>
                           );
@@ -1553,8 +1532,13 @@ export default function Cariler({ data, onNavigate }) {
                           <div key={f.id} className="cr-futura-card">
                             <div className="cr-futura-donem">{futuraDonemStr(f) || f.tarih}</div>
                             {f.faturaNo && <div className="cr-futura-no">{f.faturaNo}</div>}
+                            {f.tutar < 0 && (
+                              <div className="cr-po-borc">
+                                {plAd}'a borç (yemek kartı komisyonu vb.): <b>{TL(-f.tutar)}</b>. Sonraki ödemeden düşülebilir ya da panelden ödenir.
+                              </div>
+                            )}
                             {ysCari && f.donemBitis && kalan > 0 && (() => {
-                              const t = tahminiOdeme(f.donemBitis);
+                              const t = tahminiOdeme(f.donemBitis, plTip);
                               const gecti = bugunStr() > t;
                               const [y, a, g] = t.split('-');
                               const gunAd = new Date(`${t}T12:00:00`).toLocaleDateString('tr-TR', { weekday: 'short' });
@@ -1574,6 +1558,13 @@ export default function Cariler({ data, onNavigate }) {
                                 Kalan: <strong>{TL(kalan)}</strong>
                               </div>
                             )}
+                            {f.tutar < 0 ? (
+                              <div className="cr-futura-butonlar">
+                                <button className="cr-tahsilat-btn cr-tahsilat-tam" onClick={() => setBorcKapatModal({ faturaId: f.id, tutar: -f.tutar, ad: plAd, hata: '', busy: false })}>
+                                  Borç ödendi / düşüldü
+                                </button>
+                              </div>
+                            ) : (
                             <div className="cr-futura-butonlar">
                               <button
                                 className="cr-tahsilat-btn cr-tahsilat-tam"
@@ -1588,7 +1579,8 @@ export default function Cariler({ data, onNavigate }) {
                                 Kısmi Ödeme Al
                               </button>
                             </div>
-                            {ysCari && !tahsilatVar && (
+                            )}
+                            {ysCari && !tahsilatVar && f.tutar > 0 && (
                               <button className="cr-po-duzelt" onClick={() => setTutarDuzeltModal({ faturaId: f.id, eski: f.tutar, tutar: '', not: '', hata: '', busy: false })}>
                                 <Pencil size={13} /> Tutarı Düzelt (eksik/fazla yattıysa)
                               </button>
@@ -1674,11 +1666,11 @@ export default function Cariler({ data, onNavigate }) {
                         cari={selectedCari}
                         platform={platformCariler[selectedCari.id] || null}
                         tumPlatformlar={platformCariler}
-                        onDegisti={(id, pl) => setPlatformCariler((prev) => {
+                        onDegisti={(id, pl) => { platformLogolariYenile(); setPlatformCariler((prev) => {
                           const m = { ...prev };
                           if (pl) m[id] = pl; else delete m[id];
                           return m;
-                        })}
+                        }); }}
                       />
                     )}
 
@@ -1955,6 +1947,25 @@ export default function Cariler({ data, onNavigate }) {
             <div className="cr-modal-footer">
               <button className="cr-secondary" onClick={() => setTutarDuzeltModal(null)}>Vazgeç</button>
               <button className="cr-primary" disabled={tutarDuzeltModal.busy} onClick={tutarDuzeltKaydet}>{tutarDuzeltModal.busy ? 'Kaydediliyor…' : 'Düzelt ve Tahsil Et'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {borcKapatModal && (
+        <div className="cr-modal-overlay" onClick={() => !borcKapatModal.busy && setBorcKapatModal(null)}>
+          <div className="cr-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="cr-modal-head">
+              <h3 className="cr-fh-baslik">Borç ödendi mi?</h3>
+              <button className="cr-modal-x" disabled={borcKapatModal.busy} onClick={() => setBorcKapatModal(null)}><X size={16} /></button>
+            </div>
+            <p className="cr-fh-metin">
+              {borcKapatModal.ad}'a <strong>{TL(borcKapatModal.tutar)}</strong> borç. Panelden ödediysen ya da bir sonraki ödemeden düşüldüyse kapat.
+            </p>
+            {borcKapatModal.hata && <p className="cr-fh-hata">{borcKapatModal.hata}</p>}
+            <div className="cr-modal-footer">
+              <button className="cr-secondary" disabled={borcKapatModal.busy} onClick={() => setBorcKapatModal(null)}>Vazgeç</button>
+              <button className="cr-fh-geri-onay" disabled={borcKapatModal.busy} onClick={borcKapatOnay}>{borcKapatModal.busy ? 'Kapatılıyor…' : 'Evet, kapat'}</button>
             </div>
           </div>
         </div>

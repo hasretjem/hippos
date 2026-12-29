@@ -30,7 +30,9 @@ import useMusteriOzet from '../../web/musteriOzet';
 import { mesgulAyarla } from '../../services/surum';
 import { odemeAcBekliyor, odemeAcBitir } from '../../tezgah/odemeAc';
 import { OTO_YAZDIR_OLAY, yazdirAl } from '../../web/otoYazdir';
-import { ONLINE_KATEGORI, ONLINE_ETIKET, kurus, netDagit, notaSiparisNoEkle, onlineFiyatla, onlineOzet, siparisNoBul } from '../OnlineSiparis/olSatis';
+import { ONLINE_KATEGORI, ONLINE_ETIKET, kurus, netDagit, notaSiparisNoEkle, onlineFiyatla, onlineOzet, siparisNoBul, yemekKartiOzet, musteriTutariKalem } from '../OnlineSiparis/olSatis';
+import { YEMEK_KARTLARI } from '../../constants/yemekKartlari';
+import usePlatformLogolari from '../../hooks/usePlatformLogolari';
 
 export default function DirectSale({ data, selectedTable, setSelectedTable, onNavigate }) {
   // Perpa Sandviç sitesi: ürün düğmesine 1 sn basılı tut → tükendi (kasada satış serbest)
@@ -827,7 +829,9 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
     return false;
   }
 
-  function handlePayToCari(cariId) {
+  // ykMarka: online siparişi müşteri platformda YEMEK KARTIYLA ödediyse markası (Multinet, Edenred…).
+  // O zaman parayı yemek kartı şirketi öder: Günsonu'nda yemek kartına müşteri tutarı, platform carisine yalnız komisyon borcu (eksi) yazılır.
+  function handlePayToCari(cariId, ykMarka = null) {
     const payable = currentOrder.filter((i) => !i.note);
     if (payable.length === 0) return;
     const selected = payable.filter((i) => i.selected);
@@ -836,19 +840,21 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
     // Online sipariş kalemleri cariye müşteri tutarıyla değil, platformun hesabımıza YATIRACAĞI tutarla yazılır
     // (komisyonlar düşülmüş). Aynı tutar satış kaydına, yani Günsonu'na da işlenir.
     const onl = onlineOzet(toClose);
-    const totalPayHam = kurus(toClose.reduce((s, i) => s + (i.online ? 0 : i.fiyat), 0) + onl.net);
-    const netPaylari = netDagit(toClose);
+    const yk = ykMarka && onl.adet > 0 && toClose.every((i) => i.online) ? { marka: ykMarka, ...yemekKartiOzet(toClose) } : null;
+    const totalPayHam = yk ? -yk.borc : kurus(toClose.reduce((s, i) => s + (i.online ? 0 : i.fiyat), 0) + onl.net);
+    const netPaylari = yk ? yk.paylar : netDagit(toClose);
     const toCloseKayit = toClose.map((i) => (i.online ? { ...i, fiyat: netPaylari.get(i.id) ?? i.fiyat } : i));
     const cariObj = (cariler || []).find((c) => c.id === cariId);
     const cariIskonto = cariObj?.iskonto || 0;
     const cariOnOdeme = cariObj?.onOdeme || 0;
-    const totalPayIskontoSonrasi = cariIskonto > 0 ? Math.round(totalPayHam * (1 - cariIskonto / 100)) : totalPayHam;
-    const cariPay = cariOnOdeme > 0 ? Math.min(totalPayIskontoSonrasi, cariOnOdeme) : totalPayIskontoSonrasi;
+    const totalPayIskontoSonrasi = !yk && cariIskonto > 0 ? Math.round(totalPayHam * (1 - cariIskonto / 100)) : totalPayHam;
+    const cariPay = !yk && cariOnOdeme > 0 ? Math.min(totalPayIskontoSonrasi, cariOnOdeme) : totalPayIskontoSonrasi;
     const kalan = totalPayIskontoSonrasi - cariPay;
     const sipNo = siparisNoBul(toClose);
     const mutfakNotu = [
       ...currentOrder.filter((i) => i.note).map((i) => i.ad),
       ...(onl.adet > 0 ? [`Online sipariş${sipNo ? ` no: ${sipNo}` : ''}`] : []),
+      ...(yk ? [`${yk.marka} yemek kartı: ${TL(yk.musteri)} yemek kartından gelir, platforma komisyon ${TL(yk.borc)}`] : []),
     ].join(' · ');
     const cariAdi = cariObj?.ad || 'Cari';
 
@@ -862,10 +868,18 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
 
     // Cariye hareketi yaz
     const hareketId = addCariHareket(cariId, {
-      urunler: toCloseKayit.map((i) => ({ ad: i.ad, fiyat: i.fiyat })),
+      // Yemek kartı: ürünler müşteri tutarıyla, altında "yemek kartıyla ödendi" ve komisyon satırı — toplam = eksi komisyon
+      urunler: yk
+        ? [
+          ...toClose.map((i) => ({ ad: i.ad, fiyat: kurus(musteriTutariKalem(i)) })),
+          { ad: `${yk.marka} yemek kartıyla ödendi (yemek kartı şirketinden gelir)`, fiyat: -yk.musteri },
+          { ad: 'Platform komisyonu (borç)', fiyat: -yk.borc },
+        ]
+        : toCloseKayit.map((i) => ({ ad: i.ad, fiyat: i.fiyat })),
       toplam: cariPay,
       mutfakNotu,
       personelAd: personelSecimAdi.trim() || null,
+      yemekKarti: yk ? { marka: yk.marka, brut: yk.musteri, komisyon: yk.borc } : null,
     });
 
     setCariPickerOpen(false);
@@ -881,10 +895,18 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
       // Kalan yok — normal kapat
       // Satış kimliği ürün kalemlerine de geçiyor — fiş bağı bu.
       const satisId = Date.now() * 1000 + Math.floor(Math.random() * 1000);
-      setSalesHistory((prev) => [
-        { id: satisId, ts: Date.now(), table: selectedTable, amount: totalPayIskontoSonrasi, method: 'CARİ', itemsCount: toClose.length, date: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) },
-        ...prev,
-      ]);
+      const saat = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+      setSalesHistory((prev) => (yk
+        // Yemek kartı: Günsonu'nda yemek kartına müşteri tutarı, cariye eksi komisyon — ikisinin toplamı net kazanç
+        ? [
+          { id: satisId, ts: Date.now(), table: selectedTable, amount: yk.musteri, method: 'YEMEK KARTI', itemsCount: toClose.length, date: saat },
+          { id: satisId + 1, ts: Date.now(), table: selectedTable, amount: -yk.borc, method: 'CARİ', itemsCount: 0, date: saat },
+          ...prev,
+        ]
+        : [
+          { id: satisId, ts: Date.now(), table: selectedTable, amount: totalPayIskontoSonrasi, method: 'CARİ', itemsCount: toClose.length, date: saat },
+          ...prev,
+        ]));
       logSoldItems(toCloseKayit, selectedTable, satisId);
       const remaining = currentOrder.filter((i) => !closedIds.has(i.id) && !i.note);
       setDraftItems(remaining);
@@ -896,7 +918,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
         if (selectedTable.startsWith('Tezgah ')) data.tezgah?.adisyonBitti(selectedTable, 'odendi');
         if (selectedTable !== QUICK_SALE) setMasayaDon(true);
       }
-      showToast(onl.adet > 0 ? `${cariAdi} carisine ${TL(cariPay)} yazıldı` : 'Cariye gönderildi');
+      showToast(yk ? `${yk.marka} yemek kartı: ${TL(yk.musteri)} Günsonu'na, ${cariAdi} carisine ${TL(yk.borc)} komisyon borcu yazıldı` : onl.adet > 0 ? `${cariAdi} carisine ${TL(cariPay)} yazıldı` : 'Cariye gönderildi');
     }
   }
 
@@ -1056,11 +1078,13 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   }, [selectedTable]);
 
   // Ödenecek kalemlerdeki online sipariş özeti (müşteri tutarı + platformun yatıracağı tutar)
-  const onlineOdeme = useMemo(() => {
+  const platformLogolari = usePlatformLogolari();
+  const onlineTeyitKalemleri = useMemo(() => {
     const payable = currentOrder.filter((i) => !i.note);
     const secili = payable.filter((i) => i.selected);
-    return onlineOzet(secili.length > 0 ? secili : payable);
+    return secili.length > 0 ? secili : payable;
   }, [currentOrder]);
+  const onlineOdeme = useMemo(() => onlineOzet(onlineTeyitKalemleri), [onlineTeyitKalemleri]);
   // Online siparişin platformu (Yemeksepeti / Uber Eats) → ödemede o platformun firma carisi tek tuşla seçilir.
   const onlinePlatformCari = onlineOdeme.platform?.cariId ? (cariler || []).find((c) => c.id === onlineOdeme.platform.cariId) || null : null;
   const sepetPlatform = currentOrder.find((i) => i.online?.platform)?.online.platform || null;
@@ -1621,7 +1645,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
             {currentOrder.length === 0 && <div className="ds-empty">Sipariş boş — ürüne dokunarak ekleyin</div>}
             {sepetPlatform && (
               <div className="os-sepet-platform" style={{ '--pl-bg': sepetPlatform.renk || '#444', '--pl-fg': sepetPlatform.yazi || '#fff' }}>
-                <span>{sepetPlatform.ad} siparişi</span>
+                <span>{platformLogolari[sepetPlatform.anahtar] && <img className="os-pl-logo" src={platformLogolari[sepetPlatform.anahtar]} alt="" />}{sepetPlatform.ad} siparişi</span>
                 {sepetOnline.adet > 0 && <span>{sepetPlatform.ad}: {TL(sepetOnline.musteri)}</span>}
               </div>
             )}
@@ -2070,7 +2094,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                   style={{ '--pl-bg': onlineOdeme.platform.renk || '#444', '--pl-fg': onlineOdeme.platform.yazi || '#fff' }}
                   onClick={() => setTutarTeyit({ cari: onlinePlatformCari })}
                 >
-                  <span>{onlineOdeme.platform.ad} carisine yaz</span>
+                  <span>{platformLogolari[onlineOdeme.platform.anahtar] && <img className="os-pl-logo" src={platformLogolari[onlineOdeme.platform.anahtar]} alt="" />}{onlineOdeme.platform.ad} carisine yaz</span>
                   <small>Cariye ve Günsonu'na hesabına yatacak <b>{TL(onlineOdeme.net)}</b> yazılır</small>
                 </button>
               )}
@@ -2180,18 +2204,36 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
       {tutarTeyit && (
         <div className="ds-modal-overlay" onClick={() => setTutarTeyit(null)}>
           <div className="ds-modal os-teyit-modal" onClick={(e) => e.stopPropagation()} style={{ '--pl-bg': onlineOdeme.platform?.renk || '#E94F37', '--pl-fg': onlineOdeme.platform?.yazi || '#fff' }}>
-            <div className="os-teyit-bas">{onlineOdeme.platform?.ad || tutarTeyit.cari.ad} siparişi</div>
+            <div className="os-teyit-bas">{platformLogolari[onlineOdeme.platform?.anahtar] && <img className="os-pl-logo" src={platformLogolari[onlineOdeme.platform?.anahtar]} alt="" />}{onlineOdeme.platform?.ad || tutarTeyit.cari.ad} siparişi</div>
             <div className="os-teyit-govde">
               <div className="os-teyit-etiket">Müşterinin ödediği</div>
               <div className="os-teyit-tutar">{TL(onlineOdeme.musteri)}</div>
               <div className="os-teyit-soru">{onlineOdeme.platform?.ad || 'Platform'} ekranındaki tutar bu mu?</div>
-              <div className="os-teyit-kazanc">Tahmini kazanç: <b>{TL(onlineOdeme.net)}</b></div>
+              <div className="os-teyit-odeme">
+                <div className="os-teyit-etiket">Müşteri nasıl ödedi?</div>
+                <div className="os-teyit-secenek">
+                  <button type="button" className={!tutarTeyit.yk ? 'secili' : ''} onClick={() => setTutarTeyit((t) => ({ ...t, yk: null }))}>Kart / Online</button>
+                  {YEMEK_KARTLARI.map((m) => (
+                    <button key={m} type="button" className={tutarTeyit.yk === m ? 'secili' : ''} onClick={() => setTutarTeyit((t) => ({ ...t, yk: m }))}>{m}</button>
+                  ))}
+                </div>
+              </div>
+              {tutarTeyit.yk ? (() => {
+                const y = yemekKartiOzet(onlineTeyitKalemleri);
+                return (
+                  <div className="os-teyit-kazanc">
+                    {tutarTeyit.yk} yemek kartından gelecek: <b>{TL(y.musteri)}</b> · {onlineOdeme.platform?.ad || 'Platform'}'a komisyon borcu: <b>{TL(y.borc)}</b>
+                  </div>
+                );
+              })() : (
+                <div className="os-teyit-kazanc">Tahmini kazanç: <b>{TL(onlineOdeme.net)}</b></div>
+              )}
             </div>
             <div className="os-teyit-dugmeler">
               <button className="os-teyit-geri" onClick={() => { setTutarTeyit(null); setPayMode(false); }}>
                 <ArrowLeft size={18} /> Geri Dön
               </button>
-              <button className="os-teyit-evet" onClick={() => kontrolluOde(() => { const c = tutarTeyit.cari; setTutarTeyit(null); handlePayToCari(c.id); })}>
+              <button className="os-teyit-evet" onClick={() => kontrolluOde(() => { const c = tutarTeyit.cari; const m = tutarTeyit.yk || null; setTutarTeyit(null); handlePayToCari(c.id, m); })}>
                 <Check size={18} /> Evet, Cariye Gönder
               </button>
             </div>

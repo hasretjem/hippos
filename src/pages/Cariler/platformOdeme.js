@@ -1,4 +1,4 @@
-// Platform (Yemeksepeti / Uber Eats) ödemesi eşleştirme — saf fonksiyonlar, ekrandan bağımsız.
+// Platform (Yemeksepeti / Trendyol Go / Migros Yemek) ödemesi eşleştirme — saf fonksiyonlar, ekrandan bağımsız.
 // Platform ödemeleri en eski siparişten başlayarak yapılır: yatan tutarı veren en kısa sipariş dizisi aranır.
 
 export const kurus2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -59,9 +59,10 @@ export function odemeNotu(odemeId, fark, aciklama) {
   return parca.join(' · ');
 }
 
-// ---- Yemeksepeti dönemleri ----
-// Yemeksepeti siparişleri Pazartesi–Pazar haftalık faturalar; ayrıca ayın 1–15 ve 16–ay sonu arasında böler
-// (ör. 30 Kasım Pazartesi tek başına bir dönem). Ödeme dönem bitişinden 2 gün sonra yatıyor.
+// ---- Platform dönemleri ----
+// Aynı kural veritabanındaki platform_donem() fonksiyonunda da var (otomatik fatura saat başı orada kesilir).
+// 'ys'  (Yemeksepeti): ayın 1–7, 8–14, 15–21, 22–28 ve 29–ay sonu; ödeme dönemden sonraki ilk Perşembe.
+// 'haftalik' (Trendyol Go vb.): Pazartesi–Pazar; ödeme ertesi Pazartesi.
 const gunEkle = (s, n) => {
   const d = new Date(`${s}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
@@ -70,27 +71,40 @@ const gunEkle = (s, n) => {
 export function bugunStr(simdi = Date.now()) {
   return gunStr(simdi);
 }
-export function donemAraligi(ts) {
-  const g = gunStr(ts);
-  const d = new Date(`${g}T00:00:00Z`);
-  const haftaGun = (d.getUTCDay() + 6) % 7; // Pazartesi = 0
-  const haftaBas = gunEkle(g, -haftaGun);
-  const haftaBit = gunEkle(haftaBas, 6);
-  const [y, m, gun] = g.split('-').map(Number);
-  const aySon = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const iki = (n) => String(n).padStart(2, '0');
-  const yariBas = `${y}-${iki(m)}-${gun <= 15 ? '01' : '16'}`;
-  const yariBit = `${y}-${iki(m)}-${gun <= 15 ? '15' : iki(aySon)}`;
-  return { bas: haftaBas > yariBas ? haftaBas : yariBas, bit: haftaBit < yariBit ? haftaBit : yariBit };
+export function donemTipi(pl) {
+  if (!pl) return 'ys';
+  return pl.donem || (pl.anahtar === 'yemeksepeti' ? 'ys' : 'haftalik');
 }
-export const tahminiOdeme = (bit) => (bit ? gunEkle(bit, 2) : null);
+export function donemAraligi(ts, tip = 'ys') {
+  const g = gunStr(ts);
+  const [y, m, gun] = g.split('-').map(Number);
+  const iki = (n) => String(n).padStart(2, '0');
+  if (tip === 'haftalik') {
+    const d = new Date(`${g}T00:00:00Z`);
+    const haftaGun = (d.getUTCDay() + 6) % 7; // Pazartesi = 0
+    const bas = gunEkle(g, -haftaGun);
+    return { bas, bit: gunEkle(bas, 6) };
+  }
+  const aySon = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const basGun = gun <= 7 ? 1 : gun <= 14 ? 8 : gun <= 21 ? 15 : gun <= 28 ? 22 : 29;
+  const bitGun = basGun === 29 ? aySon : basGun + 6;
+  return { bas: `${y}-${iki(m)}-${iki(basGun)}`, bit: `${y}-${iki(m)}-${iki(bitGun)}` };
+}
+// Tahmini ödeme günü: 'ys' → dönem bitişinden sonraki ilk Perşembe, 'haftalik' → ertesi gün (Pazartesi)
+export function tahminiOdeme(bit, tip = 'ys') {
+  if (!bit) return null;
+  if (tip === 'haftalik') return gunEkle(bit, 1);
+  const d = new Date(`${bit}T00:00:00Z`);
+  const fark = ((4 - d.getUTCDay() + 7) % 7) || 7; // 4 = Perşembe
+  return gunEkle(bit, fark);
+}
 
 // Bitmiş dönemlere göre gruplar: [{ bas, bit, hareketler, toplam }] — bugün içinde olan dönem dahil edilmez.
-export function bitmisDonemler(hareketler, simdi = Date.now()) {
+export function bitmisDonemler(hareketler, simdi = Date.now(), tip = 'ys') {
   const bugun = bugunStr(simdi);
   const m = new Map();
   (hareketler || []).forEach((h) => {
-    const { bas, bit } = donemAraligi(h.ts);
+    const { bas, bit } = donemAraligi(h.ts, tip);
     if (bit >= bugun) return;
     const k = `${bas}|${bit}`;
     if (!m.has(k)) m.set(k, { bas, bit, hareketler: [] });
