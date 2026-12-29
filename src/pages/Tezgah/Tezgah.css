@@ -86,7 +86,7 @@ body.tt-govde { overflow: hidden; overscroll-behavior: none; background: #FBF5EC
 .tt-satirlar { display: flex; flex-direction: column; gap: 12px; }
 .tt-satir { background: #FFFFFF; border-radius: 26px; padding: 18px 20px; box-shadow: 0 4px 14px rgba(43, 29, 20, .07); }
 .tt-satir > div:first-child { display: flex; align-items: center; gap: 16px; }
-.tt-satir > div:first-child > div:first-child { flex: 1; min-width: 0; }
+.tt-satir > div:first-child > div:not(.tt-sayac) { flex: 1; min-width: 0; }
 .tt-satir b { display: block; font-size: 30px; font-weight: 700; line-height: 1.12; color: var(--kahve) !important; }
 .tt-satir span { display: block; margin-top: 5px; font-size: 25px; font-weight: 500; line-height: 1.28; color: var(--kahve2) !important; }
 .tt-satir .tt-eksik { color: #7E2212 !important; font-weight: 700; }
@@ -146,7 +146,7 @@ body.tt-govde { overflow: hidden; overscroll-behavior: none; background: #FBF5EC
 .tt-fis { margin: 4px 0 24px; padding: 22px 34px 30px; background: #FFFFFF; box-shadow: 0 4px 18px rgba(43, 29, 20, .12); --d: 11px;
   -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - var(--d)) no-repeat, conic-gradient(from 135deg at top, #000 90deg, #0000 0) bottom / calc(2 * var(--d)) var(--d) repeat-x;
   mask: linear-gradient(#000 0 0) top / 100% calc(100% - var(--d)) no-repeat, conic-gradient(from 135deg at top, #000 90deg, #0000 0) bottom / calc(2 * var(--d)) var(--d) repeat-x; }
-.tt-fis section + section { margin-top: 18px; padding-top: 18px; border-top: 3px dashed #6B5444; }
+.tt-fis > div:not(:empty) + section, .tt-fis > section + section { margin-top: 18px; padding-top: 18px; border-top: 3px dashed #6B5444; }
 .tt-kok .tt-fis h2 { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 8px; font-size: 38px; }
 .tt-fis h2 b { font: inherit; color: var(--turuncu-k) !important; }
 .tt-f-satir { width: 100%; min-height: 62px; padding: 6px 0; border: 0; background: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; text-align: left; font: 600 33px/1.15 'Figtree', sans-serif; color: var(--kahve) !important; -webkit-tap-highlight-color: transparent; }
@@ -156,7 +156,6 @@ body.tt-govde { overflow: hidden; overscroll-behavior: none; background: #FBF5EC
 .tt-f-satir.kondu { opacity: .45; text-decoration: line-through; text-decoration-thickness: 3px; }
 .tt-fis small { display: block; margin: -4px 0 8px 27px; font-size: 27px; font-weight: 500; line-height: 1.3; color: var(--kahve2) !important; }
 .tt-fis p { margin: 6px 0 8px; padding: 10px 16px; border: 3px solid var(--kahve); font-size: 29px; font-weight: 700; color: var(--kahve) !important; }
-.tt-sahne { height: 246px; margin-bottom: 14px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .tt-sahne > div { position: relative; flex-shrink: 0; }
 .tt-sahne img { position: absolute; max-width: none; }
 .tt-hazirla .tt-numara b { font-size: 25px; font-weight: 700; color: var(--turuncu-k) !important; }
@@ -173,3 +172,53 @@ body.tt-govde { overflow: hidden; overscroll-behavior: none; background: #FBF5EC
 .tt-icler.kucuk .tt-ic small { font-size: 20px; }
 .tt-icler.kucuk .tt-ic em { top: 2px; right: 2px; min-width: 38px; height: 38px; border-radius: 19px; font-size: 23px; }
 .tt-icler.kucuk .arti i { font-size: 60px; }
+
+/* Birden çok sandviç: solda biri, sağda biri, ortada fiş çizgisi */
+.tt-f-iki { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tt-f-iki > section { padding: 0 20px 14px 0; }
+.tt-f-iki > section:nth-child(even) { padding: 0 0 14px 20px; border-left: 3px dashed #6B5444; }
+.tt-f-iki > section:nth-child(n+3) { padding-top: 14px; border-top: 3px dashed #6B5444; }
+.tt-fis:has(.tt-f-iki) { padding-left: 26px; padding-right: 26px; }
+
+.tt-sahne { margin-bottom: 14px; display: flex; align-items: flex-end; justify-content: center; }
+.tt-fis h2 i { display: inline-block; margin-right: .28em; font-style: normal; }
+.tt-fis h2 i:not(:last-child)::after { content: ','; }
+/* Fişin boyu: --y yazı, --s satır. Yer varsa büyük, ürün çoksa küçük */
+.tt-fis { --y: 40px; --s: 74px; }
+.tt-fis.sik1 { --y: 36px; --s: 64px; }
+.tt-fis.sik2 { --y: 32px; --s: 54px; }
+.tt-fis.sik3, .tt-fis.sik4 { --y: 27px; --s: 41px; }
+.tt-fis:has(.tt-f-iki) { --y: 35px; --s: 68px; }
+.tt-fis.sik1:has(.tt-f-iki) { --y: 32px; --s: 58px; }
+.tt-fis.sik2:has(.tt-f-iki) { --y: 29px; --s: 47px; }
+.tt-fis.sik3:has(.tt-f-iki) { --y: 28px; --s: 43px; }
+.tt-fis.sik4:has(.tt-f-iki) { --y: 26px; --s: 38px; }
+.tt-fis .tt-f-satir { min-height: var(--s); padding: 2px 0; font-size: var(--y); }
+.tt-fis .tt-f-satir b { font-size: calc(var(--y) + 3px); }
+.tt-kok .tt-fis h2 { font-size: calc(var(--y) + 5px); }
+.tt-kok .tt-f-iki h2 { font-size: calc(var(--y) + 2px); }
+.tt-fis small, .tt-fis p { font-size: calc(var(--y) - 4px); }
+.tt-fis.sik2 .tt-sahne, .tt-fis.sik3 .tt-sahne { margin-bottom: 7px; }
+.tt-fis.sik3 > * + section, .tt-fis.sik4 > * + section { margin-top: 8px; padding-top: 8px; }
+.tt-f-iki section + section { margin-top: 0; }
+/* Sipariş satırındaki resim */
+.tt-s-resim { flex: 0 0 190px; height: 120px; display: flex; align-items: center; justify-content: center; font-style: normal; }
+.tt-s-resim:empty { display: none; }
+.tt-s-resim img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.tt-s-resim .tt-sahne { margin: 0; align-items: center; }
+.tt-s-resim .tt-sahne img { max-width: none; max-height: none; object-fit: fill; }
+.tt-satir .tt-sayac { width: 176px; }
+
+.tt-ana[data-eksik=true] { background: #6B5444; }
+/* Çok ürünlü siparişte üst kısım da küçülür, yer fişe kalır */
+.tt-hazirla.dar { gap: 10px; padding-top: 12px; padding-bottom: 18px; }
+.tt-hazirla.dar .tt-numara { display: flex; align-items: baseline; gap: 16px; }
+.tt-hazirla.dar .tt-numara strong { font-size: 84px; margin: 0; }
+.tt-hazirla.dar .tt-numara strong.uzun { font-size: 58px; }
+.tt-hazirla.dar .tt-numara b { max-width: 130px; }
+.tt-hazirla.dar .tt-ana { height: 92px; }
+.tt-hazirla.dar .tt-fis { margin: 0; padding-top: 14px; padding-bottom: 20px; }
+.tt-hazirla.dar .tt-f-iki > section { padding-bottom: 8px; }
+.tt-hazirla.dar .tt-f-iki > section:nth-child(n+3) { padding-top: 8px; }
+.tt-kok .tt-hazirla.dar .tt-f-iki h2 { margin-bottom: 2px; font-size: 23px; letter-spacing: -.035em; white-space: nowrap; }
+.tt-hazirla.dar .tt-f-iki .tt-sahne { margin-bottom: 4px; }

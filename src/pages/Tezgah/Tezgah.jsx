@@ -1,7 +1,7 @@
 // Tezgah tableti (/tezgah), dik tutulur. Sadece tezgahtar kullanır.
 // Akış: kategoriler → ürün (kendin yap ya da hazır) → sipariş ekranı (içecek? paket mi, burada mı?) → kasaya gönder → bakarak hazırla → Hazır → Sandviç
 // Ürün ekranları Perpa Sandviç sitesinin kendisidir (tezgah/siteKoprusu.js); site değişince tablet de değişir. Üründe 1 sn basılı tutunca tükendi olur.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import '@fontsource/bricolage-grotesque/800.css';
 import '@fontsource/figtree/500.css';
 import '@fontsource/figtree/600.css';
@@ -12,7 +12,7 @@ import { kullaniciDegistir, sifreDegistir } from '../../services/oturum';
 import { mesgulAyarla } from '../../services/surum';
 import { aktifMi, fotoHaritasi, kalemYap, okunurAd } from '../../tezgah/urunler';
 import { SITE_ADRES, SITE_KOK, basilanUrun, ekmekBilgisi, siteKalemleri, siteSatiri, tabletMenusu } from '../../tezgah/siteKoprusu';
-import { CAY_TURLERI, buyukMu, cayMi, icecekKartlari, icecekListesi } from '../../tezgah/icecek';
+import { CAY_TURLERI, buyukMu, cayMi, icecekKartlari, icecekListesi, sicakIcecekMi } from '../../tezgah/icecek';
 import { BuyukCay, CAY_RENK, Fincan, KucukCay } from '../../tezgah/ikonlar';
 import { SAHNE_G, diziSirasi, ekmekKati, sandvicDiz } from '../../tezgah/sandvic';
 import { tezgahAyarOku, tezgahAyarYaz } from '../../tezgah/useTezgah';
@@ -81,6 +81,7 @@ export default function Tezgah({ data, kullanici }) {
   const [ekran, setEkran] = useState(() => (kayit.current ? 'siparis' : 'site')); // site | siparis | icecek | hazirla
   const [no, setNo] = useState(() => { const n = oku(NO); return n?.gun === bugun() ? n.no : null; });
   const [favori, setFavori] = useState(null);
+  const yerRef = useRef(null); // "Paket mi, burada mı?" bölümü: cevaplanmadan alttaki düğme oraya indirir
   const [duzen, setDuzen] = useState(false); // hızlı içecekleri seçme
   const [gonderiyor, setGonderiyor] = useState(false);
   const [gitti, setGitti] = useState(null);
@@ -322,9 +323,17 @@ export default function Tezgah({ data, kullanici }) {
   };
 
   // ---- Ekranlar ----
+  const satirResmi = (s) => {
+    if (s.sandvic) return <SandvicResmi satir={s} g={190} h={110} />;
+    const p = s.parcalar.length === 1 ? s.parcalar[0].p : null;
+    if (p && sicakIcecekMi(p)) return <Bardak p={p} cay={s.cay} en={0.8} />;
+    const foto = p && fotolar.get(String(p.id));
+    return foto ? <img src={foto} alt="" onError={gizle} /> : null;
+  };
   const satirCiz = (s) => (
     <div key={s.key} className="tt-satir">
       <div>
+        <i className="tt-s-resim">{satirResmi(s)}</i>
         <div><b>{s.ad}</b>{s.not && <span>{s.not}</span>}{s.musteriNotu && <span>Not: {s.musteriNotu}</span>}{s.eksik && <span className="tt-eksik">Bir ürünü kasada bulunamadı, kasaya söyle</span>}<strong>{TLk(satirTutar(s) * s.adet)}</strong></div>
         <Sayac n={s.adet} ad={s.ad} eksi={() => adetDegis(s.key, -1)} arti={() => adetDegis(s.key, 1)} />
       </div>
@@ -345,15 +354,15 @@ export default function Tezgah({ data, kullanici }) {
             <h2>İçecek ister misiniz?</h2>
             <div className="tt-icler kucuk">{favKeyler.map((k) => icecekKutusu(icecekler.find((c) => c.key === k)))}<Dugme className="tt-ic arti" aria-label="Bütün içecekler" onClick={() => git('icecek')}><i>+</i><b>Diğer</b></Dugme></div>
           </section>
-          <section>
+          <section ref={yerRef}>
             <h2>Paket mi, burada mı?</h2>
-            <div className="tt-yer">{[['paket', 'Paket'], ['masa', 'Burada']].map(([k, ad]) => <Dugme key={k} aria-pressed={yer === k} className={yer === k ? 'on' : ''} onClick={() => { setYer(k); if (k === 'paket') setMasa(null); }}>{ad}</Dugme>)}</div>
+            <div className="tt-yer">{[['paket', 'Paket'], ['masa', 'Burada']].map(([k, ad]) => <Dugme key={k} aria-pressed={yer === k} className={yer === k ? 'on' : ''} onClick={() => { setYer(k); if (k === 'paket') setMasa(null); else setTimeout(() => yerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), 60); }}>{ad}</Dugme>)}</div>
             {yer === 'masa' && <MasaSec secili={masa} dolu={masaDolu} sec={setMasa} />}
           </section>
         </div>
         <div className="tt-alt">
           <div className="tt-toplam"><span>Toplam</span><b>{TLk(toplam)}</b></div>
-          <Dugme className="tt-kirmizi tt-ana" disabled={!dolu || gonderiyor || !yer || (yer === 'masa' && !masa)} onClick={gonder}>{gonderiyor ? 'Gönderiliyor…' : !yer ? 'Paket mi, burada mı?' : yer === 'masa' && !masa ? 'Masa numarasını seç' : 'Kasaya gönder'}</Dugme>
+          <Dugme className="tt-kirmizi tt-ana" disabled={!dolu || gonderiyor} data-eksik={!yer || (yer === 'masa' && !masa)} onClick={() => { if (!yer || (yer === 'masa' && !masa)) yerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); else gonder(); }}>{gonderiyor ? 'Gönderiliyor…' : !yer ? 'Paket mi, burada mı?' : yer === 'masa' && !masa ? 'Masa numarasını seç' : 'Kasaya gönder'}</Dugme>
         </div>
       </>
     );
@@ -442,49 +451,55 @@ function SifreDegistir({ kim, kapat, soyle }) {
 }
 
 // Sandviçin bitmiş hâli: bütün malzemeleri yerinde, tek resim
-const SAHNE = { g: 660, h: 230 };
-function SandvicResmi({ ekmek, secim }) {
-  const kat = ekmekKati(ekmek);
+function SandvicResmi({ satir, g, h }) {
+  const kat = ekmekKati(ekmekBilgisi(satir.parcalar[0].p));
+  const secim = satir.parcalar.slice(1).map((x) => ({ key: String(x.p.id), ad: okunurAd(x.p), adet: x.adet }));
   const { katlar, yukseklik } = sandvicDiz(kat, secim, 'siki');
   if (!katlar.length) return null;
-  const o = Math.min((SAHNE.g - 20) / 950, SAHNE.h / yukseklik, kat.kucuk ? 0.8 : 0.66);
+  const o = Math.min(g / (kat.kucuk ? 760 : 960), h / yukseklik);
   return (
-    <div className="tt-sahne" aria-hidden="true"><div style={{ width: SAHNE.g, height: yukseklik * o }}>
-      {katlar.map((k) => <img key={k.key} src={k.src} alt="" style={{ left: SAHNE.g / 2 + (k.x - SAHNE_G / 2) * o, bottom: k.alt * o, width: k.w * o, height: k.h * o, zIndex: k.z, transform: k.ayna ? 'scaleX(-1)' : undefined }} />)}
+    <div className="tt-sahne" aria-hidden="true" style={{ height: h }}><div style={{ width: g, height: yukseklik * o }}>
+      {katlar.map((k) => <img key={k.key} src={k.src} alt="" style={{ left: g / 2 + (k.x - SAHNE_G / 2) * o, bottom: k.alt * o, width: k.w * o, height: k.h * o, zIndex: k.z, transform: k.ayna ? 'scaleX(-1)' : undefined }} />)}
     </div></div>
   );
 }
 
-// Kasaya gitti, tezgahtar buradan bakarak hazırlar: üstte sandviçin bitmiş hâli, altında fiş gibi liste. Satıra dokununca üstü çizilir (zorunlu değil).
+// Kasaya gitti, tezgahtar buradan bakarak hazırlar: üstte sandviçin bitmiş hâli, altında fiş gibi liste.
+// İki ve daha çok sandviçte fiş ortadan ikiye bölünür: biri solda biri sağda, iki tezgahtar aynı anda yapar. Satıra dokununca üstü çizilir (zorunlu değil).
 function Hazirla({ gitti, odeme, konan, setKonan, masaAc, hazir }) {
   const degis = (k) => setKonan((o) => ({ ...o, [k]: !o[k] }));
+  // En büyük boyla başlar, ekrana sığmadıkça küçülür (4: resim de kalkar); kaydırma ancak ona da sığmazsa
+  const kutu = useRef(null);
+  const [sik, setSik] = useState(0);
+  useLayoutEffect(() => { const k = kutu.current; if (k && sik < 4 && k.scrollHeight > k.clientHeight + 2) setSik(sik + 1); }, [sik, gitti]);
   const { masa } = gitti;
   const od = odeme === 'odendi' ? ['iyi', 'Ödendi'] : odeme === 'kapandi' ? ['', 'Kasada kapatıldı'] : ['bekle', 'Ödenmedi'];
   const satir = (k, ad, n) => <button type="button" key={k} aria-pressed={!!konan[k]} className={`tt-f-satir ${konan[k] ? 'kondu' : ''}`} onClick={() => degis(k)}><span>{ad}</span>{n > 1 && <b>×{n}</b>}</button>;
   const sandvicler = gitti.satirlar.filter((s) => s.sandvic);
+  const iki = sandvicler.length > 1;
   const icecekMi = (s) => s.parcalar.length > 0 && s.parcalar.every((x) => x.p.kategori === 'İÇECEKLER');
   const icecekler = gitti.satirlar.filter((s) => !s.sandvic && icecekMi(s));
   const diger = gitti.satirlar.filter((s) => !s.sandvic && !icecekMi(s));
   // Ekmek en üstte, malzemeler ekmeğe konma sırasıyla (sürülenler ekmeğin hemen altında). Kendin yapta ekmek zaten başlıkta yazar
   const malzemeler = (s) => [...(s.web?.tip === 'byo' ? [] : [s.parcalar[0]]), ...s.parcalar.slice(1).map((x) => [x, diziSirasi(okunurAd(x.p))]).sort((a, b) => a[1] - b[1]).map(([x]) => x)];
   return (
-    <div className="tt-hazirla">
+    <div className={`tt-hazirla ${sik > 2 ? 'dar' : ''}`}>
       <header>
         {/* Müşteri kasada bunu söyler: pakette sipariş numarası, burada yiyende masası (kasadaki kartta da aynısı yazar) */}
         <div className="tt-numara"><b>Müşteriye söyle:</b><strong className={masa ? 'uzun' : ''}>{masa ? masaKisa(masa) : gitti.no}</strong><span>{masa ? '' : 'Paket · '}{TLk(gitti.toplam)}</span></div>
         {masa && <Dugme className="tt-cizgili" onClick={masaAc}>Masa değiştir</Dugme>}
         <em className={od[0]} role="status">{od[1]}</em>
       </header>
-      <div className="tt-h-kaydir">
-        <div className="tt-fis">
-          {sandvicler.map((s) => (
+      <div className="tt-h-kaydir" ref={kutu}>
+        <div className={`tt-fis sik${sik}`}>
+          <div className={iki ? 'tt-f-iki' : ''}>{sandvicler.map((s) => (
             <section key={s.key}>
-              <SandvicResmi ekmek={ekmekBilgisi(s.parcalar[0].p)} secim={s.parcalar.slice(1).map((x) => ({ key: String(x.p.id), ad: okunurAd(x.p), adet: x.adet }))} />
-              <h2>{s.ad}{s.adet > 1 && <b>×{s.adet}</b>}</h2>
+              {sik < 4 && <SandvicResmi satir={s} g={iki ? 322 : 676} h={(iki ? [190, 150, 118, 96] : [330, 270, 210, 150])[sik]} />}
+              <h2><span>{s.ad.split(', ').map((x) => <i key={x}>{x}</i>)}</span>{s.adet > 1 && <b>×{s.adet}</b>}</h2>
               {malzemeler(s).map((x) => satir(`${s.key}:${x.p.id}`, x === s.parcalar[0] ? `${okunurAd(x.p)} Ekmek`.replace(/ekmek ekmek$/i, 'Ekmek') : okunurAd(x.p), x.adet))}
               {s.musteriNotu && <p>Not: {s.musteriNotu}</p>}
             </section>
-          ))}
+          ))}</div>
           {diger.length > 0 && <section>{diger.map((s) => <div key={s.key}>{satir(s.key, s.ad, s.adet)}{s.not && <small>{s.not}</small>}{s.musteriNotu && <p>Not: {s.musteriNotu}</p>}</div>)}</section>}
           {icecekler.length > 0 && <section><h2>İçecek</h2>{icecekler.map((s) => <div key={s.key}>{satir(s.key, `${s.ad}${s.cayli ? ` (${s.cay})` : ''}`, s.adet)}{s.musteriNotu && <p>Not: {s.musteriNotu}</p>}</div>)}</section>}
         </div>
