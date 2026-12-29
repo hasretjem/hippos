@@ -12,9 +12,9 @@ import { kullaniciDegistir, sifreDegistir } from '../../services/oturum';
 import { mesgulAyarla } from '../../services/surum';
 import { aktifMi, fotoHaritasi, kalemYap, okunurAd } from '../../tezgah/urunler';
 import { SITE_ADRES, SITE_KOK, basilanUrun, ekmekBilgisi, siteKalemleri, siteSatiri, tabletMenusu } from '../../tezgah/siteKoprusu';
-import { CAY_TURLERI, buyukMu, cayMi, icecekKartlari, icecekListesi, sicakIcecekMi } from '../../tezgah/icecek';
+import { CAY_TURLERI, buyukMu, cayMi, icecekKartlari, icecekListesi } from '../../tezgah/icecek';
 import { BuyukCay, CAY_RENK, Fincan, KucukCay } from '../../tezgah/ikonlar';
-import { SAHNE_G, diziSirasi, ekmekKati, malzemeGorseli, sandvicDiz } from '../../tezgah/sandvic';
+import { SAHNE_G, diziSirasi, ekmekKati, sandvicDiz } from '../../tezgah/sandvic';
 import { tezgahAyarOku, tezgahAyarYaz } from '../../tezgah/useTezgah';
 import { bildirimYolla } from '../../tezgah/bildirim';
 import { ekmekUrunuMu } from '../../web/webMenu';
@@ -27,7 +27,8 @@ const masaKisa = (m) => String(m).replace('Alt Masa', 'Alt Kat');
 const SEPET = 'hippos_tezgah_sepet';
 const NO = 'hippos_tezgah_no';
 const FAVORI = 'icecek_favori';
-const EN_COK_FAVORI = 7;
+const EN_COK_FAVORI = 11; // "Diğer" ile iki sıra
+const ILK_FAVORI = [/^büyük çay$/, /^küçük çay$/, /^su$/, /^coca cola$/, /^cola zero$/, /^niğde gazoz/, /^çamlıca gazoz/, /^[iı]ce tea limon/, /^[iı]ce tea şeftali/, /^[iı]ce tea mango/];
 const BOS_SITE = { sepet: [], kalemler: [] };
 const oku = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
 const yaz = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* saklanamazsa bu açılışta geçerli */ } };
@@ -289,7 +290,7 @@ export default function Tezgah({ data, kullanici }) {
   const { sicak, soguk } = useMemo(() => icecekKartlari(products.filter((p) => p.kategori === 'İÇECEKLER' && aktifMi(p)), okunurAd), [products]);
   const icecekler = [...sicak, ...soguk];
   const kartUrunleri = (c) => (c.secenekler || [c]).map((x) => String(x.p.id));
-  const varsayilan = [icecekler.find((c) => c.ikon === 'b'), icecekler.find((c) => c.ikon === 'k'), icecekler.find((c) => c.p && /^su$/i.test(c.ad))].filter(Boolean).map((c) => c.key);
+  const varsayilan = ILK_FAVORI.map((re) => icecekler.find((c) => re.test(c.ad.toLocaleLowerCase('tr-TR')))).filter(Boolean).map((c) => c.key);
   const favKeyler = (favori || varsayilan).filter((k) => icecekler.some((c) => c.key === k));
   const favDegis = (k) => {
     const var_ = favKeyler.includes(k);
@@ -342,7 +343,7 @@ export default function Tezgah({ data, kullanici }) {
           <div className="tt-satirlar">{satirlar.map(satirCiz)}</div>
           <section>
             <h2>İçecek ister misiniz?</h2>
-            <div className="tt-icler">{favKeyler.map((k) => icecekKutusu(icecekler.find((c) => c.key === k)))}<Dugme className="tt-ic arti" aria-label="Bütün içecekler" onClick={() => git('icecek')}><i>+</i><b>Diğer</b></Dugme></div>
+            <div className="tt-icler kucuk">{favKeyler.map((k) => icecekKutusu(icecekler.find((c) => c.key === k)))}<Dugme className="tt-ic arti" aria-label="Bütün içecekler" onClick={() => git('icecek')}><i>+</i><b>Diğer</b></Dugme></div>
           </section>
           <section>
             <h2>Paket mi, burada mı?</h2>
@@ -366,7 +367,7 @@ export default function Tezgah({ data, kullanici }) {
       </>
     );
   } else if (ekran === 'hazirla' && gitti) {
-    icerik = <Hazirla gitti={gitti} odeme={odeme} fotolar={fotolar} konan={konan} setKonan={setKonan} masaAc={() => setPencere('masa')} hazir={hazir} />;
+    icerik = <Hazirla gitti={gitti} odeme={odeme} konan={konan} setKonan={setKonan} masaAc={() => setPencere('masa')} hazir={hazir} />;
   }
 
   // Kasanın tezgaha yazdığı not ("43 çatal istiyor"): "Tamam" denene kadar en üstte durur
@@ -440,63 +441,52 @@ function SifreDegistir({ kim, kapat, soyle }) {
   );
 }
 
-// Karodaki malzeme resmi (sitede çekirdekli yeşil zeytinin kendi resmi yok, siyah görünmesin)
-const malzemeResmi = (ad) => (/çekirdekli.*yeşil/i.test(ad) ? '/tezgah-gorsel/kat/k-kesik-yesil-zeytin.webp' : malzemeGorseli(ad, { ad: '', kucuk: true }));
-// Ekmeğe konma sırası: alttan üste
-const dizili = (satir) => satir.parcalar.slice(1).map((x) => ({ key: String(x.p.id), ad: okunurAd(x.p), adet: x.adet })).sort((a, b) => diziSirasi(a.ad) - diziSirasi(b.ad));
-
-const SAHNE = { g: 736, h: 300 };
+// Sandviçin bitmiş hâli: bütün malzemeleri yerinde, tek resim
+const SAHNE = { g: 660, h: 230 };
 function SandvicResmi({ ekmek, secim }) {
   const kat = ekmekKati(ekmek);
-  const { katlar, yukseklik } = sandvicDiz(kat, secim, secim.length > 7 ? 'siki' : 'acik');
+  const { katlar, yukseklik } = sandvicDiz(kat, secim, 'siki');
   if (!katlar.length) return null;
-  const o = Math.min((SAHNE.g - 60) / 950, (SAHNE.h - 24) / yukseklik, kat.kucuk ? 0.86 : 0.72);
+  const o = Math.min((SAHNE.g - 20) / 950, SAHNE.h / yukseklik, kat.kucuk ? 0.8 : 0.66);
   return (
-    <div className="tt-sahne"><div style={{ width: SAHNE.g, height: yukseklik * o }}>
+    <div className="tt-sahne" aria-hidden="true"><div style={{ width: SAHNE.g, height: yukseklik * o }}>
       {katlar.map((k) => <img key={k.key} src={k.src} alt="" style={{ left: SAHNE.g / 2 + (k.x - SAHNE_G / 2) * o, bottom: k.alt * o, width: k.w * o, height: k.h * o, zIndex: k.z, transform: k.ayna ? 'scaleX(-1)' : undefined }} />)}
     </div></div>
   );
 }
 
-// Kasaya gitti, tezgahtar buradan bakarak hazırlar. Dokunmak zorunlu değil; dokundukça sandviç resmi büyür.
-function Hazirla({ gitti, odeme, fotolar, konan, setKonan, masaAc, hazir }) {
-  const sandvicler = gitti.satirlar.filter((s) => s.sandvic);
-  const diger = gitti.satirlar.filter((s) => !s.sandvic);
-  const [secili, setSecili] = useState(0);
-  const s = sandvicler[secili];
-  const degis = (k, x) => setKonan((o) => { const l = o[k] || []; return { ...o, [k]: l.includes(x) ? l.filter((y) => y !== x) : [...l, x] }; });
-  const olan = (s && konan[s.key]) || [];
-  const liste = s ? dizili(s) : [];
-  const ekmek = s && ekmekBilgisi(s.parcalar[0].p);
+// Kasaya gitti, tezgahtar buradan bakarak hazırlar: üstte sandviçin bitmiş hâli, altında fiş gibi liste. Satıra dokununca üstü çizilir (zorunlu değil).
+function Hazirla({ gitti, odeme, konan, setKonan, masaAc, hazir }) {
+  const degis = (k) => setKonan((o) => ({ ...o, [k]: !o[k] }));
   const { masa } = gitti;
   const od = odeme === 'odendi' ? ['iyi', 'Ödendi'] : odeme === 'kapandi' ? ['', 'Kasada kapatıldı'] : ['bekle', 'Ödenmedi'];
+  const satir = (k, ad, n) => <button type="button" key={k} aria-pressed={!!konan[k]} className={`tt-f-satir ${konan[k] ? 'kondu' : ''}`} onClick={() => degis(k)}><span>{ad}</span>{n > 1 && <b>×{n}</b>}</button>;
+  const sandvicler = gitti.satirlar.filter((s) => s.sandvic);
+  const icecekMi = (s) => s.parcalar.length > 0 && s.parcalar.every((x) => x.p.kategori === 'İÇECEKLER');
+  const icecekler = gitti.satirlar.filter((s) => !s.sandvic && icecekMi(s));
+  const diger = gitti.satirlar.filter((s) => !s.sandvic && !icecekMi(s));
+  // Ekmek en üstte, malzemeler ekmeğe konma sırasıyla (sürülenler ekmeğin hemen altında). Kendin yapta ekmek zaten başlıkta yazar
+  const malzemeler = (s) => [...(s.web?.tip === 'byo' ? [] : [s.parcalar[0]]), ...s.parcalar.slice(1).map((x) => [x, diziSirasi(okunurAd(x.p))]).sort((a, b) => a[1] - b[1]).map(([x]) => x)];
   return (
     <div className="tt-hazirla">
       <header>
-        <strong>{masa ? masa.split(' ').pop() : gitti.no}</strong>
-        <div><b>{masa ? masaKisa(masa) : 'Paket'}</b><span>{TLk(gitti.toplam)}</span></div>
+        {/* Müşteri kasada bunu söyler: pakette sipariş numarası, burada yiyende masası (kasadaki kartta da aynısı yazar) */}
+        <div className="tt-numara"><b>Müşteriye söyle:</b><strong className={masa ? 'uzun' : ''}>{masa ? masaKisa(masa) : gitti.no}</strong><span>{masa ? '' : 'Paket · '}{TLk(gitti.toplam)}</span></div>
         {masa && <Dugme className="tt-cizgili" onClick={masaAc}>Masa değiştir</Dugme>}
         <em className={od[0]} role="status">{od[1]}</em>
       </header>
       <div className="tt-h-kaydir">
-        {sandvicler.length > 1 && <div className="tt-h-sekme">{sandvicler.map((x, i) => { const tam = dizili(x).every((m) => (konan[x.key] || []).includes(m.key)); return <Dugme key={x.key} aria-pressed={i === secili} className={`${i === secili ? 'on' : ''} ${tam ? 'tamam' : ''}`} onClick={() => setSecili(i)}>{i + 1}. {x.adet > 1 ? `${x.adet}× ` : ''}{x.ad}</Dugme>; })}</div>}
-        {s && (
-          <>
-            <h1>{s.adet > 1 ? `${s.adet}× ` : ''}{s.ad}</h1>
-            {s.musteriNotu && <p className="tt-h-not">Not: {s.musteriNotu}</p>}
-            <SandvicResmi ekmek={ekmek} secim={liste.filter((m) => olan.includes(m.key))} />
-            <div className="tt-secenekler">
-              {liste.map((m) => { const k = olan.includes(m.key); const img = malzemeResmi(m.ad); return <Dugme key={m.key} aria-pressed={k} className={k ? 'kondu' : ''} onClick={() => degis(s.key, m.key)}><i>{img && <img src={img} alt="" />}</i><b>{m.adet > 1 ? `${m.adet}× ` : ''}{m.ad}</b><small>{k ? 'Kondu' : ''}</small></Dugme>; })}
-            </div>
-          </>
-        )}
-        <div className={`tt-h-diger ${s ? '' : 'buyuk'}`}>
-          {diger.map((x) => {
-            const p = x.parcalar[0]?.p;
-            const f = p && fotolar.get(String(p.id));
-            const k = (konan.diger || []).includes(x.key);
-            return <Dugme key={x.key} aria-pressed={k} className={k ? 'kondu' : ''} onClick={() => degis('diger', x.key)}><i>{p && sicakIcecekMi(p) ? <Bardak p={p} cay={x.cay} en={0.62} /> : f && <img src={f} alt="" onError={gizle} />}</i><b>{x.adet > 1 ? `${x.adet}× ` : ''}{x.ad}{x.cayli ? ` (${x.cay})` : ''}{x.not && <span>{x.not}</span>}{x.musteriNotu && <span>Not: {x.musteriNotu}</span>}</b><small>{k ? 'Hazır' : ''}</small></Dugme>;
-          })}
+        <div className="tt-fis">
+          {sandvicler.map((s) => (
+            <section key={s.key}>
+              <SandvicResmi ekmek={ekmekBilgisi(s.parcalar[0].p)} secim={s.parcalar.slice(1).map((x) => ({ key: String(x.p.id), ad: okunurAd(x.p), adet: x.adet }))} />
+              <h2>{s.ad}{s.adet > 1 && <b>×{s.adet}</b>}</h2>
+              {malzemeler(s).map((x) => satir(`${s.key}:${x.p.id}`, x === s.parcalar[0] ? `${okunurAd(x.p)} Ekmek`.replace(/ekmek ekmek$/i, 'Ekmek') : okunurAd(x.p), x.adet))}
+              {s.musteriNotu && <p>Not: {s.musteriNotu}</p>}
+            </section>
+          ))}
+          {diger.length > 0 && <section>{diger.map((s) => <div key={s.key}>{satir(s.key, s.ad, s.adet)}{s.not && <small>{s.not}</small>}{s.musteriNotu && <p>Not: {s.musteriNotu}</p>}</div>)}</section>}
+          {icecekler.length > 0 && <section><h2>İçecek</h2>{icecekler.map((s) => <div key={s.key}>{satir(s.key, `${s.ad}${s.cayli ? ` (${s.cay})` : ''}`, s.adet)}{s.musteriNotu && <p>Not: {s.musteriNotu}</p>}</div>)}</section>}
         </div>
       </div>
       <footer><Dugme className="tt-yesil tt-ana" onClick={hazir}>Hazır</Dugme></footer>

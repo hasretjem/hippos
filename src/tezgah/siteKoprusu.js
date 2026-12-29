@@ -37,7 +37,6 @@ export function basilanUrun({ key, secim }, products, web) {
 // tz: tabletin eklediği ürün; porsiyon anahtarı kasadaki ürün numarasıdır
 const asilKalem = (k) => (String(k.key || '').startsWith('tz:') ? { ...k, key: `p:${k.porsiyon}`, porsiyon: 'tam' } : k);
 const cevir = (k, adet, products, web) => siparisiKalemlereCevir({ kalemler: [{ ...asilKalem(k), adet }] }, products, web?.menu, { ol: web?.ol, ayarlar: web?.ayarlar });
-const kucuk = (s) => noktaTemizle(s).toLocaleLowerCase('tr-TR');
 
 // Sitedeki sepet satırı → tablet satırı (ekranda görünen + hazırlama ekranının kullandığı parçalar)
 export function siteSatiri(uid, k, cay, products, web) {
@@ -56,15 +55,19 @@ export function siteSatiri(uid, k, cay, products, web) {
   const tek = k.tip === 'urun' && !k.salata && !(k.ekler || []).length;
   const boy = k.porsiyon === 'az' && !/\baz\b/i.test(k.ad) ? ' (Az)' : '';
   // Malzeme adları müşterinin sitede gördüğü gibi; not en sonda
-  const icerik = [k.ekmek?.ad && !String(k.ad).includes(k.ekmek.ad) ? k.ekmek.ad : null,
+  const icerik = [k.tip !== 'byo' && k.ekmek?.ad && !String(k.ad).includes(k.ekmek.ad) ? k.ekmek.ad : null,
     ...(k.malzemeler || []).map((m) => (m.adet > 1 ? `${m.adet}× ${m.ad}` : m.ad)),
     ...(k.secimler || []).map((x) => x.ad),
     ...(k.ekstralar || []).map((x) => `+${x.adet > 1 ? `${x.adet}× ` : ''}${x.ad}`),
     ...(k.ekler || []).map((x) => (x.adet > 1 ? `${x.adet}× ${x.ad}` : x.ad))].filter(Boolean).join(', ');
+  // Sitedeki adlar müşteriye hitap eder ("Kendi sandviçin"); tezgahta ve kasada ne olduğu yazar
+  const e = sandvic && k.tip === 'byo' ? ekmekBilgisi(parcalar[0].p) : null;
+  const ad = e ? `${e.boy === 'buyuk' ? 'Büyük' : 'Küçük'} Sandviç, ${e.tur === 'kepek' ? 'Kepek' : 'Beyaz'} Ekmek`
+    : `${k.ad}${boy}`.replace(/ \((Adet|Porsiyon)\)$/, '').replace(/^Kendi kahvaltı tabağın/i, 'Kahvaltı Tabağı').replace(/^Kendi salatan/i, 'Salata');
   const cayli = tek && parcalar.length === 1 && cayMi(parcalar[0].p);
   return {
     key: `w:${uid}`, uid, web: k, sandvic, adet: Math.max(1, Number(k.adet) || 1), parcalar,
-    ad: cayli ? okunurAd(parcalar[0].p).replace(/^Çay (.+)$/, '$1 Çay') : `${k.ad}${boy}`.replace(/ \((Adet|Porsiyon)\)$/, ''), not: icerik, musteriNotu: k.not || '', eksik: eksikler.length > 0,
+    ad: cayli ? okunurAd(parcalar[0].p).replace(/^Çay (.+)$/, '$1 Çay') : ad, not: icerik, musteriNotu: k.not || '', eksik: eksikler.length > 0,
     tutar: items.reduce((t, i) => t + (i.note ? 0 : Number(i.fiyat) || 0), 0),
     ...(cayli ? { cayli, cay: cay || 'Normal' } : {}),
   };
@@ -90,6 +93,7 @@ export function siteKalemleri(s, products, web, yeniId) {
 }
 
 // Hazırlama ekranındaki sandviç resmi için ekmek
+const kucuk = (s) => noktaTemizle(s).toLocaleLowerCase('tr-TR');
 export const ekmekBilgisi = (p) => ({ boy: /büyük/.test(kucuk(p?.altKategori)) ? 'buyuk' : 'kucuk', tur: /kepek|tahıl|domates/.test(kucuk(`${p?.ad} ${p?.satisAdi || ''}`)) ? 'kepek' : 'beyaz' });
 
 // ---- Tablet menüsü = sitenin menüsü + dükkânda satılıp sitede olmayanlar ----
