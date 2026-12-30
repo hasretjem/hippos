@@ -449,6 +449,25 @@ export default function useHipposData(scope = 'full') {
     return id;
   }
 
+  // Mutfağın eklediği yeni tatlı: fiyatı kasadaki "Tatlı"dan alır, KAPALI eklenir (menü gönderilince açılır),
+  // Masalar'daki şeride haber kartı düşer. Tekrar denenirse aynı id kullanılır, ikinci kayıt oluşmaz.
+  async function yeniTatliEkle({ id, ad, fotolar }) {
+    const { data: genel, error: h1 } = await supabase.from('products').select('*').eq('kategori', 'YEMEKLER').eq('ad', 'Tatlı').limit(1).maybeSingle();
+    if (h1 || !genel) throw new Error('Tatlı fiyatı okunamadı, tekrar dene');
+    const { data: satir, error: h2 } = await supabase.from('products').upsert({
+      id, kategori: genel.kategori, alt_kategori: genel.alt_kategori, ad, fiyat: genel.fiyat, durum: 'PASIF',
+      menu_sirasi: genel.menu_sirasi, sabit: false, az_porsiyon: false, az_fiyat: null, parent_id: null, is_az_variant: false,
+      gunun_menusu_kategori: 'tatli',
+    }).select().single();
+    if (h2) throw new Error('Tatlı eklenemedi, tekrar dene');
+    const urun = rowToProduct(satir);
+    setProducts((prev) => (prev.some((p) => p.id === urun.id) ? prev : [...prev, urun]));
+    broadcastMenuChanged();
+    const { error: h3 } = await supabase.from('tezgah_haber').upsert({ id: `urun-${id}`, tip: 'urun', kim: 'Mutfak', maddeler: [{ ad, urunId: id, fotolar }] });
+    if (h3) throw new Error('Kasaya haber verilemedi, tekrar dene');
+    return urun;
+  }
+
   function updateProduct(id, patch) {
     setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
     const dbPatch = {};
@@ -2828,6 +2847,7 @@ export default function useHipposData(scope = 'full') {
     bulkSetCategoryStatus,
     applyMutfakMenusu,
     addProduct,
+    yeniTatliEkle,
     updateProduct,
     bulkUpdateProducts,
     bulkUpdateCategories,

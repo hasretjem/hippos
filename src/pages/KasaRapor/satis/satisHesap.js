@@ -32,7 +32,7 @@ export const BOLUMLER = [
 function yemekAlti(ad, ak, motor) {
   const u = motor ? motor.urun(ad) : null;
   const gm = u && u.gm;
-  if (gm === 'zeytinyagli') return 'soguk';
+  if (gm === 'zeytinyagli' || gm === 'tatli') return 'soguk';
   if (gm) return 'sicak';
   const n = adNorm(ad);
   if (/tatli|helva|yogurt|cacik|meze|salata|zeytinyagli|tarator|kisir|sarma|saksuka/.test(n)) return 'soguk';

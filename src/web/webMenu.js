@@ -29,6 +29,11 @@ export function urunAdetMi(ayarlar, p) {
   return ay.adet != null ? !!ay.adet : /\sADET$/i.test(String(p?.satisAdi || p?.ad || '').trim());
 }
 
+// Kasadaki genel "Tatlı" ürünü: o gün adıyla açılmış bir tatlı varsa sitede ayrıca görünmez (kasada yedek durur).
+// Un Helvası sayılmaz: farklı fiyatlı, balık gününde genel tatlının yanında satılır.
+export const genelTatliMi = (p) => p?.kategori === 'YEMEKLER' && noktaTemizle(p.ad).toLocaleLowerCase('tr-TR') === 'tatlı';
+export const adliTatliVar = (products) => products.some((p) => aktif(p) && p.gununMenusuKategori === 'tatli' && !genelTatliMi(p) && !/helva/i.test(p.ad) && Number(p.fiyat) > 0);
+
 export function varsayilanYer(p) {
   const k = p.kategori;
   const a = p.altKategori || '';
@@ -45,6 +50,7 @@ export function varsayilanYer(p) {
     const g = p.gununMenusuKategori;
     const adk = noktaTemizle(p.satisAdi || p.ad).toLocaleLowerCase('tr-TR');
     if (!g && (adk === 'mevsim salata' || adk === 'yoğurt')) return ['sicak', 'zeytinyagli'];
+    if (g === 'tatli') return ['sicak', 'tatli'];
     if (!g && /helva/.test(adk)) return ['sicak', 'tatli'];
     if (g === 'corba') return ['sicak', 'corba'];
     if (g === 'ana_yemek') return ['sicak', 'sicak'];
@@ -635,8 +641,10 @@ export function webMenuOlustur(products, ayarlar = {}, ol = null, stok = {}) {
   const kalanOf = (x) => { const v = x ? stok?.[stokAnahtari(x, products)] : undefined; return Number.isFinite(v) ? v : undefined; };
   const salataAy = salataAyari(ayarlar);
   const stokObj = (o) => { const r = {}; Object.entries(o).forEach(([k, v]) => { if (v !== undefined) r[k] = v; }); return Object.keys(r).length ? r : undefined; };
+  const adliTatli = adliTatliVar(products);
   products.forEach((p) => {
     if (!aktif(p)) return;
+    if (adliTatli && genelTatliMi(p)) return;
     const es = esler.get(String(p.id));
     if (es && es.ana.id !== p.id) return; // küçük boy, büyüğün satırında gösterilir
     const key = `p:${p.id}`;

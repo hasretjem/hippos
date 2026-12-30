@@ -574,6 +574,7 @@ const GUNUN_MENUSU_KATEGORILER = [
   { value: 'ana_yemek', label: 'Ana Yemekler' },
   { value: 'yardimci_yemek', label: 'Yardımcı Yemekler' },
   { value: 'zeytinyagli', label: 'Zeytinyağlılar' },
+  { value: 'tatli', label: 'Tatlılar (mutfak listesi)' },
 ];
 // Bu sınıflandırma sadece bu iki alt kategorideki ürünler için anlamlı — Günün Menüsü
 // görsel oluşturma sisteminin hangi ürünü hangi bölüme koyacağını bilmesi için var.

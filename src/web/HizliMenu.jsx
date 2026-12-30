@@ -21,7 +21,7 @@ const aktifMi = (p) => String(p.durum).toUpperCase() !== 'PASIF';
 // 0: bugün açık yemek, 1: diğer açık ürün, 2: kapalı
 const oncelik = (p) => (!aktifMi(p) ? 2 : p.kategori === 'YEMEKLER' ? 0 : 1);
 
-const GUNUN_MENUSU_BOLUMLERI = [['', '— Günün Menüsü\'nde yok —'], ['corba', 'Günün Çorbası'], ['ana_yemek', 'Ana Yemekler'], ['yardimci_yemek', 'Yardımcı Yemekler'], ['zeytinyagli', 'Zeytinyağlılar']];
+const GUNUN_MENUSU_BOLUMLERI = [['', '— Günün Menüsü\'nde yok —'], ['corba', 'Günün Çorbası'], ['ana_yemek', 'Ana Yemekler'], ['yardimci_yemek', 'Yardımcı Yemekler'], ['zeytinyagli', 'Zeytinyağlılar'], ['tatli', 'Tatlılar (mutfak listesi)']];
 
 export function HizliMenuDugmesi({ data, className = '', etiket = true }) {
   const [acik, setAcik] = useState(false);

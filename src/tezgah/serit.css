@@ -98,3 +98,25 @@ button.tz-sicak { cursor: pointer; }
   .tz-serit.sik .tz-kartlar { max-height: 45vh; }
 }
 @media print { .tz-serit { display: none !important; } }
+
+/* Mutfaktan yeni tatlı: şeritteki kart ve açılan pencere */
+.tz-yeni { width: 74px; height: 54px; flex-shrink: 0; border-radius: 13px; background: #D9C6FB; border: 2px solid #1F2326; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 800; color: #1F2326 !important; }
+.tz-serit.sik .tz-yeni { width: 58px; height: 48px; font-size: 16px; }
+.yt-perde { position: fixed; inset: 0; z-index: 10000; background: rgba(31, 35, 38, .55); display: flex; align-items: center; justify-content: center; padding: 14px; box-sizing: border-box; }
+.yt-pencere { width: min(520px, 100%); max-height: 100%; overflow-y: auto; box-sizing: border-box; background: #FFFFFF; border: 2px solid #1F2326; border-radius: 17px; padding: 18px; font-family: 'Inter', sans-serif; text-align: left; letter-spacing: 0; color: #1F2326 !important; }
+.yt-pencere h3 { margin: 0; font: 800 25px/1.2 'Inter', sans-serif; color: #B5321E !important; overflow-wrap: anywhere; }
+.yt-pencere p { margin: 4px 0 12px; font-size: 16px; font-weight: 700; line-height: 1.35; color: #4A5054 !important; }
+.yt-pencere p.yt-hata { color: #B5321E !important; margin: 10px 0 0; }
+.yt-fotolar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.yt-fotolar a { display: block; border: 2px solid #1F2326; border-radius: 12px; overflow: hidden; aspect-ratio: 1; background: #EDEEDF; }
+.yt-fotolar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.yt-fiyat { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 19px; font-weight: 800; color: #1F2326 !important; }
+.yt-fiyat span { color: #1F2326 !important; }
+.yt-fiyat input { flex: 1; min-width: 0; height: 56px; box-sizing: border-box; border: 2px solid #1F2326; border-radius: 12px; padding: 0 14px; background: #FFFFFF; font: 800 28px 'Inter', sans-serif; color: #1F2326 !important; }
+.yt-dugmeler { display: flex; gap: 10px; margin-top: 12px; }
+.yt-dugmeler button { flex: 1; min-height: 50px; padding: 4px 10px; border: 2px solid #1F2326; border-radius: 13px; background: #FFFFFF; color: #1F2326 !important; font: 800 18px/1.1 'Inter', sans-serif; cursor: pointer; }
+.yt-dugmeler button.yt-ana { border-color: #1F6B45; background: #1F6B45; color: #FFFFFF !important; }
+.yt-dugmeler button.yt-sil { border-color: #B5321E; color: #B5321E !important; }
+.yt-dugmeler button:disabled { opacity: .55; cursor: default; }
+.yt-pencere button:focus-visible, .yt-pencere input:focus-visible { outline: 4px solid #F2C14E; outline-offset: 1px; }
+@media print { .yt-perde { display: none !important; } }

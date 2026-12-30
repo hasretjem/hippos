@@ -2,9 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '../../services/supabase';
 import { webAktif, webAyarKaydet } from '../../web/webApi';
 import { bugunTarih } from '../../web/webMenu';
+import TatliBolumu from './TatliBolumu';
 
 // Türkçe karakter + büyük/küçük harf duyarsız normalize
-function trNormalize(s) {
+export function trNormalize(s) {
   return (s || '')
     .normalize('NFD')                 // combining işaretleri ayır (İ → I + ̇)
     .replace(/[\u0300-\u036f]/g, '')  // tüm combining işaretleri (nokta dahil) sil
@@ -179,10 +180,13 @@ export default function FisMenü({ data }) {
   const { products, applyMutfakMenusu } = data;
 
   // ── Ürün listeleri (az varyant ve sabit hariç) ──
-  const yemekler = products.filter(p =>
+  const tumYemekler = products.filter(p =>
     !p.sabit && !p.isAzVariant &&
     (p.kategori || '').toLocaleLowerCase('tr-TR').includes('yemek'),
   );
+  // Tatlılar kendi mor bölümünden seçilir, diğer aramalarda çıkmaz
+  const tatlilar = tumYemekler.filter(p => p.gununMenusuKategori === 'tatli');
+  const yemekler = tumYemekler.filter(p => p.gununMenusuKategori !== 'tatli');
   const anaYemekler = yemekler.filter(p =>
     (p.altKategori || '').toLocaleLowerCase('tr-TR').includes('ana'),
   );
@@ -247,7 +251,7 @@ export default function FisMenü({ data }) {
             .slice(0, n)
             .map(([name]) => {
               const p = products.find(x => x.ad === name);
-              return p ? { id: p.id, name: p.ad } : null;
+              return p && p.gununMenusuKategori !== 'tatli' ? { id: p.id, name: p.ad } : null;
             })
             .filter(Boolean);
         }
@@ -266,6 +270,9 @@ export default function FisMenü({ data }) {
   const [anaSlots,   setAnaSlots]   = useState(() => Array.from({ length: 5 }, () => newSlot()));
   const [pilavSlots, setPilavSlots] = useState(() => [newSlot()]);
   const [zeytSlots,  setZeytSlots]  = useState(() => Array.from({ length: 5 }, () => newSlot()));
+
+  const [tatliSlots, setTatliSlots] = useState(() => [newSlot()]);
+  const [sifirNo,    setSifirNo]    = useState(0); // Sıfırla: değişmiş sabit satırlar baştan kurulur
 
   const [bakSel,    setBakSel]    = useState(null);
   const [firinSel,  setFireSel]   = useState(null);
@@ -313,6 +320,7 @@ export default function FisMenü({ data }) {
     if (cacikId) ids.add(cacikId);
     const yaprakId = yaprakSel ? selId(yaprakSel) : pid('Yaprak Sarma');
     if (yaprakId) ids.add(yaprakId);
+    tatliSlots.forEach(s => add(s.sel));
 
     // Az varyantları otomatik ekle
     [...ids].forEach(id => { if (azVariantMap[id]) ids.add(azVariantMap[id]); });
@@ -327,7 +335,7 @@ export default function FisMenü({ data }) {
        'Tatlı','Ev Köftesi','Kadınbudu Köfte','Şinitsel','Şinitzel']
         .map(trNormalize)
     );
-    const relevant = yemekler
+    const relevant = tumYemekler
       .filter(p => !KORUNAN_ADLAR.has(trNormalize(p.ad)) && !p.sabit)
       .map(p => p.id);
     [...Object.values(azVariantMap)]
@@ -467,6 +475,7 @@ export default function FisMenü({ data }) {
 
         {/* Pirinç Pilavı — swappable */}
         <SwappableRow
+          key={`pirinc${sifirNo}`}
           defaultName="Pirinç Pilavı"
           placeholder="Pilav / makarna ara..."
           suggestions={pilavSug}
@@ -500,6 +509,7 @@ export default function FisMenü({ data }) {
 
         {/* Cacık — swappable */}
         <SwappableRow
+          key={`cacik${sifirNo}`}
           defaultName="Cacık"
           placeholder="Zeytinyağlı / yoğurtlu ara..."
           suggestions={bestZeyt.length ? bestZeyt : pilavSug}
@@ -509,11 +519,22 @@ export default function FisMenü({ data }) {
 
         {/* Yaprak Sarma — swappable */}
         <SwappableRow
+          key={`yaprak${sifirNo}`}
           defaultName="Yaprak Sarma"
           placeholder="Zeytinyağlı / yoğurtlu ara..."
           suggestions={bestZeyt.length ? bestZeyt : pilavSug}
           allProducts={zeytYemekler.map(p => ({ id:p.id, name:p.ad }))}
           onSelChange={sel => setYaprakSel(sel)}
+        />
+
+        {/* ── TATLILAR ── */}
+        <TatliBolumu
+          slots={tatliSlots}
+          tatlilar={tatlilar}
+          sec={(key, sel) => updSlot(setTatliSlots, key, sel)}
+          satirEkle={() => setTatliSlots(p => [...p, newSlot()])}
+          yeniTatliEkle={data.yeniTatliEkle}
+          bildir={showToast}
         />
 
         {/* ── GÖNDER ── */}
@@ -527,11 +548,10 @@ export default function FisMenü({ data }) {
               setBakSel(null);
               setFireSel(null);
               setPirincSel(null);
-              setPirincFixed(true);
               setCacikSel(null);
-              setCacikFixed(true);
               setYaprakSel(null);
-              setYaprakFixed(true);
+              setTatliSlots([newSlot()]);
+              setSifirNo(n => n + 1);
             }}
             style={{ padding:14, fontSize:14, fontWeight:800, background:'#fff', color:'#000', border:'1.5px solid #000', cursor:'pointer', whiteSpace:'nowrap', fontFamily:"'Inter',sans-serif" }}
             onMouseOver={e => { e.currentTarget.style.background='#000'; e.currentTarget.style.color='#fff'; }}

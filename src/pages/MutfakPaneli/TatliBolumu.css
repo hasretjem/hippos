@@ -1,0 +1,39 @@
+/* Mutfak fişinin mor tatlı bölümü */
+.tb-bolum { background: #F1E9FE; font-family: 'Inter', sans-serif; letter-spacing: 0; }
+.tb-bolum.odakta { padding-bottom: 55vh; } /* klavye açıkken liste klavyenin üstünde kalsın */
+.tb-baslik { text-align: center; font-size: 17px; font-weight: 800; letter-spacing: .08em; padding: 11px; background: #6D28D9; color: #FFFFFF !important; border-top: 1.5px solid #000; border-bottom: 1.5px solid #000; }
+.tb-satir { display: flex; align-items: stretch; min-height: 48px; border-bottom: 1px solid #000; }
+.tb-satir em { min-width: 34px; display: flex; align-items: center; justify-content: center; border-right: 1px solid #000; font: 800 12px 'Inter', sans-serif; color: #555 !important; }
+.mp-shell .tb-satir input { flex: 1; min-width: 0; border: 0; outline: 0; padding: 10px; background: #F1E9FE; font-size: 16px; font-weight: 800; color: #000 !important; }
+.mp-shell .tb-satir input:focus { box-shadow: inset 0 0 0 2px #6D28D9; }
+.tb-satir input::placeholder { color: #5F5570 !important; opacity: 1; }
+.tb-secili { flex: 1; min-width: 0; padding: 8px 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.tb-secili span { display: inline-flex; align-items: center; background: #6D28D9; color: #FFFFFF !important; font-size: 16px; font-weight: 800; padding-left: 12px; overflow-wrap: anywhere; }
+.mp-shell .tb-secili button { border: 0; background: none; color: #FFFFFF !important; font-size: 20px; line-height: 1; padding: 8px 12px; }
+.tb-secili small { font-size: 14px; font-weight: 700; color: #4C1D95 !important; }
+.tb-liste { margin-left: 34px; background: #FFFFFF; border: 1.5px solid #000; border-top: 0; max-height: 300px; overflow-y: auto; }
+.tb-liste div { padding: 13px 14px; font-size: 16px; font-weight: 800; border-bottom: 1px solid #CCC; color: #000 !important; cursor: pointer; }
+.tb-liste div.yeni { background: #6D28D9; color: #FFFFFF !important; font-size: 18px; padding: 16px 14px; overflow-wrap: anywhere; }
+.tb-liste p { margin: 0; padding: 12px 14px; font-size: 15px; font-weight: 700; color: #4C1D95 !important; }
+.tb-ekle { padding: 6px 8px 9px; }
+.tb-ekle small { display: block; font-size: 13px; font-weight: 600; padding: 0 4px 4px; color: #4C1D95 !important; }
+.mp-shell .tb-ekle button { background: #25D366; border: 1.5px solid #000; font-size: 14px; font-weight: 800; padding: 8px 16px; color: #000 !important; }
+.tb-yeni-perde { position: fixed; inset: 0; z-index: 300; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; padding: 14px; }
+.tb-yeni { width: 100%; max-width: 420px; max-height: 100%; overflow-y: auto; background: #FFFFFF; border: 2.5px solid #000; }
+.tb-yeni h4 { margin: 0; padding: 13px 14px; background: #6D28D9; font: 800 19px 'Inter', sans-serif; color: #FFFFFF !important; }
+.tb-yeni-ic { padding: 14px; }
+.tb-yeni-ic > label, .tb-yeni-ic > b { display: block; margin-bottom: 6px; font-size: 15px; font-weight: 800; color: #000 !important; }
+.mp-shell .tb-yeni-ic > input { width: 100%; border: 2px solid #000; border-radius: 0; padding: 12px; margin-bottom: 14px; background: #FFFFFF; font-size: 18px; font-weight: 800; color: #000 !important; }
+.tb-yeni-fotolar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tb-yeni-fotolar label { position: relative; aspect-ratio: 1; border: 2.5px dashed #6D28D9; background: #F6F0FF; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 15px; font-weight: 800; color: #4C1D95 !important; cursor: pointer; overflow: hidden; }
+.tb-yeni-fotolar label:focus-within { outline: 3px solid #000; }
+.tb-yeni-fotolar label.dolu { border-style: solid; }
+.tb-yeni-fotolar span { color: #4C1D95 !important; }
+.tb-yeni-fotolar svg { stroke: #4C1D95 !important; }
+.tb-yeni-fotolar input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.tb-yeni-fotolar img { width: 100%; height: 100%; object-fit: cover; }
+.tb-yeni-hata { margin: 10px 0; font-size: 15px; font-weight: 800; color: #B42318 !important; }
+.tb-yeni-dugmeler { display: flex; gap: 8px; margin-top: 14px; }
+.mp-shell .tb-yeni-dugmeler button { flex: 1; padding: 14px 6px; border: 1.5px solid #000; background: #FFFFFF; font-size: 16px; font-weight: 800; color: #000 !important; }
+.mp-shell .tb-yeni-dugmeler button.ana { background: #25D366; }
+.mp-shell .tb-yeni-dugmeler button:disabled { opacity: .5; }

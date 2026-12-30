@@ -6,6 +6,7 @@ import { Eye, Send } from 'lucide-react';
 import { tezgahMi, TEZGAH_ON } from './useTezgah';
 import { IcecekIkon } from './ikonlar';
 import { okunurAd } from './urunler';
+import YeniTatliKarti from './YeniTatliKarti';
 import './serit.css';
 
 const TLk = (n) => `${Number(n || 0).toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ₺`;
@@ -182,6 +183,7 @@ export default function TezgahSerit({ data, kullanici, odemeAl, ac }) {
     });
     haberler.forEach((h) => {
       if (h.tip === 'masa' && h.durum === 'acik' && yon.sicak.kasa) l.push({ tip: 'masa', id: h.id, h, ts: h.ts });
+      if (h.tip === 'urun' && h.durum === 'acik') l.push({ tip: 'urun', id: h.id, h, ts: h.ts });
       if (h.tip === 'lazim' && (h.durum === 'acik' || h.durum === 'alindi') && yon.lazim.kasa) l.push({ tip: 'lazim', id: h.id, h, ts: h.ts });
     });
     return l.sort((a, b) => a.ts - b.ts);
@@ -210,9 +212,9 @@ export default function TezgahSerit({ data, kullanici, odemeAl, ac }) {
   const toplamlar = { b: 0, k: 0, h: 0 };
   kartlar.forEach(({ h }) => (h?.icecekler || []).forEach((x) => { if (!x.bitti && x.t in toplamlar) toplamlar[x.t] += x.n; }));
   return (
-    <section className={`tz-serit ${kartlar.length > 4 ? 'sik' : ''}`} aria-label="Tezgahtan gelenler">
+    <section className={`tz-serit ${kartlar.length > 4 ? 'sik' : ''}`} aria-label="Gelenler">
       <h2 className="tz-baslik">
-        Tezgahtan gelenler <span className="tz-adet">{kartlar.length}</span>
+        Gelenler <span className="tz-adet">{kartlar.length}</span>
         <span className="tz-toplamlar">
           {['b', 'k', 'h'].filter((t) => toplamlar[t] > 0).map((t) => (
             <span key={t} className={`tz-sicak tz-topla ${SICAK[t]}`}><span className="tz-n">{toplamlar[t]}×</span><IcecekIkon x={{ t, ad: 'Normal' }} oran={0.72} /></span>
@@ -225,6 +227,7 @@ export default function TezgahSerit({ data, kullanici, odemeAl, ac }) {
             return <SiparisKarti key={k.id} k={k} items={orders[k.masa]} toplam={k.odendi ? k.h.toplam : getTableTotal(k.masa)} tezgah={tezgah} odemeAl={odemeAl} ac={ac} kim={kullanici?.ad} />;
           }
           const { h } = k;
+          if (k.tip === 'urun') return <YeniTatliKarti key={k.id} h={h} data={data} sure={dk(h.ts)} />;
           if (k.tip === 'masa') {
             const alt = h.masa.startsWith('Alt ');
             return (
