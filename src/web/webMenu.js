@@ -177,7 +177,7 @@ export function byoOlustur(products, ayarlar = {}) {
     // Web Menü'den fotoğraf yüklenmemişse sitenin /malzeme/ klasöründeki aynı adlı, arka planı silinmiş görsel
     // (mozzarella, mısır, ton balığı, tavuklar). Web Menü'den fotoğraf yüklenince o geçer.
     const dosya = !m.foto && malzemeDosyasi(ad);
-    if (dosya) Object.assign(m, { foto: `/malzeme/${dosya}.webp?v=2`, dekupe: true, grup: grupTahmin(ad), zemin: grupRengi(grupTahmin(ad)) });
+    if (dosya) Object.assign(m, { foto: `/malzeme/${dosya}.webp?v=3`, dekupe: true, grup: grupTahmin(ad), zemin: grupRengi(grupTahmin(ad)) });
     return m;
   };
   return {
