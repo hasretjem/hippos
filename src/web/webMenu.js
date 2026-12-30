@@ -82,7 +82,7 @@ const GRUP_SIRA = [
   ['surulebilir', /ezme|krem peynir|amerikan|labne|tahin|humus|(^|\s)sos(\s|$)/],
   ['tatli', /\bbal\b|kaymak|çikolata|helva|reçel|pekmez|nutella/],
   ['zeytin', /zeytin/],
-  ['peynir', /peynir|kaşar|çedar|cheddar|lor|tulum|ezine/],
+  ['peynir', /peynir|kaşar|çedar|cheddar|mozzarella|lor|tulum|ezine/],
   ['kizartma', /kızartma|patates|nugget|şinitsel/],
   ['sarkuteri', /jambon|salam|sosis|sucuk|kavurma|pastırma|füme|hindi|tavuk|ton balığı/],
   ['yumurta', /yumurta/],
@@ -172,7 +172,9 @@ export function byoOlustur(products, ayarlar = {}) {
       m.tablet = g.tablet;
       // Fotoğraf yüklenmemişse sitenin Kendi Salatanı Yap'taki aynı adlı malzeme görseli (ör. Mısır)
       const s = !m.foto && SALATA_VARSAYILAN.ucretsiz.concat(SALATA_VARSAYILAN.ucretli || []).find((x) => malzemeFotoAnahtari(x.ad) === malzemeFotoAnahtari(ad));
-      if (s) Object.assign(m, { foto: `/salata/${s.key}.webp?v=1`, dekupe: true, grup: grupTahmin(ad), zemin: grupRengi(grupTahmin(ad)) });
+      // yoksa sitenin /malzeme/ klasöründeki aynı adlı görsel (ör. mozzarella.webp); o da yoksa site boş daire gösterir
+      const dosya = s ? `/salata/${s.key}.webp?v=1` : !m.foto ? `/malzeme/${malzemeFotoAnahtari(ad).replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u').replace(/[^a-z0-9]+/g, '-')}.webp?v=1` : null;
+      if (dosya) Object.assign(m, { foto: dosya, dekupe: true, grup: grupTahmin(ad), zemin: grupRengi(grupTahmin(ad)) });
     }
     return m;
   };
