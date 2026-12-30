@@ -369,16 +369,21 @@ export default function Tezgah({ data, kullanici }) {
     const foto = p && fotolar.get(String(p.id));
     return foto ? <img src={foto} alt="" onError={gizle} /> : null;
   };
-  const satirCiz = (s) => (
+  // Kendin yap sandviçe dokununca o sandviç seçimleriyle açılır; kaydedince aynı satır güncellenir
+  const duzenYolu = (s) => (s.uid && s.web?.tip === 'byo' ? `/yap/${s.web.boy === 'buyuk' ? 'buyuk' : 'kucuk'}/${encodeURIComponent(s.uid)}` : null);
+  const satirCiz = (s) => {
+    const yol = duzenYolu(s);
+    return (
     <div key={s.key} className="tt-satir">
-      <div>
+      <div className={yol ? 'tt-duzenlenir' : ''} onClick={yol ? () => siteAc(yol) : undefined} role={yol ? 'button' : undefined} aria-label={yol ? `${s.ad}, düzenle` : undefined}>
         <i className="tt-s-resim">{satirResmi(s)}</i>
-        <div><b>{s.ad}</b>{s.not && <span>{s.not}</span>}{s.musteriNotu && <span>Not: {s.musteriNotu}</span>}{s.eksik && <span className="tt-eksik">Bir ürünü kasada bulunamadı, kasaya söyle</span>}<strong>{TLk(satirTutar(s) * s.adet)}</strong></div>
-        <Sayac n={s.adet} ad={s.ad} eksi={() => adetDegis(s.key, -1)} arti={() => adetDegis(s.key, 1)} />
+        <div><b>{s.ad}</b>{s.not && <span>{s.not}</span>}{s.musteriNotu && <span>Not: {s.musteriNotu}</span>}{s.eksik && <span className="tt-eksik">Bir ürünü kasada bulunamadı, kasaya söyle</span>}<strong>{TLk(satirTutar(s) * s.adet)}</strong>{yol && <em className="tt-duzen-ipucu">Dokun, malzeme ekle/çıkar</em>}</div>
+        <span onClick={(e) => e.stopPropagation()}><Sayac n={s.adet} ad={s.ad} eksi={() => adetDegis(s.key, -1)} arti={() => adetDegis(s.key, 1)} /></span>
       </div>
       {s.cayli && <div className="tt-secim">{CAY_TURLERI.map((c) => <Dugme key={c} aria-pressed={s.cay === c} className={s.cay === c ? 'on' : ''} onClick={() => cayDegis(s, c)}>{c}</Dugme>)}</div>}
     </div>
-  );
+    );
+  };
   const masaDolu = (ad) => (orders[ad] || []).some((i) => !i.note);
   let icerik = null;
   if (!dataLoaded) icerik = <p className="tt-bos">Açılıyor…</p>;
@@ -535,7 +540,7 @@ function Hazirla({ gitti, odeme, konan, setKonan, masaAc, hazir }) {
       <header>
         {/* Müşteri kasada bunu söyler: pakette sipariş numarası, burada yiyende masası (kasadaki kartta da aynısı yazar) */}
         <div className="tt-numara"><b>Müşteriye söyle:</b><strong className={masa ? 'uzun' : ''}>{masa ? masaKisa(masa) : gitti.no}</strong><span>{masa ? '' : gitti.burada ? 'Burada · ' : 'Paket · '}{TLk(gitti.toplam)}</span></div>
-        {(masa || gitti.burada) && <Dugme className="tt-cizgili" onClick={masaAc}>{masa ? 'Masa değiştir' : 'Masa seç'}</Dugme>}
+        {(masa || gitti.tezgahMasa) && <Dugme className="tt-cizgili" onClick={masaAc}>Masa değiştir</Dugme>}{/* her siparişte: paket ya da henüz oturmayan da masaya geçebilir */}
         <em className={od[0]} role="status">{od[1]}</em>
       </header>
       <div className="tt-h-kaydir" ref={kutu}>
