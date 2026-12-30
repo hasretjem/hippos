@@ -1088,7 +1088,9 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   // Online siparişin platformu (Yemeksepeti / Uber Eats) → ödemede o platformun firma carisi tek tuşla seçilir.
   const onlinePlatformCari = onlineOdeme.platform?.cariId ? (cariler || []).find((c) => c.id === onlineOdeme.platform.cariId) || null : null;
   const sepetPlatform = currentOrder.find((i) => i.online?.platform)?.online.platform || null;
-  // Sepet şeridinde müşterinin platformda ödediği tutar (fişin en altındaki) görünür; yatacak tutar ödeme penceresinde.
+  // Sepet şeridinde ve tutar teyidinde Yemeksepeti'nin Sipariş Geçmişi'ndeki "Ara Toplam" (indirimsiz) görünür: iki ekran aynıysa içerik doğru girilmiştir.
+  // Diğer platformlarda ekranda indirim satırı yok, orada ara toplam = müşterinin ödediği tutar.
+  const araToplamMi = (pl) => pl?.anahtar === 'yemeksepeti';
   const sepetOnline = useMemo(() => onlineOzet(currentOrder), [currentOrder]);
   const fisSiparisNo = siparisNoBul(currentOrder);
   const fisOnline = currentOrder.some((i) => i.online);
@@ -1646,7 +1648,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
             {sepetPlatform && (
               <div className="os-sepet-platform" style={{ '--pl-bg': sepetPlatform.renk || '#444', '--pl-fg': sepetPlatform.yazi || '#fff' }}>
                 <span>{platformLogolari[sepetPlatform.anahtar] && <img className="os-pl-logo" src={platformLogolari[sepetPlatform.anahtar]} alt="" />}{sepetPlatform.ad} siparişi</span>
-                {sepetOnline.adet > 0 && <span>{sepetPlatform.ad}: {TL(sepetOnline.musteri)}</span>}
+                {sepetOnline.adet > 0 && <span className="os-sepet-tutar">{araToplamMi(sepetPlatform) ? 'Ara Toplam' : sepetPlatform.ad}: {TL(sepetOnline.ara)}</span>}
               </div>
             )}
             {currentOrder.map((item, index) => {
@@ -2206,8 +2208,9 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
           <div className="ds-modal os-teyit-modal" onClick={(e) => e.stopPropagation()} style={{ '--pl-bg': onlineOdeme.platform?.renk || '#E94F37', '--pl-fg': onlineOdeme.platform?.yazi || '#fff' }}>
             <div className="os-teyit-bas">{platformLogolari[onlineOdeme.platform?.anahtar] && <img className="os-pl-logo" src={platformLogolari[onlineOdeme.platform?.anahtar]} alt="" />}{onlineOdeme.platform?.ad || tutarTeyit.cari.ad} siparişi</div>
             <div className="os-teyit-govde">
-              <div className="os-teyit-etiket">Müşterinin ödediği</div>
-              <div className="os-teyit-tutar">{TL(onlineOdeme.musteri)}</div>
+              <div className="os-teyit-etiket">{araToplamMi(onlineOdeme.platform) ? 'Ara Toplam' : 'Müşterinin ödediği'}</div>
+              <div className="os-teyit-tutar">{TL(onlineOdeme.ara)}</div>
+              {araToplamMi(onlineOdeme.platform) && <div className="os-teyit-kazanc">Müşterinin ödediği: <b>{TL(onlineOdeme.musteri)}</b></div>}
               <div className="os-teyit-soru">{onlineOdeme.platform?.ad || 'Platform'} ekranındaki tutar bu mu?</div>
               <div className="os-teyit-odeme">
                 <div className="os-teyit-etiket">Müşteri nasıl ödedi?</div>

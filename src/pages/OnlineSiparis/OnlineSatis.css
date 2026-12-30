@@ -170,7 +170,7 @@
 .os-platform-serit .os-bosluk { flex: 1; }
 .os-platform-serit button { background: transparent !important; border: 1.5px solid var(--pl-fg); border-radius: 8px; padding: 5px 10px; font-weight: 700; cursor: pointer; color: var(--pl-fg) !important; }
 /* Sepetteki platform şeridi */
-.os-sepet-platform { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; margin: 4px 0 6px; border-radius: 8px; font-weight: 800; background: var(--pl-bg) !important; color: var(--pl-fg) !important; }
+.os-sepet-platform { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; padding: 6px 12px; margin: 4px 0 6px; border-radius: 8px; font-weight: 800; background: var(--pl-bg) !important; color: var(--pl-fg) !important; }
 .os-sepet-platform * { color: var(--pl-fg) !important; }
 /* Ödeme penceresinde platform carisine tek tuşla yazma */
 .os-platform-cari { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; padding: 14px 12px; margin: 6px 0 10px; border: none; border-radius: 12px; cursor: pointer; background: var(--pl-bg) !important; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); }
