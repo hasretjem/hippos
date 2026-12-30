@@ -140,7 +140,7 @@ export const guzelAd = (temiz) => kucult(temiz).split(' ').map((w) => KELIME_DUZ
 
 // Her kelimenin ilk harfi büyük ("Burger (Çedar) Peyniri")
 export const kelimeBuyuk = (s) => String(s || '').split(' ').map((w) => w.replace(/^(\(?)(\p{L})/u, (_, a, b) => a + b.toLocaleUpperCase('tr-TR'))).join(' ');
-const SITE_MALZEME_DOSYALARI = ['mozzarella', 'misir', 'ton-baligi', 'tiftik-tavuk', 'soya-soslu-tavuk'];
+const SITE_MALZEME_DOSYALARI = ['mozzarella', 'misir', 'ton-baligi', 'tiftik-tavuk', 'soya-soslu-tavuk', 'kofte'];
 function malzemeDosyasi(ad) {
   const d = malzemeFotoAnahtari(ad).replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   return SITE_MALZEME_DOSYALARI.includes(d) ? d : null;
