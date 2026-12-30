@@ -531,7 +531,8 @@ export function olSandvicleri(ol, products, ayarlar = {}) {
       boylar,
       sorular,
       foto: ay.foto || null,
-      adYeri: AD_YERLERI.includes(ay.adYeri) ? ay.adYeri : 'alt',
+      // Yeni hazır sandviçler (Bal Kaymak, Ton, tavuklular) diğerleri gibi adı görselin sol altında yazar
+      adYeri: AD_YERLERI.includes(ay.adYeri) ? ay.adYeri : YAPLA_VARSAYILAN.has(Number(s.id)) ? 'yazi' : 'alt',
       // Ekmek boyuna göre içerik yazısı (Yemeksepeti'deki gibi küçük/büyük ayrı)
       icerik: ay.icerik || YS_SANDVIC[s.id]?.normal || '',
       icerikBuyuk: ay.icerikBuyuk || ay.icerik || YS_SANDVIC[s.id]?.buyuk || '',
