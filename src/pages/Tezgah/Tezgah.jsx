@@ -127,11 +127,12 @@ export default function Tezgah({ data, kullanici }) {
   const [cerceveNo, setCerceveNo] = useState(0);
   useEffect(() => { if (siteHazir) return undefined; const z = setTimeout(() => setCerceveNo(Date.now()), cerceveNo ? 15000 : 7000); return () => clearTimeout(z); }, [siteHazir, cerceveNo]);
   const siteAc = (yol = '/') => { siteye('git', { yol }); git('site'); };
+  const sonBolum = useRef('/'); // "+ Ürün ekle" en son girilen bölüme döner (sandviç, yemek, kahvaltı…); oradan Geri ana ekrana
 
   // ---- Adisyon numarası: ilk ürünle birlikte alınır; gönderilmezse sonraki siparişte kullanılır ----
   const noIstegi = useRef(false);
   useEffect(() => {
-    if (yer === 'masa' || no || !dolu || noIstegi.current) return;
+    if ((yer === 'masa' && masa) || no || !dolu || noIstegi.current) return;
     noIstegi.current = true;
     supabase.rpc('tezgah_no_al').then(({ data: n, error }) => {
       noIstegi.current = false;
@@ -139,7 +140,7 @@ export default function Tezgah({ data, kullanici }) {
       yaz(NO, { gun: bugun(), no: n });
       setNo(n);
     });
-  }, [dolu, yer, no]);
+  }, [dolu, yer, masa, no]);
 
   // ---- Sipariş satırları ----
   const icecekSatiri = (p, cay) => ({ key: `p:${p.id}:${cay || ''}`, ad: cay ? okunurAd(p).replace(/^Çay (.+)$/, '$1 Çay') : okunurAd(p), cay, cayli: !!cay, parcalar: [{ p, adet: 1 }] });
@@ -166,8 +167,9 @@ export default function Tezgah({ data, kullanici }) {
   // ---- Gönder ----
   const denemeId = useRef(null);
   async function gonder() {
-    if (gonderiyor || !satirlar.length || !yer || (yer === 'masa' && !masa)) return;
-    const oturan = yer === 'masa'; // o masanın hesabına yazılır; paket numarayla kasaya düşer
+    if (gonderiyor || !satirlar.length || !yer) return;
+    const oturan = yer === 'masa' && !!masa; // o masanın hesabına yazılır; paket ve henüz oturmayan numarayla kasaya düşer
+    const burada = yer === 'masa' && !masa; // masa sonra hazırlama ekranından seçilir
     setGonderiyor(true);
     if (!denemeId.current) denemeId.current = yeniId();
     const dusen = [];
@@ -197,7 +199,7 @@ export default function Tezgah({ data, kullanici }) {
     const icecekler = icecekListesi(satirlar.flatMap((s) => s.parcalar.filter((x) => x.p.kategori === 'İÇECEKLER').map((x) => ({ urun: x.p, cay: s.cay, adet: s.adet * x.adet, ad: okunurAd(x.p) }))));
     const id = denemeId.current;
     // Paket olduğu kasadaki kartta tezgahtarın adının önünde yazar
-    const istek = supabase.rpc('tezgah_gonder', { p: { id, kim: oturan ? kim : `Paket · ${kim}`, no: oturan ? null : no, masa: oturan ? masa : null, toplam, kalemler, icecekler } });
+    const istek = supabase.rpc('tezgah_gonder', { p: { id, kim: oturan ? kim : `${burada ? 'Burada' : 'Paket'} · ${kim}`, no: oturan ? null : no, masa: oturan ? masa : null, toplam, kalemler, icecekler } });
     const sonuc = await Promise.race([
       Promise.resolve(istek).catch((e) => ({ error: e })),
       new Promise((coz) => { setTimeout(() => coz({ error: { message: 'zaman aşımı' } }), 12000); }),
@@ -214,7 +216,7 @@ export default function Tezgah({ data, kullanici }) {
     if (oturan && icecekler.some((x) => x.t !== 's') && tezgah.yon.sicak.paketci) bildirimYolla(id);
     if (!oturan) { yaz(NO, null); setNo(null); }
     masaGorulen.current = false;
-    setGitti({ id, no: sonuc.data?.no, masa: oturan ? masa : null, toplam, satirlar, idler: kalemler.map((k) => String(k.id)) });
+    setGitti({ id, no: sonuc.data?.no, masa: oturan ? masa : null, tezgahMasa: oturan ? null : sonuc.data?.masa || null, burada, icecekler, toplam, satirlar, idler: kalemler.map((k) => String(k.id)) });
     setKonan({});
     bosalt();
     git('hazirla');
@@ -244,22 +246,30 @@ export default function Tezgah({ data, kullanici }) {
     return d;
   };
   const odeme = odemeDurumu();
-  const hazir = () => { setGitti(null); setKonan({}); siteAc('/menu/sandvic'); };
+  const hazir = () => { setGitti(null); setKonan({}); sonBolum.current = '/menu/sandvic'; siteAc('/menu/sandvic'); };
 
-  // Kasaya yazılmış sipariş başka masaya geçer: önce yeni masaya eklenir, sonra eskisinden silinir (yarıda kalırsa ürün kaybolmaz)
+  // Kasaya yazılmış sipariş başka masaya geçer: önce yeni masaya eklenir, sonra eskisinden silinir (yarıda kalırsa ürün kaybolmaz).
+  // Henüz oturmamış müşterinin numaralı siparişi de böyle masasına geçer (kasadaki numaralı kart masa haberine döner).
   async function masaTasi(yeni) {
-    const eski = gitti?.masa;
+    const eski = gitti?.masa || gitti?.tezgahMasa;
     setPencere(null);
     if (!eski || yeni === eski || tasiniyor.current) return;
-    const kalemler = (orders[eski] || []).filter((i) => gitti.idler.includes(String(i.id)));
-    if (!kalemler.length) { soyle('Bu hesap kasada kapanmış, masa değişmedi'); return; }
     tasiniyor.current = true;
     try {
+      const { data: durum, error: okuHata } = await supabase.from('table_state').select('items').eq('table_name', eski).maybeSingle();
+      if (okuHata) throw okuHata;
+      const kalemler = (durum?.items || orders[eski] || []).filter((i) => gitti.idler.includes(String(i.id)));
+      if (!kalemler.length) { soyle(gitti.masa ? 'Bu hesap kasada kapanmış, masa değişmedi' : 'Bu sipariş kasada kapanmış, masa seçilemedi'); return; }
       for (const k of kalemler) { const { error } = await supabase.rpc('append_order_item', { p_table_name: yeni, p_item: k }); if (error) throw error; }
       for (const k of kalemler) { const { error } = await supabase.rpc('remove_order_item', { p_table_name: eski, p_item_id: k.id }); if (error) throw error; }
-      await supabase.from('tezgah_haber').update({ masa: yeni }).eq('id', gitti.id);
+      if (gitti.masa) await supabase.from('tezgah_haber').update({ masa: yeni }).eq('id', gitti.id);
+      else {
+        const h = tezgah.haberler.find((x) => x.id === gitti.id);
+        const icecek = h?.icecekler || gitti.icecekler || [];
+        await supabase.from('tezgah_haber').update({ tip: 'masa', masa: yeni, durum: icecek.some((x) => !x.bitti) ? 'acik' : 'tamam' }).eq('id', gitti.id);
+      }
       masaGorulen.current = false;
-      setGitti((x) => (x ? { ...x, masa: yeni } : x));
+      setGitti((x) => (x ? { ...x, masa: yeni, tezgahMasa: null, burada: false } : x));
       soyle(`${masaKisa(yeni)} hesabına geçti`);
     } catch (e) {
       console.error('masa değiştirilemedi:', e.message);
@@ -282,7 +292,7 @@ export default function Tezgah({ data, kullanici }) {
   siteOlay.current = (d) => {
     if (d.t === 'hazir') { setSiteHazir(true); menuYolla(); siteye('kisi', { ad: kim }); siteye('ek', { adet: ekAdet, tutar: ekTutar }); siteye('baslat', { sepet: siteRef.current.sepet }); }
     else if (d.t === 'sepet' && Array.isArray(d.sepet) && Array.isArray(d.kalemler)) setSite({ sepet: d.sepet, kalemler: d.kalemler });
-    else if (d.t === 'sepeteGit') { if (ekran === 'site') git('siparis'); }
+    else if (d.t === 'sepeteGit') { if (typeof d.yol === 'string' && d.yol.startsWith('/menu/')) sonBolum.current = d.yol; if (ekran === 'site') git('siparis'); }
     else if (d.t === 'kisi') setSor({ baslik: kim, secenekler: [...(kullanici?.id ? [{ ad: 'Şifre değiştir', is: () => setPencere('sifre') }] : []), { ad: 'Kullanıcı değiştir', is: cikis }, { ad: 'Oturumu kapat', koyu: true, is: cikis }] });
     else if (d.t === 'tukendi' && web?.aktif) {
       const p = basilanUrun(d, products, web);
@@ -376,7 +386,7 @@ export default function Tezgah({ data, kullanici }) {
   else if (ekran === 'siparis') {
     icerik = (
       <>
-        <div className="tt-bas"><Dugme className="tt-cizgili" onClick={() => git('site')}>Geri</Dugme><h1>Sipariş</h1><Dugme className="tt-acik" onClick={() => siteAc()}>+ Ürün ekle</Dugme></div>
+        <div className="tt-bas"><Dugme className="tt-cizgili" onClick={() => git('site')}>Geri</Dugme><h1>Sipariş</h1><Dugme className="tt-acik" onClick={() => siteAc(sonBolum.current)}>+ Ürün ekle</Dugme></div>
         <div className="tt-kaydir tt-siparis">
           <div className="tt-satirlar">{satirlar.map(satirCiz)}</div>
           <section>
@@ -394,7 +404,7 @@ export default function Tezgah({ data, kullanici }) {
         </div>
         <div className="tt-alt">
           <div className="tt-toplam"><span>Toplam</span><b>{TLk(toplam)}</b></div>
-          <Dugme className="tt-kirmizi tt-ana" disabled={!dolu || gonderiyor} data-eksik={!yer || (yer === 'masa' && !masa)} onClick={() => { if (!yer || (yer === 'masa' && !masa)) yerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); else gonder(); }}>{gonderiyor ? 'Gönderiliyor…' : !yer ? 'Paket mi, burada mı?' : yer === 'masa' && !masa ? 'Masa numarasını seç' : 'Kasaya gönder'}</Dugme>
+          <Dugme className="tt-kirmizi tt-ana" disabled={!dolu || gonderiyor} data-eksik={!yer} onClick={() => { if (!yer) yerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); else gonder(); }}>{gonderiyor ? 'Gönderiliyor…' : !yer ? 'Paket mi, burada mı?' : yer === 'masa' && !masa ? 'Henüz oturmadı, kasaya gönder' : 'Kasaya gönder'}</Dugme>
         </div>
       </>
     );
@@ -438,7 +448,7 @@ export default function Tezgah({ data, kullanici }) {
       )}
       {pencere === 'masa' && gitti && (
         <div className="tt-perde" onClick={() => setPencere(null)}>
-          <div className="tt-sor" role="dialog" aria-modal="true" aria-label="Masa değiştir" onClick={(e) => e.stopPropagation()}><h2>Hangi masa?</h2><MasaSec secili={gitti.masa} dolu={masaDolu} sec={masaTasi} /></div>
+          <div className="tt-sor" role="dialog" aria-modal="true" aria-label={gitti.masa ? 'Masa değiştir' : 'Masa seç'} onClick={(e) => e.stopPropagation()}><h2>Hangi masa?</h2><MasaSec secili={gitti.masa} dolu={masaDolu} sec={masaTasi} /></div>
         </div>
       )}
       {pencere === 'sifre' && <SifreDegistir kim={kim} kapat={() => setPencere(null)} soyle={soyle} />}
@@ -524,8 +534,8 @@ function Hazirla({ gitti, odeme, konan, setKonan, masaAc, hazir }) {
     <div className={`tt-hazirla ${sik > 2 ? 'dar' : ''}`}>
       <header>
         {/* Müşteri kasada bunu söyler: pakette sipariş numarası, burada yiyende masası (kasadaki kartta da aynısı yazar) */}
-        <div className="tt-numara"><b>Müşteriye söyle:</b><strong className={masa ? 'uzun' : ''}>{masa ? masaKisa(masa) : gitti.no}</strong><span>{masa ? '' : 'Paket · '}{TLk(gitti.toplam)}</span></div>
-        {masa && <Dugme className="tt-cizgili" onClick={masaAc}>Masa değiştir</Dugme>}
+        <div className="tt-numara"><b>Müşteriye söyle:</b><strong className={masa ? 'uzun' : ''}>{masa ? masaKisa(masa) : gitti.no}</strong><span>{masa ? '' : gitti.burada ? 'Burada · ' : 'Paket · '}{TLk(gitti.toplam)}</span></div>
+        {(masa || gitti.burada) && <Dugme className="tt-cizgili" onClick={masaAc}>{masa ? 'Masa değiştir' : 'Masa seç'}</Dugme>}
         <em className={od[0]} role="status">{od[1]}</em>
       </header>
       <div className="tt-h-kaydir" ref={kutu}>

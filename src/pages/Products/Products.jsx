@@ -1207,6 +1207,16 @@ function ProductRow({ product: p, onToggle, onUpdate, onDelete, onSetAz, tag, si
             <span className="etk etk-site">Sadece site</span>
           </button>
         )}
+        {p.kategori === 'SOĞUK SANDVİÇ' && /^(BÜYÜK|Küçük) Sandviç$/i.test(p.altKategori || '') && !/ekmek|menü/i.test(p.ad) && (
+          <label className="pr-tablet-yer" title="Kendi Sandviçini Yap'ta bu malzeme nerede görünsün">
+            Kendin yap:
+            <select value={p.tabletYeri || ''} onChange={(e) => onUpdate({ tabletYeri: e.target.value || null })}>
+              <option value="">Sitede ve tablette</option>
+              <option value="ilk">Sadece tablette · ilk boş kutuda</option>
+              <option value="son">Sadece tablette · en sonda</option>
+            </select>
+          </label>
+        )}
         {onKategori && (
           <button type="button" className="pr-recete-btn pr-kat-btn" onClick={onKategori} title="Satış sayfalarındaki kategori / alt kategoriyi değiştir">
             <Tag size={13} /> Kategori: {p.kategori}{p.altKategori ? ` › ${p.altKategori}` : ''}

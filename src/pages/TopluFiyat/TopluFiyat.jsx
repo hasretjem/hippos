@@ -7,7 +7,7 @@ import {
 } from './tfHesap';
 import { etkiGetir, gecmisGetir, olFiyatlariYaz, paketGeriAl, paketGetir, paketleriGetir, paketOlustur, paketOzetGuncelle, paketUygula, tfYukle } from './tfVeri';
 import { zamPaylas } from './tfPaylas';
-import { boyAdi, boyAyari, guncelOlmayanlar, webMenuOlustur } from '../../web/webMenu.js';
+import { boyAdi, boyAyari, guncelOlmayanlar, siteMenusu, webMenuOlustur } from '../../web/webMenu.js';
 import { webAyarKaydet } from '../../web/webApi';
 
 // Ayarlar › Toplu Fiyat Güncelleme: kategori kategori zam, Perpa sitesi ve platform fiyatları, zam geçmişi.
@@ -379,7 +379,7 @@ function Onizleme({ data, products, tum, degisenler, genelT, ol, ayarlar, kayip,
   const site = useMemo(() => {
     if (!web?.ayarlar) return null;
     try {
-      return siteFarklari(webMenuOlustur(products, web.ayarlar, web.ol), webMenuOlustur(yeniP, web.ayarlar, web.ol));
+      return siteFarklari(siteMenusu(webMenuOlustur(products, web.ayarlar, web.ol)), siteMenusu(webMenuOlustur(yeniP, web.ayarlar, web.ol)));
     } catch {
       return null;
     }

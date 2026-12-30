@@ -10,11 +10,24 @@ export const SITE_KOK = YEREL || FOTO_SITE;
 export const SITE_ADRES = `${SITE_KOK}/?tablet=1`;
 
 // Satış ekranındaki yeri: menü sırası, aynıysa ad (DirectSale ile aynı kural). { ürün no: kendi alt kategorisinde kaçıncı kutu }
-export function hipposSira(products) {
-  const l = products.filter((p) => (p.kategori === 'SOĞUK SANDVİÇ' || p.kategori === 'KAHVALTI') && p.durum !== 'PASIF')
+// Sadece tablete ait malzemeler (Menü Düzenleme › "Sadece tablette") kasadaki dizilişi bozmaz: kasadaki kutulara
+// sayılmaz; "ilk" olan tablette görünmeyen ilk kutuya (ekmeklerin yeri), "son" olan en sona gelir.
+export function hipposSira(products, byoMalzemeler = []) {
+  const l = products.filter((p) => (p.kategori === 'SOĞUK SANDVİÇ' || p.kategori === 'KAHVALTI') && p.durum !== 'PASIF' && !p.tabletYeri)
     .sort((a, b) => (a.menuSirasi ?? 50) - (b.menuSirasi ?? 50) || String(a.ad).localeCompare(String(b.ad), 'tr'));
   const say = {};
-  return Object.fromEntries(l.map((p) => { const a = `${p.kategori}|${p.altKategori}`; say[a] = (say[a] ?? -1) + 1; return [p.id, say[a]]; }));
+  const sira = Object.fromEntries(l.map((p) => { const a = `${p.kategori}|${p.altKategori}`; say[a] = (say[a] ?? -1) + 1; return [p.id, say[a]]; }));
+  ['normal', 'buyuk'].forEach((boy) => {
+    const dolu = new Set(byoMalzemeler.filter((m) => !m.tablet).map((m) => sira[m.id?.[boy]]).filter((x) => x != null));
+    const ozel = byoMalzemeler.filter((m) => m.tablet && m.id?.[boy] != null);
+    [...ozel.filter((m) => m.tablet === 'ilk'), ...ozel.filter((m) => m.tablet !== 'ilk')].forEach((m) => {
+      let y = 0;
+      if (m.tablet === 'ilk') { while (dolu.has(y)) y += 1; } else y = Math.max(-1, ...dolu) + 1;
+      dolu.add(y);
+      sira[m.id[boy]] = y;
+    });
+  });
+  return sira;
 }
 
 // Sitede basılı tutulan şey → kasadaki ürün. Bulunamazsa null (hazır sandviçler: tek ürün değil).
@@ -136,6 +149,6 @@ export function tabletMenusu(products, web) {
     ...menu,
     urunler: [...menu.urunler, ...urunler],
     kategoriler: menu.kategoriler.map((k) => (altlar[k.key] ? { ...k, altlar: [...(k.altlar || []), ...altlar[k.key]] } : k)),
-    hipposSira: hipposSira(products),
+    hipposSira: hipposSira(products, menu.byo?.malzemeler || []),
   };
 }

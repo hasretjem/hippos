@@ -108,6 +108,7 @@ export function rowToProduct(r) {
     butonYaziRengi: r.buton_yazi_rengi || null,
     italik: r.italik === null || r.italik === undefined ? null : !!r.italik,
     ikon: r.ikon || null,
+    tabletYeri: r.tablet_yeri || null, // sadece tezgah tabletinde: ilk boş kutu ya da en sonda
   };
 }
 function rowToCategory(r) {
@@ -486,6 +487,7 @@ export default function useHipposData(scope = 'full') {
     if (patch.butonYaziRengi !== undefined) dbPatch.buton_yazi_rengi = patch.butonYaziRengi;
     if (patch.italik !== undefined) dbPatch.italik = patch.italik;
     if (patch.ikon !== undefined) dbPatch.ikon = patch.ikon;
+    if (patch.tabletYeri !== undefined) dbPatch.tablet_yeri = patch.tabletYeri;
     if (Object.keys(dbPatch).length === 0) return;
     supabase.from('products').update(dbPatch).eq('id', id).then(({ error }) => {
       if (error) console.error('ürün güncellenemedi:', error.message);

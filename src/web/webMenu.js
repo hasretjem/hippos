@@ -158,18 +158,34 @@ export function byoOlustur(products, ayarlar = {}) {
       g.fiyat[boy] = Number(p.fiyat) || 0;
     }
     g.sira = Math.min(g.sira, Number(p.menuSirasi) || 0);
+    if (p.tabletYeri) g.tablet = p.tabletYeri; // sadece tezgah tabletinde (Menü Düzenleme'den)
     gruplar.set(anahtar, g);
   });
   const liste = [...gruplar.values()].sort((a, b) => a.sira - b.sira);
   const cevir = (g) => {
     const key = `m:${g.anahtar}`;
     const ay = ayarlar[key] || {};
-    return ay.gizli ? null : { key, ad: ay.ad || g.ad, fiyat: g.fiyat, id: g.id, ...malzemeGorsel(ay, ay.ad || g.ad) };
+    if (ay.gizli) return null;
+    const ad = ay.ad || g.ad;
+    const m = { key, ad, fiyat: g.fiyat, id: g.id, ...malzemeGorsel(ay, ad) };
+    if (g.tablet) {
+      m.tablet = g.tablet;
+      // Fotoğraf yüklenmemişse sitenin Kendi Salatanı Yap'taki aynı adlı malzeme görseli (ör. Mısır)
+      const s = !m.foto && SALATA_VARSAYILAN.ucretsiz.concat(SALATA_VARSAYILAN.ucretli || []).find((x) => malzemeFotoAnahtari(x.ad) === malzemeFotoAnahtari(ad));
+      if (s) Object.assign(m, { foto: `/salata/${s.key}.webp?v=1`, dekupe: true, grup: grupTahmin(ad), zemin: grupRengi(grupTahmin(ad)) });
+    }
+    return m;
   };
   return {
     ekmekler: liste.filter((g) => g.ekmek).map(cevir).filter(Boolean),
     malzemeler: liste.filter((g) => !g.ekmek).map(cevir).filter(Boolean),
   };
+}
+
+// Sitede (müşteriye) yayınlanan menü: sadece tezgah tabletine ait malzemeler çıkar
+export function siteMenusu(menu) {
+  if (!menu?.byo?.malzemeler?.some((m) => m.tablet)) return menu;
+  return { ...menu, byo: { ...menu.byo, malzemeler: menu.byo.malzemeler.filter((m) => !m.tablet) } };
 }
 
 // ---- Kendi kahvaltı tabağını yap: KAHVALTI › Kahvaltı Çeşitleri ürünleri tek tek ----

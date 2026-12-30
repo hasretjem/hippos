@@ -2,7 +2,7 @@
 // Ayrıca kasadaki ürünler değişince web menüsünü (birkaç saniye bekleyip) yeniden yayınlar.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { webAktif, webAyarKaydet, webAyarlar, webBekleyenler, webKarar, webMenuOku, webMenuYayinla, webPaketAc, webSustur } from './webApi';
-import { bugunTarih, ekmekUrunuMu, kahvaltiFiyatSirasi, siparisFirindakiEkmekler, siparisiKalemlereCevir, siparisNotu, malzemeEsleri, siparisTukenenler, stokAnahtari, tukendiId, tukendiKalan, tukendiMi, webMenuOlustur } from './webMenu';
+import { bugunTarih, ekmekUrunuMu, kahvaltiFiyatSirasi, siparisFirindakiEkmekler, siparisiKalemlereCevir, siparisNotu, malzemeEsleri, siparisTukenenler, siteMenusu, stokAnahtari, tukendiId, tukendiKalan, tukendiMi, webMenuOlustur } from './webMenu';
 import { olYukle } from '../pages/OnlineSiparis/olVeri';
 import { supabase } from '../services/supabase';
 import { yazdirIste } from './otoYazdir';
@@ -326,7 +326,7 @@ export default function useWebSiparis({ etkin, sadeceStok = false, products, pac
         if (error) throw error;
         if (!tazeAyar || typeof tazeAyar !== 'object') throw new Error('site ayarları okunamadı');
         if (JSON.stringify(tazeAyar) !== JSON.stringify(ayarlarRef.current || {})) setAyarlar(tazeAyar);
-        if (data?.length) tazeMenu = webMenuOlustur(data.map(rowToProduct), tazeAyar, olRef.current, tazeStok);
+        if (data?.length) tazeMenu = siteMenusu(webMenuOlustur(data.map(rowToProduct), tazeAyar, olRef.current, tazeStok)); // tablete özel malzemeler sitede yok
       } catch (e) { console.error('web menü: ürünler/ayarlar okunamadı, yayın atlandı:', e.message); }
       if (!tazeMenu) return;
       const metin = JSON.stringify(tazeMenu);
