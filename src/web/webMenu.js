@@ -1113,6 +1113,16 @@ export function webNotunuAyir(not) {
 
 // Kahvaltı gruplarını bir kez fiyata göre artan dizer (Web Menü'deki düğmeyle aynı iş).
 // Yayınlanan menüden hesaplanır; sonuç siralama.urunler'e yazılır, 'kahvaltiFiyat1' bayrağıyla bir kez çalışır.
+// Tek seferlik (30 Aralık, Hasret): hazır sandviçlerin başı Geleneksel, Ton Balıklı, Soya Soslu Tavuklu, Tiftik Tavuklu,
+// Perpa Karışık, Bal Kaymak; diğerleri eski sıralarıyla altlarında. Altısı da menüde yoksa null (henüz yazılmaz).
+const HAZIR_BAS = [/^geleneksel/i, /ton bal/i, /soya/i, /tiftik/i, /perpa kar/i, /bal.?kaymak/i];
+export function hazirSandvicSirasi(menu, siralama = {}) {
+  const l = menu.urunler.filter((u) => u.kat === 'sandvic' && u.alt === 'hazir');
+  const bas = HAZIR_BAS.map((re) => l.find((u) => re.test(u.ad)));
+  if (bas.some((u) => !u)) return null;
+  const sira = [...bas, ...l.filter((u) => !bas.includes(u))].map((u) => u.key);
+  return { ...siralama, urunler: { ...(siralama.urunler || {}), 'sandvic/hazir': sira }, hazirSira1: true };
+}
 export function kahvaltiFiyatSirasi(menu, siralama = {}) {
   const urunler = { ...(siralama.urunler || {}) };
   const gruplar = new Map();

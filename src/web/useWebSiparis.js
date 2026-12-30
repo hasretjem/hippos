@@ -2,7 +2,7 @@
 // Ayrıca kasadaki ürünler değişince web menüsünü (birkaç saniye bekleyip) yeniden yayınlar.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { webAktif, webAyarKaydet, webAyarlar, webBekleyenler, webKarar, webMenuOku, webMenuYayinla, webPaketAc, webSustur } from './webApi';
-import { bugunTarih, ekmekUrunuMu, kahvaltiFiyatSirasi, siparisFirindakiEkmekler, siparisiKalemlereCevir, siparisNotu, malzemeEsleri, siparisTukenenler, siteMenusu, stokAnahtari, tukendiId, tukendiKalan, tukendiMi, webMenuOlustur } from './webMenu';
+import { bugunTarih, ekmekUrunuMu, hazirSandvicSirasi, kahvaltiFiyatSirasi, siparisFirindakiEkmekler, siparisiKalemlereCevir, siparisNotu, malzemeEsleri, siparisTukenenler, siteMenusu, stokAnahtari, tukendiId, tukendiKalan, tukendiMi, webMenuOlustur } from './webMenu';
 import { olYukle } from '../pages/OnlineSiparis/olVeri';
 import { supabase } from '../services/supabase';
 import { yazdirIste } from './otoYazdir';
@@ -311,6 +311,17 @@ export default function useWebSiparis({ etkin, sadeceStok = false, products, pac
     webAyarKaydet('siralama', kahvaltiFiyatSirasi(menu, ayarlar.siralama || {}))
       .then(() => ayarlariYenile())
       .catch((e) => console.error('kahvaltı sıralaması kaydedilemedi:', e.message));
+  }, [calis, menu, ayarlar, ayarlariYenile]);
+  // Tek seferlik: hazır sandviçlerin baştaki sırası (30 Aralık isteği); altı sandviç de menüye girince yazılır
+  const hazirSiraYapildi = useRef(false);
+  useEffect(() => {
+    if (!calis || sadeceStok || !menu || !ayarlar || ayarlar.siralama?.hazirSira1 || hazirSiraYapildi.current) return;
+    const yeni = hazirSandvicSirasi(menu, ayarlar.siralama || {});
+    if (!yeni) return;
+    hazirSiraYapildi.current = true;
+    webAyarKaydet('siralama', yeni)
+      .then(() => ayarlariYenile())
+      .catch((e) => { hazirSiraYapildi.current = false; console.error('hazır sandviç sırası kaydedilemedi:', e.message); });
   }, [calis, menu, ayarlar, ayarlariYenile]);
   useEffect(() => {
     if (!calis || sadeceStok || !menu) return undefined;
