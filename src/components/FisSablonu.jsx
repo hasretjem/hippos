@@ -6,9 +6,12 @@ import { siparisNoBul } from '../pages/OnlineSiparis/olSatis';
 import { TL } from '../hooks/useHipposData';
 import { FisSatir, Isaretler, isaretSutunu } from './FisSatir';
 import { fisAdiDuzelt } from '../utils/fisAd';
+import usePlatformLogolari from '../hooks/usePlatformLogolari';
 
 export default function FisSablonu({ masa, items, not = '', indirim = null, fisRef }) {
   const liste = items || [];
+  const logolar = usePlatformLogolari();
+  const platform = liste.find((i) => i.online?.platform)?.online.platform || null;
   const fisSiparisNo = siparisNoBul(liste);
   const sutun = isaretSutunu(liste);
   const fisOnline = liste.some((i) => i.online);
@@ -22,6 +25,10 @@ export default function FisSablonu({ masa, items, not = '', indirim = null, fisR
   return (
     <div id="print-receipt" ref={fisRef}>
       <h2>{masa}{fisSiparisNo ? ` · ${fisSiparisNo}` : ''}</h2>
+      {/* Hangi platformdan geldiği: Cariler › Platform Ayarları'nda logo yüklüyse logo, yoksa siyah şeritte adı */}
+      {platform && (logolar[platform.anahtar]
+        ? <img className="print-pl-logo" src={logolar[platform.anahtar]} alt={platform.ad} />
+        : <div className="print-pl-ad">{platform.ad}</div>)}
       {webNot ? <div className="print-note">{webNot.ust}</div>
         : not && not.trim() !== fisSiparisNo && <div className="print-note">{not}</div>}
       <div className="print-meta">

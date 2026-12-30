@@ -97,6 +97,30 @@
 .os-satir-alt { font-size: 11px; font-weight: 600; color: #fff !important; opacity: 0.92; line-height: 1.25; white-space: normal; }
 .os-satir-alt.not { background: #fff4d6; color: #393e41 !important; border-radius: 6px; padding: 1px 6px; opacity: 1; }
 .ds-order-line.os-bagli { margin-left: 16px; }
+.os-duzenle-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; margin-top: 4px; padding: 5px 10px; min-height: 30px;
+  border: none; border-radius: 8px; background: #fff; color: #e94f37 !important; font-size: 13px; font-weight: 800; cursor: pointer;
+}
+.os-duzenle-btn svg { color: #e94f37 !important; }
+.os-duzenle-btn.bitti { background: #2f7d4f; color: #fff !important; }
+.os-duzenle-btn.bitti svg { color: #fff !important; }
+
+/* Sandviç düzenleme: düzenlenen sandviç ve ekstralar net, ekranın geri kalanı buğulu ve dokunulmaz */
+.os-bugulu .ds-header, .os-bugulu .ds-category-strip, .os-bugulu .ds-favorites, .os-bugulu .ds-order-tools, .os-bugulu .ds-selection-bar,
+.os-bugulu .ds-total-box, .os-bugulu .os-sepet-platform, .os-bugulu .os-platform-serit, .os-bugulu .os-ust,
+.os-bugulu .ds-order-line:not(.os-odakta), .os-bugulu .ds-split-col.os-kapali {
+  filter: blur(3px); opacity: 0.5; pointer-events: none; user-select: none;
+}
+.os-bugulu .os-serit { border-color: #e94f37; }
+.os-serit span.os-serit-ipucu { display: block; font-size: 13px; font-weight: 600; }
+.os-icindekiler { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
+.os-serit .os-icindekiler button { height: 34px; padding: 0 12px; background: #fff; border: 2px solid #c9cbbd; color: #393e41 !important; font-size: 14px; font-weight: 700; }
+.os-serit .os-icindekiler button svg { color: #e94f37 !important; }
+.os-serit .os-icindekiler button.cikti { background: #f3e3df; border-color: #e94f37; color: #e94f37 !important; text-decoration: line-through; }
+/* Ekstra hangi sandviçe? */
+.os-hangi { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.os-hangi button { text-align: left; min-height: 58px; padding: 10px 14px; border: 2px solid #c9cbbd; border-radius: 12px; background: #fff; color: #393e41 !important; font-size: 17px; font-weight: 800; cursor: pointer; }
+.os-hangi button small { display: block; font-size: 13px; font-weight: 600; color: #6b6f63 !important; margin-top: 2px; }
 .os-odeme-bilgi {
   margin: -20px 0 20px; background: #fff4d6; border: 2px solid #e9a23b; border-radius: 12px; padding: 10px 14px;
   font-size: 15px; color: #393e41 !important; line-height: 1.4;
@@ -131,6 +155,7 @@
   .ofis-not small { display: block; font-size: 10px; font-weight: 800; letter-spacing: 0.06em; }
   .ofis-liste { font-size: 15px; font-weight: 700; line-height: 1.45; }
   .ofis-satir { display: flex; justify-content: space-between; gap: 8px; }
+  .ofis-cikar { font-weight: 900; }
   .ofis-satir span:last-child { flex-shrink: 0; font-size: 12px; }
 }
 

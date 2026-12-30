@@ -30,7 +30,7 @@ import useMusteriOzet from '../../web/musteriOzet';
 import { mesgulAyarla } from '../../services/surum';
 import { odemeAcBekliyor, odemeAcBitir } from '../../tezgah/odemeAc';
 import { OTO_YAZDIR_OLAY, yazdirAl } from '../../web/otoYazdir';
-import { ONLINE_KATEGORI, ONLINE_ETIKET, kurus, netDagit, notaSiparisNoEkle, onlineFiyatla, onlineOzet, odemeYemekMarkasi, siparisNoBul, yemekKartiOzet, musteriTutariKalem } from '../OnlineSiparis/olSatis';
+import { ONLINE_KATEGORI, ONLINE_ETIKET, kalemYerlestir, kurus, netDagit, notaSiparisNoEkle, onlineFiyatla, onlineOzet, odemeYemekMarkasi, siparisNoBul, yemekKartiOzet, musteriTutariKalem } from '../OnlineSiparis/olSatis';
 import { YEMEK_KARTLARI } from '../../constants/yemekKartlari';
 import usePlatformLogolari from '../../hooks/usePlatformLogolari';
 
@@ -398,7 +398,22 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   // ---- Online sipariş (Yemeksepeti vb.) ----
   const onlineAktif = activeCategory === ONLINE_KATEGORI && !searchQuery;
   const onlineEkle = useCallback((kalemler) => {
-    setDraftItems((prev) => onlineFiyatla([...prev, ...kalemler]));
+    setDraftItems((prev) => onlineFiyatla(kalemYerlestir(prev, kalemler)));
+  }, []);
+  // Malzeme eklenen / düzenlenen sandviç: { id, bugu }. bugu: "Düzenle"ye basıldı, ekranın geri kalanı buğulanır.
+  const [onlineDuzen, setOnlineDuzen] = useState(null);
+  useEffect(() => { setOnlineDuzen(null); }, [selectedTable]);
+  useEffect(() => {
+    if (onlineDuzen && !draftItems.some((i) => i.id === onlineDuzen.id)) setOnlineDuzen(null);
+  }, [draftItems, onlineDuzen]);
+  function onlineDuzenle(item) {
+    setActiveCategory(ONLINE_KATEGORI);
+    setSearchQuery('');
+    setMSepetAcik(false);
+    setOnlineDuzen({ id: item.id, bugu: true });
+  }
+  const onlineKalemGuncelle = useCallback((id, alanlar) => {
+    setDraftItems((prev) => prev.map((i) => (i.id === id ? { ...i, online: { ...i.online, ...alanlar } } : i)));
   }, []);
   // Pencereye girilen sipariş no masa notuna da yazılır (Masalar ekranında siparişi numarasından izlemek için).
   const onlineSiparisNo = useCallback((no) => {
@@ -1121,7 +1136,10 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
 
   useEffect(() => {
     if (orderListRef.current) {
-      orderListRef.current.scrollTop = orderListRef.current.scrollHeight;
+      // Bir sandviçe malzeme ekleniyorsa listenin sonuna değil o sandviçin son ekstrasına kaydır
+      const odakta = orderListRef.current.querySelectorAll('.os-odakta');
+      if (odakta.length) odakta[odakta.length - 1].scrollIntoView({ block: 'nearest' });
+      else orderListRef.current.scrollTop = orderListRef.current.scrollHeight;
     }
   }, [currentOrder.length, selectedTable]);
 
@@ -1280,7 +1298,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
   }
 
   return (
-    <div className="ds-shell">
+    <div className={`ds-shell${onlineDuzen?.bugu ? ' os-bugulu' : ''}`}>
       <div className="ds-body">
         {/* ANA GÖVDE */}
         <main className="ds-main">
@@ -1479,7 +1497,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
           <div className="ds-products-wrap">
             <div className={`ds-products ${(activeCategory === 'SOĞUK SANDVİÇ' && !searchQuery) || onlineAktif ? 'split-active' : ''}`} ref={productsScrollRef}>
               {onlineAktif && (
-                <OnlineSatis data={data} draftItems={currentOrder} onEkle={onlineEkle} onSiparisNo={onlineSiparisNo} bildir={showToast} sekmeIstegi={onlineSekmeIstegi} />
+                <OnlineSatis data={data} draftItems={currentOrder} onEkle={onlineEkle} onSiparisNo={onlineSiparisNo} bildir={showToast} sekmeIstegi={onlineSekmeIstegi} duzen={onlineDuzen} onDuzen={setOnlineDuzen} onKalemGuncelle={onlineKalemGuncelle} />
               )}
               {!onlineAktif && Object.keys(groupedProducts).length === 0 && (
                 <div className="ds-empty">Aradığınız kriterde ürün bulunamadı.</div>
@@ -1664,7 +1682,7 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
               const isDup = isConsecutiveDuplicate(currentOrder, index);
               const styleClass = item.selected ? 'selected' : isDup ? 'duplicate' : '';
               return (
-                <div key={item.id} className={`ds-order-line ${styleClass} ${item.online?.ustId ? 'os-bagli' : ''}`}>
+                <div key={item.id} className={`ds-order-line ${styleClass} ${item.online?.ustId ? 'os-bagli' : ''} ${onlineDuzen && (item.id === onlineDuzen.id || item.online?.ustId === onlineDuzen.id) ? 'os-odakta' : ''}`}>
                   <button className="ds-remove-btn" onClick={() => removeItem(item.id)}><X size={16} /></button>
                   <div className={`ds-order-line-mid ${item.online && (item.online.tur === 'menu' || item.online.tur === 'bufe') ? 'os-satir' : ''}`} onClick={() => toggleSelectItem(item.id)}>
                     <span className="ds-order-line-name">
@@ -1678,6 +1696,14 @@ export default function DirectSale({ data, selectedTable, setSelectedTable, onNa
                           {item.online.ekmek} · Alt. ekmek {item.online.altEkmek ? '✓ Kabul ediyor' : '✗ Kabul etmiyor'}{item.online.secim ? ` · ${item.online.secim}` : ''}
                         </span>
                         {item.online.not && <span className="os-satir-alt not">Not: {item.online.not}</span>}
+                        {(item.online.kalemler || []).some((k) => k.cikar) && (
+                          <span className="os-satir-alt not">Çıkar: {item.online.kalemler.filter((k) => k.cikar).map((k) => k.ad).join(', ')}</span>
+                        )}
+                        {onlineDuzen?.bugu && onlineDuzen.id === item.id ? (
+                          <button className="os-duzenle-btn bitti" onClick={(e) => { e.stopPropagation(); setOnlineDuzen(null); }}><Check size={14} /> Bitti</button>
+                        ) : (
+                          <button className="os-duzenle-btn" onClick={(e) => { e.stopPropagation(); onlineDuzenle(item); }}><Pencil size={13} /> Düzenle</button>
+                        )}
                       </>
                     )}
                     {item.selected && <span className="ds-tag selected"><Check size={10} /> SEÇİLİ</span>}                    {!item.selected && isDup && <span className="ds-tag duplicate"><AlertTriangle size={10} /> İKAZ</span>}

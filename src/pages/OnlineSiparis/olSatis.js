@@ -168,6 +168,23 @@ export function icecekKalemi({ icecek, p, siparisNo }) {
   };
 }
 
+// Bağlı ekstrayı ait olduğu sandviçin (ve önceki ekstralarının) hemen altına yerleştirir; bağsız kalemler sona eklenir.
+export function kalemYerlestir(items, yeniler) {
+  const liste = [...(items || [])];
+  (yeniler || []).forEach((k) => {
+    const ust = k.online?.ustId;
+    let yer = -1;
+    if (ust) liste.forEach((i, n) => { if (i.id === ust || i.online?.ustId === ust) yer = n; });
+    if (yer < 0) liste.push(k);
+    else liste.splice(yer + 1, 0, k);
+  });
+  return liste;
+}
+
+// Ekstranın bağlanabileceği sandviçler (o boydaki menü ve açık büfeler)
+export const sandvicKalemleri = (items, boy) =>
+  (items || []).filter((i) => (i.online?.tur === 'menu' || i.online?.tur === 'bufe') && i.online.boy === boy);
+
 // Siparişteki (en son girilen) platform sipariş numarası
 export function siparisNoBul(items) {
   for (let i = (items || []).length - 1; i >= 0; i -= 1) {
@@ -201,16 +218,27 @@ export function notaSiparisNoEkle(not, siparisNo) {
   return `${mevcut} · ${no}`;
 }
 
-// Aynı adlı satırları toplar; sürülebilirler başa gelir (ekmeğin hemen altı), sıra korunur.
+// Aynı adlı satırları toplar (hazır menüye eklenen ekstra, menünün kendi malzemesiyle karışmaz, ayrı satırda fiyatıyla kalır); sürülebilirler başa gelir (ekmeğin hemen altı), sıra korunur.
 function topla(kalemler) {
   const harita = new Map();
   kalemler.forEach((k) => {
-    const o = harita.get(k.ad);
-    if (o) o.adet += Number(k.adet) || 0;
-    else harita.set(k.ad, { ad: k.ad, adet: Number(k.adet) || 0, s: k.s ? 1 : 0 });
+    const anahtar = `${k.ekstra ? 'e' : ''}${k.cikar ? 'c' : ''}|${k.ad}`;
+    const o = harita.get(anahtar);
+    if (o) {
+      o.adet += Number(k.adet) || 0;
+      if (k.ekstra) o.fiyat = kurus(o.fiyat + k.fiyat);
+    } else {
+      harita.set(anahtar, { ad: k.ad, adet: Number(k.adet) || 0, s: k.s ? 1 : 0, ...(k.ekstra ? { ekstra: true, fiyat: k.fiyat } : {}), ...(k.cikar ? { cikar: true } : {}) });
+    }
   });
   const hepsi = [...harita.values()];
-  return [...hepsi.filter((k) => k.s), ...hepsi.filter((k) => !k.s)];
+  const kalan = hepsi.filter((k) => !k.cikar);
+  return [
+    ...kalan.filter((k) => k.s),
+    ...kalan.filter((k) => !k.s && !k.ekstra),
+    ...kalan.filter((k) => !k.s && k.ekstra),
+    ...hepsi.filter((k) => k.cikar),
+  ];
 }
 
 // Mutfak fişi yapısı: sandviç blokları (menü + açık büfe), tek başına ekstralar, içecekler ve online olmayan kalemler.
@@ -221,7 +249,7 @@ export function fisYapisi(items) {
   liste.forEach((i) => {
     const o = i.online;
     if (!o || (o.tur !== 'menu' && o.tur !== 'bufe')) return;
-    const blok = { id: i.id, baslik: i.ad, fiyat: i.fiyat, ekmek: o.ekmek, altEkmek: !!o.altEkmek, not: o.not || '', ham: [...(o.kalemler || [])] };
+    const blok = { id: i.id, menu: o.tur === 'menu', baslik: i.ad, fiyat: i.fiyat, ekmek: o.ekmek, altEkmek: !!o.altEkmek, not: o.not || '', ham: [...(o.kalemler || [])] };
     bloklar.push(blok);
     blokById.set(i.id, blok);
   });
@@ -239,8 +267,12 @@ export function fisYapisi(items) {
       const blok = o.ustId ? blokById.get(o.ustId) : null;
       const kalem = { ad: o.malzeme, adet: o.adet, s: o.s };
       if (blok) {
-        blok.ham.push(kalem);
-        blok.fiyat += i.fiyat;
+        // Hazır menüde ekstra kendi satırında fiyatıyla yazar; açık büfede her malzeme zaten seçimdir, fiyat başlıkta toplanır.
+        if (blok.menu) blok.ham.push({ ...kalem, ekstra: true, fiyat: Number(i.fiyat) || 0 });
+        else {
+          blok.ham.push(kalem);
+          blok.fiyat += i.fiyat;
+        }
       } else {
         const boy = o.boy === 'buyuk' ? 'buyuk' : 'normal';
         serbest[boy].push(kalem);

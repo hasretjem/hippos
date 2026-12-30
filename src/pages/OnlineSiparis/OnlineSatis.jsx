@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, ChevronUp, ClipboardPaste, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, ClipboardPaste, Pencil, Trash2, X } from 'lucide-react';
 import './OnlineSatis.css';
 import { olYukle } from './olVeri';
 import { urunBul, yaziRengi } from './olRenk';
 import { useSvgIcon } from '../../components/ProductButton';
 import { resolveButtonStyle } from '../../constants/themeDefaults';
 import { YEMEK_KARTLARI } from '../../constants/yemekKartlari';
-import { BUFE_AD, EKMEKLER, boyAd, bufeKalemi, ekstraKalemi, icecekKalemi, menuKalemi, menuListesi, menuSorulari, odemeBul, platformP, siparisNoBul, yatan } from './olSatis';
+import { BUFE_AD, EKMEKLER, boyAd, bufeKalemi, ekstraKalemi, icecekKalemi, menuKalemi, menuListesi, menuSorulari, odemeBul, platformP, sandvicKalemleri, siparisNoBul, yatan } from './olSatis';
 
 const TL0 = (n) => `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(Number(n) || 0)} ₺`;
 const SEKMELER = [
@@ -56,13 +56,14 @@ function Ikili({ secenekler, deger, onSec }) {
 }
 
 // Tek pencere: ekmek seçimi, alternatif ekmek, müşteri seçimli sorular, müşteri notu, sipariş no, ödeme yöntemi — hepsi alt alta.
-function SiparisPopup({ popup, ilkSiparisNo, ilkOdeme, onKapat, onEkle }) {
+// duzenle: sepetteki sandviç kalemi verilirse yalnızca ekmek, alternatif ekmek ve not değiştirilir.
+function SiparisPopup({ popup, duzenle = null, ilkSiparisNo, ilkOdeme, onKapat, onEkle }) {
   const { boy, menu } = popup;
   const sorular = useMemo(() => (menu ? menuSorulari(menu.h) : []), [menu]);
-  const [ekmek, setEkmek] = useState(null);
-  const [altEkmek, setAltEkmek] = useState(null);
+  const [ekmek, setEkmek] = useState(duzenle ? duzenle.online.ekmek : null);
+  const [altEkmek, setAltEkmek] = useState(duzenle ? !!duzenle.online.altEkmek : null);
   const [secimler, setSecimler] = useState({});
-  const [not, setNot] = useState('');
+  const [not, setNot] = useState(duzenle?.online.not || '');
   const [siparisNo, setSiparisNo] = useState(ilkSiparisNo || '');
   // Ödeme yöntemi: aynı siparişin önceki sandviçinde seçildiyse hazır gelir
   const [odemeTur, setOdemeTur] = useState(ilkOdeme?.tur || null);
@@ -70,7 +71,7 @@ function SiparisPopup({ popup, ilkSiparisNo, ilkOdeme, onKapat, onEkle }) {
   const [uyari, setUyari] = useState('');
   const odemeTamam = odemeTur === 'kart' || (odemeTur === 'yemek' && !!marka);
   const secimTamam = ekmek !== null && altEkmek !== null && sorular.every((q) => secimler[q.index]);
-  const hazir = secimTamam && odemeTamam;
+  const hazir = secimTamam && (duzenle || odemeTamam);
   const odeme = odemeTur === 'yemek' ? { tur: 'yemek', marka } : { tur: 'kart' };
 
   async function yapistir(yaz) {
@@ -88,7 +89,7 @@ function SiparisPopup({ popup, ilkSiparisNo, ilkOdeme, onKapat, onEkle }) {
     <div className="ds-modal-overlay os-ortu" onClick={onKapat}>
       <div className="ds-modal os-popup" onClick={(e) => e.stopPropagation()}>
         <div className="os-popup-bas">
-          <h3>{menu ? menu.sandvic.ad : BUFE_AD} · {boyAd(boy)}</h3>
+          <h3>{duzenle ? duzenle.ad : `${menu ? menu.sandvic.ad : BUFE_AD} · ${boyAd(boy)}`}</h3>
           <button className="ds-modal-x" onClick={onKapat} aria-label="Kapat"><X size={18} /></button>
         </div>
 
@@ -126,7 +127,7 @@ function SiparisPopup({ popup, ilkSiparisNo, ilkOdeme, onKapat, onEkle }) {
           </div>
         </div>
 
-        <div className="os-alan">
+        {!duzenle && <div className="os-alan">
           <span className="os-etiket">Sipariş no (isteğe bağlı)</span>
           <div className="os-not os-sipno-satir">
             <input className="os-sipno" inputMode="text" placeholder="Platformdaki sipariş numarası" value={siparisNo} onChange={(e) => setSiparisNo(e.target.value)} />
@@ -135,9 +136,9 @@ function SiparisPopup({ popup, ilkSiparisNo, ilkOdeme, onKapat, onEkle }) {
               <button type="button" className="sil" onClick={() => setSiparisNo('')}><Trash2 size={16} /> Sil</button>
             </div>
           </div>
-        </div>
+        </div>}
 
-        <div className="os-alan">
+        {!duzenle && <div className="os-alan">
           <span className="os-etiket">Ödeme yöntemi</span>
           <Ikili secenekler={[['kart', 'Kredi Kartı'], ['yemek', 'Yemek Kartı']]} deger={odemeTur} onSec={setOdemeTur} />
           {odemeTur === 'yemek' && (
@@ -149,13 +150,13 @@ function SiparisPopup({ popup, ilkSiparisNo, ilkOdeme, onKapat, onEkle }) {
               ))}
             </div>
           )}
-        </div>
+        </div>}
 
         {uyari && <p className="os-uyari">{uyari}</p>}
         <div className="os-popup-alt">
           <span className="os-popup-fiyat">{menu ? TL0(menu.fiyat) : ''}</span>
           <button className="os-ekle" disabled={!hazir} onClick={() => onEkle({ ekmek, altEkmek, secimler, not, siparisNo, odeme })}>
-            {hazir ? 'Ekle' : !secimTamam ? 'Ekmek ve seçimleri işaretle' : odemeTur === 'yemek' ? 'Hangi yemek kartı? Seç' : 'Ödeme yöntemini seç'}
+            {hazir ? (duzenle ? 'Kaydet' : 'Ekle') : !secimTamam ? 'Ekmek ve seçimleri işaretle' : odemeTur === 'yemek' ? 'Hangi yemek kartı? Seç' : 'Ödeme yöntemini seç'}
           </button>
         </div>
       </div>
@@ -163,16 +164,50 @@ function SiparisPopup({ popup, ilkSiparisNo, ilkOdeme, onKapat, onEkle }) {
   );
 }
 
+// O boyda birden fazla sandviç varken ekstranın hangisine ekleneceği sorulur.
+function HangiSandvic({ ekstra, boy, sandvicler, items, onSec, onKapat }) {
+  return (
+    <div className="ds-modal-overlay os-ortu" onClick={onKapat}>
+      <div className="ds-modal os-popup" onClick={(e) => e.stopPropagation()}>
+        <div className="os-popup-bas">
+          <h3>{ekstra.ad} hangi sandviçe?</h3>
+          <button className="ds-modal-x" onClick={onKapat} aria-label="Kapat"><X size={18} /></button>
+        </div>
+        <div className="os-hangi">
+          {sandvicler.map((s, n) => {
+            const ekler = items.filter((i) => i.online?.ustId === s.id).map((i) => i.online.malzeme);
+            return (
+              <button key={s.id} type="button" onClick={() => onSec(s)}>
+                {n + 1}. {s.ad}
+                <small>{[s.online.ekmek, ...ekler].join(', ')}</small>
+              </button>
+            );
+          })}
+          <button type="button" onClick={() => onSec(null)}>Hiçbiri<small>Fişte ayrı "Ekstra ({boyAd(boy)})" olarak yazar</small></button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // Satış ekranı > "Online sipariş" kategorisi: Menüler / Ekstralar / İçecekler.
-export default function OnlineSatis({ data, draftItems, onEkle, onSiparisNo, bildir, sekmeIstegi }) {
+export default function OnlineSatis({ data, draftItems, onEkle, onSiparisNo, bildir, sekmeIstegi, duzen, onDuzen, onKalemGuncelle }) {
   const [veri, setVeri] = useState(() => onbellek);
   const [hata, setHata] = useState('');
-  const [sekme, setSekme] = useState(sekmeIstegi?.sekme || 'menuler');
+  const [sekme, setSekme] = useState(duzen ? 'ekstralar' : sekmeIstegi?.sekme || 'menuler');
   useEffect(() => {
     if (sekmeIstegi?.sekme) setSekme(sekmeIstegi.sekme);
   }, [sekmeIstegi]);
   const [popup, setPopup] = useState(null); // { boy, menu? }
-  const [aktifBufe, setAktifBufe] = useState(null); // { id, boy, ekmek }
+  // Malzeme eklenen sandviç: { id, bugu } — bugu: sepetteki "Düzenle" ile açıldı (ekranın geri kalanı buğulu).
+  const aktifKalem = duzen ? draftItems.find((i) => i.id === duzen.id) || null : null;
+  const aktifBufe = aktifKalem ? { id: aktifKalem.id, boy: aktifKalem.online.boy, ekmek: aktifKalem.online.ekmek } : null;
+  const duzenleniyor = !!(aktifKalem && duzen.bugu);
+  useEffect(() => {
+    if (duzen?.bugu) setSekme('ekstralar');
+  }, [duzen]);
+  const [ekmekPopup, setEkmekPopup] = useState(false);
+  const [hangi, setHangi] = useState(null); // { ekstra, boy, sandvicler }
   const kolonRef = { buyuk: useRef(null), normal: useRef(null) };
   const [secilenPlatform, setSecilenPlatform] = useState(() => sonPlatform);
   const platformSec = (a) => { sonPlatform = a; setSecilenPlatform(a); };
@@ -198,11 +233,6 @@ export default function OnlineSatis({ data, draftItems, onEkle, onSiparisNo, bil
       .catch((e) => { if (!iptal) setHata(e.message); });
     return () => { iptal = true; };
   }, []);
-
-  // Açık büfe kalemi sepetten silindiyse şeridi kapat.
-  useEffect(() => {
-    if (aktifBufe && !draftItems.some((i) => i.id === aktifBufe.id)) setAktifBufe(null);
-  }, [draftItems, aktifBufe]);
 
   const urunler = useMemo(() => (data.products || []).filter((u) => u.durum !== 'PASIF'), [data.products]);
   const sandvicUrunleri = useMemo(() => urunler.filter((u) => u.kategori === 'SOĞUK SANDVİÇ'), [urunler]);
@@ -256,18 +286,18 @@ export default function OnlineSatis({ data, draftItems, onEkle, onSiparisNo, bil
   const menuRengi = (id) => MENU_RENKLERI[(Number(id) - 1 + MENU_RENKLERI.length) % MENU_RENKLERI.length];
 
   const siparisNo = siparisNoBul(draftItems);
-  // Ekstra rozetleri: şerit açıkken o sandviçe eklenenler, değilken tek başına eklenenler sayılır.
+  // Ekstra rozetleri: şerit açıkken o sandviçe eklenenler, değilken siparişteki bütün ekstralar sayılır.
   const ekstraSayisi = useMemo(() => {
     const m = new Map();
     draftItems.forEach((i) => {
       const o = i.online;
       if (!o || o.tur !== 'ekstra') return;
-      if ((o.ustId || null) !== (aktifBufe ? aktifBufe.id : null)) return;
+      if (duzen && o.ustId !== duzen.id) return;
       const k = `${o.boy}|${o.malzeme}`;
       m.set(k, (m.get(k) || 0) + 1);
     });
     return m;
-  }, [draftItems, aktifBufe]);
+  }, [draftItems, duzen]);
   const icecekSayisi = useMemo(() => {
     const m = new Map();
     draftItems.forEach((i) => { if (i.online?.tur === 'icecek') m.set(i.ad, (m.get(i.ad) || 0) + 1); });
@@ -282,10 +312,27 @@ export default function OnlineSatis({ data, draftItems, onEkle, onSiparisNo, bil
     onEkle([kalem]);
     if (no && no.trim()) onSiparisNo(no.trim());
     if (!popup.menu) {
-      setAktifBufe({ id: kalem.id, boy: popup.boy, ekmek });
+      onDuzen({ id: kalem.id, bugu: false });
       setSekme('ekstralar');
     }
     setPopup(null);
+  }
+
+  function ekstraEkle(ekstra, boy, ustId) {
+    onEkle([ekstraKalemi({ ekstra, boy, p: pp, ustId, siparisNo })]);
+    bildir(`${ekstra.ad} eklendi`);
+  }
+  // Şerit açıksa o sandviçe; değilse o boyda tek sandviç varsa ona bağlanır, birden fazlaysa sorulur, hiç yoksa ayrı ekstra olur.
+  function ekstraSec(ekstra, boy) {
+    if (aktifBufe && aktifBufe.boy === boy) return ekstraEkle(ekstra, boy, aktifBufe.id);
+    const sandvicler = sandvicKalemleri(draftItems, boy);
+    if (sandvicler.length > 1) return setHangi({ ekstra, boy, sandvicler });
+    return ekstraEkle(ekstra, boy, sandvicler[0]?.id || null);
+  }
+  const bitti = () => { onDuzen(null); setEkmekPopup(false); setSekme('menuler'); };
+  // Hazır menünün kendi malzemesini çıkar / geri koy (fiyat değişmez, fişte "KOYMA" yazar)
+  function malzemeCikar(n) {
+    onKalemGuncelle(aktifKalem.id, { kalemler: aktifKalem.online.kalemler.map((k, j) => (j === n ? { ...k, cikar: !k.cikar } : k)) });
   }
 
   const kaydir = (boy, yon) => {
@@ -344,10 +391,21 @@ export default function OnlineSatis({ data, draftItems, onEkle, onSiparisNo, bil
       {aktifBufe && (
         <div className="os-serit">
           <span>
-            <b>{BUFE_AD} ({boyAd(aktifBufe.boy)} · {aktifBufe.ekmek})</b> için malzeme seç
+            <b>{aktifKalem.ad} · {aktifBufe.ekmek}</b> {duzenleniyor ? 'düzenleniyor' : 'için malzeme seç'}
+            {duzenleniyor && <span className="os-serit-ipucu">Eklemek için aşağıdan seç, eklenen ekstrayı çıkarmak için sepette ✕'e bas</span>}
           </span>
+          {duzenleniyor && <button className="ikincil" onClick={() => setEkmekPopup(true)}><Pencil size={15} /> Ekmek / Not</button>}
           {sekme !== 'ekstralar' && <button className="ikincil" onClick={() => setSekme('ekstralar')}>Ekstralara git</button>}
-          <button onClick={() => { setAktifBufe(null); setSekme('menuler'); }}><Check size={16} /> Bitti</button>
+          <button onClick={bitti}><Check size={16} /> Bitti</button>
+          {duzenleniyor && (aktifKalem.online.kalemler || []).length > 0 && (
+            <div className="os-icindekiler">
+              {aktifKalem.online.kalemler.map((k, n) => (
+                <button key={`${k.ad}-${n}`} type="button" className={k.cikar ? 'cikti' : ''} onClick={() => malzemeCikar(n)} title={k.cikar ? 'Geri koy' : 'Çıkar'}>
+                  {!k.cikar && <X size={14} />} {k.ad}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -388,10 +446,7 @@ export default function OnlineSatis({ data, draftItems, onEkle, onSiparisNo, bil
                         fiyat={yatan(boy === 'buyuk' ? e.fiyat_buyuk : e.fiyat_kucuk, pp, e, boy)}
                         {...ekstraStili(e, yer, boy)}
                         rozet={ekstraSayisi.get(`${boy}|${e.ad}`)}
-                        onClick={() => {
-                          onEkle([ekstraKalemi({ ekstra: e, boy, p: pp, ustId: aktifBufe && aktifBufe.boy === boy ? aktifBufe.id : null, siparisNo })]);
-                          bildir(`${e.ad} eklendi`);
-                        }}
+                        onClick={() => ekstraSec(e, boy)}
                       />
                     ))}
                   </div>
@@ -423,6 +478,27 @@ export default function OnlineSatis({ data, draftItems, onEkle, onSiparisNo, bil
         </div>
       )}
 
+      {ekmekPopup && aktifKalem && (
+        <SiparisPopup
+          popup={{ boy: aktifBufe.boy }}
+          duzenle={aktifKalem}
+          onKapat={() => setEkmekPopup(false)}
+          onEkle={({ ekmek, altEkmek, not }) => { onKalemGuncelle(aktifKalem.id, { ekmek, altEkmek: !!altEkmek, not: not.trim() }); setEkmekPopup(false); }}
+        />
+      )}
+      {hangi && (
+        <HangiSandvic
+          {...hangi}
+          items={draftItems}
+          onKapat={() => setHangi(null)}
+          onSec={(s) => {
+            ekstraEkle(hangi.ekstra, hangi.boy, s ? s.id : null);
+            // Seçilen sandviç şeritte kalır: ardından seçilen ekstralar yeniden sorulmadan ona eklenir
+            if (s) onDuzen({ id: s.id, bugu: false });
+            setHangi(null);
+          }}
+        />
+      )}
       {popup && veri && <SiparisPopup popup={popup} ilkSiparisNo={siparisNo} ilkOdeme={odemeBul(draftItems)} onKapat={() => setPopup(null)} onEkle={popupEkle} />}
     </div>
   );

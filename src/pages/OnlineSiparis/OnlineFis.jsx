@@ -24,9 +24,16 @@ export default function OnlineFis({ items }) {
             </div>
           )}
           <div className="ofis-liste">
-            {b.satirlar.map((s, i) => (
-              <div key={i}>{adetYaz(s.adet)}x {s.ad}</div>
-            ))}
+            {b.satirlar.map((s, i) => {
+              if (s.cikar) return <div key={i} className="ofis-cikar">✗ {s.ad} KOYMA</div>;
+              if (!s.ekstra) return <div key={i}>{adetYaz(s.adet)}x {s.ad}</div>;
+              return (
+                <div key={i} className="ofis-satir">
+                  <span>{adetYaz(s.adet)}x {s.ad} (ekstra)</span>
+                  <span>{TLf(s.fiyat)}</span>
+                </div>
+              );
+            })}
           </div>
         </div>
       ))}

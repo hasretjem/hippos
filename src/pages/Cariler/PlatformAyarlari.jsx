@@ -37,7 +37,7 @@ function formdan(pl) {
   };
 }
 
-// Logo küçük bir resim olarak platform ayarında saklanır (en uzun kenar 128 px, PNG)
+// Logo küçük bir resim olarak platform ayarında saklanır (en uzun kenar 384 px: mutfak fişinde de net bassın, PNG)
 function logoKucult(dosya) {
   return new Promise((coz) => {
     if (!dosya) { coz(null); return; }
@@ -45,7 +45,7 @@ function logoKucult(dosya) {
     okuyucu.onload = () => {
       const img = new Image();
       img.onload = () => {
-        const olcek = Math.min(1, 128 / Math.max(img.width, img.height));
+        const olcek = Math.min(1, 384 / Math.max(img.width, img.height));
         const c = document.createElement('canvas');
         c.width = Math.max(1, Math.round(img.width * olcek));
         c.height = Math.max(1, Math.round(img.height * olcek));
