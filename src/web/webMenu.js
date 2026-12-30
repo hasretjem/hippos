@@ -485,6 +485,9 @@ export function urunTekrarlari(urunIdleri, byId) {
   return [...sayac.entries()].filter(([, n]) => n >= 2).map(([id, adet]) => ({ ad: noktaTemizle(byId.get(id)?.satisAdi || byId.get(id)?.ad || id), adet }));
 }
 
+// Hazır sandviç kendin yap ekranında açılır: içindekiler seçili, altta diğer malzemeler görselleriyle (Hasret, 30 Aralık).
+// Bal Kaymak, Ton Balıklı, Soya Soslu Tavuklu, Tiftik Tavuklu; Web Menü ayarında yapla: true/false ile değiştirilebilir.
+const YAPLA_VARSAYILAN = new Set([8, 9, 10, 11]);
 export function olSandvicleri(ol, products, ayarlar = {}) {
   if (!ol?.sandvicler) return [];
   const byId = new Map(products.map((p) => [String(p.id), p]));
@@ -539,6 +542,7 @@ export function olSandvicleri(ol, products, ayarlar = {}) {
       // İçindeki malzemelerin kasa ürünleri (ekmek hariç) — tükendi kontrolü için, menüde silinir
       __tkIdler: [...new Set([...(boyUrunleri.normal || []), ...(boyUrunleri.buyuk || [])])].filter((id) => !/ekmek/i.test(byId.get(String(id))?.ad || '')),
       iyiGider: Array.isArray(ay.iyiGider) ? ay.iyiGider : [],
+      ...((ay.yapla ?? YAPLA_VARSAYILAN.has(Number(s.id))) ? { yapla: true } : {}),
     };
   }).filter(Boolean);
 }
