@@ -170,10 +170,9 @@ export function byoOlustur(products, ayarlar = {}) {
     const m = { key, ad, fiyat: g.fiyat, id: g.id, ...malzemeGorsel(ay, ad) };
     if (g.tablet) {
       m.tablet = g.tablet;
-      // Fotoğraf yüklenmemişse sitenin Kendi Salatanı Yap'taki aynı adlı malzeme görseli (ör. Mısır)
-      const s = !m.foto && SALATA_VARSAYILAN.ucretsiz.concat(SALATA_VARSAYILAN.ucretli || []).find((x) => malzemeFotoAnahtari(x.ad) === malzemeFotoAnahtari(ad));
-      // yoksa sitenin /malzeme/ klasöründeki aynı adlı görsel (ör. mozzarella.webp); o da yoksa site boş daire gösterir
-      const dosya = s ? `/salata/${s.key}.webp?v=1` : !m.foto ? `/malzeme/${malzemeFotoAnahtari(ad).replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u').replace(/[^a-z0-9]+/g, '-')}.webp?v=1` : null;
+      // Fotoğraf yüklenmemişse sitenin /malzeme/ klasöründeki aynı adlı, arka planı silinmiş görsel (mozzarella.webp, misir.webp);
+      // o da yoksa site boş daire gösterir. Web Menü'den fotoğraf yüklenince o geçer.
+      const dosya = !m.foto ? `/malzeme/${malzemeFotoAnahtari(ad).replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u').replace(/[^a-z0-9]+/g, '-')}.webp?v=2` : null;
       if (dosya) Object.assign(m, { foto: dosya, dekupe: true, grup: grupTahmin(ad), zemin: grupRengi(grupTahmin(ad)) });
     }
     return m;
