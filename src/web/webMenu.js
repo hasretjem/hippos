@@ -140,6 +140,11 @@ export const guzelAd = (temiz) => kucult(temiz).split(' ').map((w) => KELIME_DUZ
 
 // Her kelimenin ilk harfi büyük ("Burger (Çedar) Peyniri")
 export const kelimeBuyuk = (s) => String(s || '').split(' ').map((w) => w.replace(/^(\(?)(\p{L})/u, (_, a, b) => a + b.toLocaleUpperCase('tr-TR'))).join(' ');
+const SITE_MALZEME_DOSYALARI = ['mozzarella', 'misir', 'ton-baligi', 'tiftik-tavuk', 'soya-soslu-tavuk'];
+function malzemeDosyasi(ad) {
+  const d = malzemeFotoAnahtari(ad).replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return SITE_MALZEME_DOSYALARI.includes(d) ? d : null;
+}
 export function byoOlustur(products, ayarlar = {}) {
   const ham = products.filter((p) => aktif(p) && p.kategori === 'SOĞUK SANDVİÇ' && /^(BÜYÜK|Küçük) Sandviç$/i.test(p.altKategori || ''));
   const gruplar = new Map();
@@ -168,13 +173,11 @@ export function byoOlustur(products, ayarlar = {}) {
     if (ay.gizli) return null;
     const ad = ay.ad || g.ad;
     const m = { key, ad, fiyat: g.fiyat, id: g.id, ...malzemeGorsel(ay, ad) };
-    if (g.tablet) {
-      m.tablet = g.tablet;
-      // Fotoğraf yüklenmemişse sitenin /malzeme/ klasöründeki aynı adlı, arka planı silinmiş görsel (mozzarella.webp, misir.webp);
-      // o da yoksa site boş daire gösterir. Web Menü'den fotoğraf yüklenince o geçer.
-      const dosya = !m.foto ? `/malzeme/${malzemeFotoAnahtari(ad).replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u').replace(/[^a-z0-9]+/g, '-')}.webp?v=2` : null;
-      if (dosya) Object.assign(m, { foto: dosya, dekupe: true, grup: grupTahmin(ad), zemin: grupRengi(grupTahmin(ad)) });
-    }
+    if (g.tablet) m.tablet = g.tablet;
+    // Web Menü'den fotoğraf yüklenmemişse sitenin /malzeme/ klasöründeki aynı adlı, arka planı silinmiş görsel
+    // (mozzarella, mısır, ton balığı, tavuklar). Web Menü'den fotoğraf yüklenince o geçer.
+    const dosya = !m.foto && malzemeDosyasi(ad);
+    if (dosya) Object.assign(m, { foto: `/malzeme/${dosya}.webp?v=2`, dekupe: true, grup: grupTahmin(ad), zemin: grupRengi(grupTahmin(ad)) });
     return m;
   };
   return {
