@@ -177,7 +177,7 @@ export function byoOlustur(products, ayarlar = {}) {
     // Web Menü'den fotoğraf yüklenmemişse sitenin /malzeme/ klasöründeki aynı adlı, arka planı silinmiş görsel
     // (mozzarella, mısır, ton balığı, tavuklar). Web Menü'den fotoğraf yüklenince o geçer.
     const dosya = !m.foto && malzemeDosyasi(ad);
-    if (dosya) Object.assign(m, { foto: `/malzeme/${dosya}.webp?v=3`, dekupe: true, grup: grupTahmin(ad), zemin: grupRengi(grupTahmin(ad)) });
+    if (dosya) Object.assign(m, { foto: `/malzeme/${dosya}.webp?v=4`, dekupe: true, grup: grupTahmin(ad), zemin: grupRengi(grupTahmin(ad)) });
     return m;
   };
   return {
@@ -488,6 +488,8 @@ export function urunTekrarlari(urunIdleri, byId) {
 // Hazır sandviç kendin yap ekranında açılır: içindekiler seçili, altta diğer malzemeler görselleriyle (Hasret, 30 Aralık).
 // Bal Kaymak, Ton Balıklı, Soya Soslu Tavuklu, Tiftik Tavuklu; Web Menü ayarında yapla: true/false ile değiştirilebilir.
 const YAPLA_VARSAYILAN = new Set([8, 9, 10, 11]);
+// Web Menü'den fotoğraf yüklenmemişse sitenin /kart/ klasöründeki görsel (Gemini, 30 Aralık)
+const KART_VARSAYILAN = { 9: '/kart/ton-balikli.webp?v=1', 11: '/kart/tiftik-tavuklu.webp?v=1' };
 export function olSandvicleri(ol, products, ayarlar = {}) {
   if (!ol?.sandvicler) return [];
   const byId = new Map(products.map((p) => [String(p.id), p]));
@@ -530,7 +532,7 @@ export function olSandvicleri(ol, products, ayarlar = {}) {
       fiyat: Math.min(...Object.values(boylar).map((x) => x.fiyat)),
       boylar,
       sorular,
-      foto: ay.foto || null,
+      foto: ay.foto || KART_VARSAYILAN[Number(s.id)] || null,
       // Yeni hazır sandviçler (Bal Kaymak, Ton, tavuklular) diğerleri gibi adı görselin sol altında yazar
       adYeri: AD_YERLERI.includes(ay.adYeri) ? ay.adYeri : YAPLA_VARSAYILAN.has(Number(s.id)) ? 'yazi' : 'alt',
       // Ekmek boyuna göre içerik yazısı (Yemeksepeti'deki gibi küçük/büyük ayrı)
