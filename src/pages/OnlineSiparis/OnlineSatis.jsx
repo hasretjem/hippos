@@ -6,7 +6,7 @@ import { urunBul, yaziRengi } from './olRenk';
 import { useSvgIcon } from '../../components/ProductButton';
 import { resolveButtonStyle } from '../../constants/themeDefaults';
 import { YEMEK_KARTLARI } from '../../constants/yemekKartlari';
-import { BUFE_AD, EKMEKLER, boyAd, bufeKalemi, ekstraKalemi, icecekKalemi, menuKalemi, menuListesi, menuSorulari, odemeBul, platformP, sandvicKalemleri, siparisNoBul, yatan } from './olSatis';
+import { BUFE_AD, EKMEKLER, boyAd, bufeFiyat, bufeKalemi, ekstraKalemi, icecekKalemi, menuKalemi, menuListesi, menuSorulari, odemeBul, platformP, sandvicKalemleri, siparisNoBul, yatan } from './olSatis';
 
 const TL0 = (n) => `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(Number(n) || 0)} ₺`;
 const SEKMELER = [
@@ -424,7 +424,7 @@ export default function OnlineSatis({ data, draftItems, onEkle, onSiparisNo, bil
                   <div className="ds-product-grid os-menu-grid">
                     <Dugme
                       ad={BUFE_AD}
-                      fiyat={yatan(boy === 'buyuk' ? pp.ekmek_fiyat_buyuk : pp.ekmek_fiyat_kucuk, pp)}
+                      fiyat={bufeFiyat(boy, pp).fiyat}
                       renk="#e94f37"
                       yazi="#ffffff"
                       ikon="bread.svg"

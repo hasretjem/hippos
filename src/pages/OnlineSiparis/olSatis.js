@@ -114,13 +114,20 @@ export function menuKalemi({ menu, p, ekmek, altEkmek, secimler, not, siparisNo,
   };
 }
 
-export function bufeKalemi({ boy, p, ekmek, altEkmek, not, siparisNo, odeme }) {
+// Açık büfe ekmeği: liste fiyatı parametrelerde; platforma özel müşteri fiyatı p.ekmek_platform = { migros: { kucuk, buyuk } } (yoksa liste × (1 − indirim)).
+export function bufeFiyat(boy, p) {
   const liste = boy === 'buyuk' ? p.ekmek_fiyat_buyuk : p.ekmek_fiyat_kucuk;
+  const kayit = { platform_fiyat: p.ekmek_platform };
+  return { liste, musteri: musteriFiyat(liste, p, kayit, boy), fiyat: yatan(liste, p, kayit, boy) };
+}
+
+export function bufeKalemi({ boy, p, ekmek, altEkmek, not, siparisNo, odeme }) {
+  const { liste, musteri, fiyat } = bufeFiyat(boy, p);
   return {
     id: yeniId(),
     ad: `${BUFE_AD} (${boyAd(boy)})`,
-    fiyat: yatan(liste, p),
-    musteri: indirimli(liste, p),
+    fiyat,
+    musteri,
     kategori: ONLINE_KATEGORI,
     altKategori: 'Menüler',
     selected: false,

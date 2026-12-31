@@ -21,7 +21,24 @@ export default function ParametreSekmesi({ veri, onYenile, bildir }) {
     ekmek_fiyat_buyuk: String(p0.ekmek_fiyat_buyuk ?? 130).replace('.', ','),
     ...Object.fromEntries(YUZDE_ALANLARI.map(([k]) => [k, String(Math.round(p0[k] * 10000) / 100).replace('.', ',')])),
   }));
+  // Yemeksepeti dışındaki platformlarda açık büfe ekmeğinin müşteri fiyatı (boş = liste × (1 − indirim))
+  const digerleri = (veri.platformlar || []).filter((x) => x.anahtar !== 'yemeksepeti');
+  const [ekmekPl, setEkmekPl] = useState(() => Object.fromEntries(digerleri.map((x) => {
+    const e = p0.ekmek_platform?.[x.anahtar] || {};
+    return [x.anahtar, { kucuk: String(e.kucuk ?? '').replace('.', ','), buyuk: String(e.buyuk ?? '').replace('.', ',') }];
+  })));
   const [bekliyor, setBekliyor] = useState(false);
+
+  function ekmekPlatformKur() {
+    const o = { ...(p0.ekmek_platform || {}) };
+    Object.entries(ekmekPl).forEach(([a, v]) => {
+      const kucuk = sayi(v.kucuk);
+      const buyuk = sayi(v.buyuk);
+      if (kucuk > 0 || buyuk > 0) o[a] = { ...(kucuk > 0 ? { kucuk } : {}), ...(buyuk > 0 ? { buyuk } : {}) };
+      else delete o[a];
+    });
+    return o;
+  }
 
   const taslak = {
     carpan: sayi(f.carpan),
@@ -38,7 +55,7 @@ export default function ParametreSekmesi({ veri, onYenile, bildir }) {
     if (taslak.carpan <= 0) return bildir('Çarpan 0\'dan büyük olmalı', true);
     setBekliyor(true);
     try {
-      await parametreKaydet(taslak);
+      await parametreKaydet({ ...taslak, ekmek_platform: ekmekPlatformKur() });
       bildir('Parametreler kaydedildi');
       onYenile();
     } catch (e) {
@@ -80,6 +97,19 @@ export default function ParametreSekmesi({ veri, onYenile, bildir }) {
           <span className="rc-etiket">Kendi Sandviçini Oluştur – büyük ekmek (TL)</span>
           <input className="m2-input" inputMode="decimal" value={f.ekmek_fiyat_buyuk} onChange={(e) => setF({ ...f, ekmek_fiyat_buyuk: e.target.value })} />
         </label>
+        {digerleri.flatMap((x) => [['kucuk', 'küçük'], ['buyuk', 'büyük']].map(([boy, ad]) => (
+          <label key={`${x.anahtar}-${boy}`}>
+            <span className="rc-etiket">{x.ad} – {ad} ekmek (TL)</span>
+            <input
+              className="m2-input"
+              inputMode="decimal"
+              placeholder="otomatik"
+              value={ekmekPl[x.anahtar]?.[boy] ?? ''}
+              onChange={(e) => setEkmekPl({ ...ekmekPl, [x.anahtar]: { ...ekmekPl[x.anahtar], [boy]: e.target.value } })}
+            />
+            <small className="ol-sonuk">Müşterinin ödediği fiyat. Boşsa liste fiyatından indirim düşülür.</small>
+          </label>
+        )))}
       </div>
 
       <div className="ol-ozet-kutu">
