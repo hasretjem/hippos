@@ -1308,3 +1308,6 @@
 .cr-pa-logo-sil { border: 0; background: none !important; color: #8a8d84 !important; cursor: pointer; font-size: 12.5px; }
 .cr-pa-donem { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px 22px; font-size: 13px; color: #393e41 !important; }
 .cr-pa-donem label { color: #393e41 !important; }
+
+.cr-pay-btn.cr-pay-btn-yap { background: #B5321E !important; color: #fff !important; }
+.cr-pay-btn.cr-pay-btn-yap svg { color: #fff !important; }

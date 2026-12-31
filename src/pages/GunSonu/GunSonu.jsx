@@ -310,19 +310,20 @@ export default function GunSonu({ data, onNavigate }) {
   }, [cariler, cariHareketler, cariGecmis]);
   const bireyselCariToplam = bugunBireyselCariler.reduce((s, c) => s + c.bugunTutar, 0);
 
+  // Eksi tutarlar bizim cariye yaptığımız ödemelerdir (Ödeme Yap), tahsilat sayılmaz.
   // Bugün tahsil edilen cari ödemeleri (havale hariç) — bilgi amaçlı, cirodan düşülmez
   const bugunCariOdemeOzeti = useMemo(() => {
     const gunBaslangic = new Date(isGunuBaslangicMs());
     const ts0 = gunBaslangic.getTime();
     const ozet = {};
     (cariOdemeler || [])
-      .filter((o) => o.ts >= ts0 && o.tur !== 'HAVALE')
+      .filter((o) => o.ts >= ts0 && o.tur !== 'HAVALE' && o.tutar > 0)
       .forEach((o) => { ozet[o.tur] = (ozet[o.tur] || 0) + o.tutar; });
     (cariGecmis || [])
       .filter((g) => g.ts >= ts0)
       .forEach((g) => {
         (g.odemelerDetay || [])
-          .filter((o) => o.ts >= ts0 && o.tur !== 'HAVALE')
+          .filter((o) => o.ts >= ts0 && o.tur !== 'HAVALE' && o.tutar > 0)
           .forEach((o) => { ozet[o.tur] = (ozet[o.tur] || 0) + o.tutar; });
       });
     return ozet;
@@ -333,13 +334,13 @@ export default function GunSonu({ data, onNavigate }) {
     const ad = (id) => (cariler || []).find((c) => c.id === id)?.ad || '';
     const liste = [];
     (cariOdemeler || [])
-      .filter((o) => o.ts >= ts0 && o.tur !== 'HAVALE')
+      .filter((o) => o.ts >= ts0 && o.tur !== 'HAVALE' && o.tutar > 0)
       .forEach((o) => liste.push({ ad: ad(o.cariId), tur: o.tur, tutar: o.tutar }));
     (cariGecmis || [])
       .filter((g) => g.ts >= ts0)
       .forEach((g) => {
         (g.odemelerDetay || [])
-          .filter((o) => o.ts >= ts0 && o.tur !== 'HAVALE')
+          .filter((o) => o.ts >= ts0 && o.tur !== 'HAVALE' && o.tutar > 0)
           .forEach((o) => liste.push({ ad: ad(g.cariId), tur: o.tur, tutar: o.tutar }));
       });
     return liste;
@@ -349,9 +350,9 @@ export default function GunSonu({ data, onNavigate }) {
     const ts0 = new Date(isGunuBaslangicMs()).getTime();
     const map = new Map();
     const ekle = (cariId, tutar) => map.set(cariId, (map.get(cariId) || 0) + (Number(tutar) || 0));
-    (cariOdemeler || []).filter((o) => o.ts >= ts0 && o.tur !== 'HAVALE').forEach((o) => ekle(o.cariId, o.tutar));
+    (cariOdemeler || []).filter((o) => o.ts >= ts0 && o.tur !== 'HAVALE' && o.tutar > 0).forEach((o) => ekle(o.cariId, o.tutar));
     (cariGecmis || []).filter((g) => g.ts >= ts0).forEach((g) => {
-      (g.odemelerDetay || []).filter((o) => o.ts >= ts0 && o.tur !== 'HAVALE').forEach((o) => ekle(g.cariId, o.tutar));
+      (g.odemelerDetay || []).filter((o) => o.ts >= ts0 && o.tur !== 'HAVALE' && o.tutar > 0).forEach((o) => ekle(g.cariId, o.tutar));
     });
     return [...map.entries()].map(([cariId, tutar]) => ({ cariId, tutar }));
   }, [cariOdemeler, cariGecmis]);

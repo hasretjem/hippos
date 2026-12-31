@@ -1496,7 +1496,7 @@ export function gsTurevle(ozet, liste, gelirOverride = {}) {
 }
 
 // TL Kasa'yı etkileyen bir işlemden sonra, etkilenen günlerin Günsonu Geliri'ni defterdeki günlük harcamaya göre yeniler.
-const TL_YAZAN = new Set(['fisFaturaKaydet', 'makbuzKaydet', 'kayitDuzenle', 'kayitAlan', 'kayitSil', 'kayitGeriYaz', 'avansKaydet', 'avansSil', 'hizliGiderKaydet', 'hizliGiderSil', 'hizliGiderGeriYaz', 'harcamaDegistir', 'harcamaSil', 'datalarDegistir', 'datalarSil', 'datalarDurumYaz']);
+const TL_YAZAN = new Set(['fisFaturaKaydet', 'makbuzKaydet', 'kayitDuzenle', 'kayitAlan', 'kayitSil', 'kayitGeriYaz', 'avansKaydet', 'avansSil', 'hizliGiderKaydet', 'hizliGiderSil', 'hizliGiderGeriYaz', 'harcamaDegistir', 'harcamaSil', 'datalarDegistir', 'datalarSil', 'datalarDurumYaz', 'musteriOdeme']);
 
 async function etkilenenGunler(db, body) {
   const kume = new Set([isGunuIstanbul()]);
@@ -2008,6 +2008,43 @@ async function musteriHavaleTahsilat(db, g) {
   return { yazildi: data !== false };
 }
 
+// Ödeme Yap (alacaklı cariye bizim ödememiz): cariye Ödeme (yöntem+hesap) + hesabın carisine otomatik Tahsilat.
+// Platform komisyon borcu Muhasebe2'ye ayrıca yazılmadığı için (cirodan net düşülüyor) ödenen borç kadar rapor dışı fatura da yazılır:
+// cari sıfırlanır, gider ikinci kez sayılmaz. Borçtan fazla ödenen kısım caride borçlu olarak kalır.
+async function musteriOdemeYap(db, g) {
+  const odemeId = musteriCariId(g.odemeId);
+  const cariId = musteriCariId(g.cariId);
+  const tutar = tutarCoz(g.tutar);
+  if (tutar <= 0) throw new HataMesaji(400, 'Ödeme tutarı sıfırdan büyük olmalı');
+  const borc = Math.min(tutar, Math.max(0, tutarCoz(g.borcTutar || 0)));
+  const yontemTuru = g.yontemTuru;
+  if (!MAKBUZ_ODEME_TURLERI.includes(yontemTuru)) throw new HataMesaji(400, 'Ödeme yöntemini seçin');
+  const nakit = yontemTuru === 'Nakit';
+  if (nakit && !['gunluk', 'ana'].includes(g.kasaGrubu)) throw new HataMesaji(400, 'Kasayı seçin');
+  const alan = await yontemAlanlari(db, yontemTuru, nakit ? null : g.hesapAdi, nakit ? g.hesapAdi : null);
+  const { data: var_, error: vHata } = await db.from('m2_musteri_tahsilat').select('hippos_odeme_id').eq('hippos_odeme_id', odemeId).maybeSingle();
+  kontrol(vHata);
+  if (var_) return { yazildi: false };
+  const firma = await musteriFirmasi(db, cariId, g.cariAd);
+  const yf = await yontemFirmasi(db, alan.kasa || alan.odeme_hesabi);
+  if (yf.id === firma.id) throw new HataMesaji(400, 'Cari ile ödeme şekli aynı olamaz');
+  const tarih = nakit ? isGunuIstanbul() : bugunIstanbul();
+  const kasaGrubu = nakit ? g.kasaGrubu : null;
+  const { data, error } = await db.rpc('m2_musteri_odeme_yaz', {
+    p: {
+      hippos_odeme_id: odemeId,
+      grup_id: randomUUID(),
+      fatura: borc > 0 ? { id: randomUUID(), tarih, firma_id: firma.id, firma_adi: firma.ad, aciklama: 'Cariler borcu (Ödeme Yap)', gider_kategorisi: MUSTERI_KATEGORI, fatura_tutari: borc } : null,
+      makbuzlar: [
+        { id: randomUUID(), tarih, makbuz_turu: 'Ödeme', firma_id: firma.id, firma_adi: firma.ad, aciklama: 'Cariler ödemesi (Ödeme Yap)', odeme_turu: yontemTuru, odeme_hesabi: alan.odeme_hesabi, kasa: alan.kasa, tutar, otomatik: false, kasa_grubu: kasaGrubu },
+        { id: randomUUID(), tarih, makbuz_turu: 'Tahsilat', firma_id: yf.id, firma_adi: yf.ad, aciklama: `Otomatik: ${firma.ad} ödemesi`, odeme_turu: null, odeme_hesabi: null, kasa: null, tutar, otomatik: true, kasa_grubu: kasaGrubu },
+      ],
+    },
+  });
+  kontrol(error);
+  return { yazildi: data !== false };
+}
+
 async function handler(req, res) {
   try {
     const db = dbAl();
@@ -2048,6 +2085,14 @@ async function handler(req, res) {
         firmaKimlikleri: (ki.data || []).map((k) => ({ vkn: k.vkn, firmaId: k.firma_id })),
         bugun: bugunIstanbul(),
       });
+    }
+
+    // Ödeme Yap: seçilebilecek kart, banka ve ortaklar.
+    if (req.method === 'GET' && resource === 'odemeYapYontemler') {
+      const { data, error } = await db.from('m2_odeme_yontemleri').select('odeme_turu,ad').order('kayit_zamani').order('ad');
+      kontrol(error);
+      const al = (t) => (data || []).filter((x) => x.odeme_turu === t).map((x) => x.ad);
+      return res.status(200).json({ kartlar: al('Kredi Kartı'), bankalar: al('Banka Havalesi'), ortaklar: al('Ortaklar') });
     }
 
     // Cariler > Tahsil Et > Havale: seçilebilecek banka ve ortak hesapları.
@@ -2766,6 +2811,10 @@ async function handler(req, res) {
 
     if (resource === 'musteriTahsilat') {
       return res.status(200).json({ ok: true, ...(await musteriHavaleTahsilat(db, body)) });
+    }
+
+    if (resource === 'musteriOdeme') {
+      return res.status(200).json({ ok: true, ...(await musteriOdemeYap(db, body)) });
     }
 
     if (resource === 'musteriFaturaSil') {

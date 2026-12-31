@@ -130,3 +130,13 @@ export function faturaEslestir(faturalar, yatan) {
   const yakin = [...acik].sort((a, b) => Math.abs(a.kalan - yatan) - Math.abs(b.kalan - yatan))[0];
   return { ...yakin, tam: false, fark: kurus2(yatan - yakin.kalan) };
 }
+
+// ---- Platforma borç ----
+// Bugün ödenmesi beklenen borç: platform son siparişlerin komisyonunu 1-2 gün sonra faturaladığı için
+// dün ve bugünün siparişleri hariç tutulur. bakiye eksi = platforma borçluyuz. Dönüş: ödenecek tutar (0 = yok).
+export function odenecekBorc(bakiye, hareketler, simdi = Date.now()) {
+  if (!(bakiye < 0)) return 0;
+  const dun = gunEkle(gunStr(simdi), -1);
+  const sonIki = (hareketler || []).filter((h) => gunStr(h.ts) >= dun).reduce((t, h) => t + Number(h.toplam), 0);
+  return Math.max(0, kurus2(Math.min(-(bakiye - sonIki), -bakiye)));
+}

@@ -1,11 +1,12 @@
 // Masalar'daki genel bildirim alanı: platformlardan (Yemeksepeti, Trendyol Go, Migros Yemek…) ödeme günü gelmiş
-// dönem faturaları ve platforma borçlar. "Geldi" faturayı havaleyle tahsil eder; "Gelmedi" dersen bildirim
+// dönem faturaları ve platforma borç (Cariler'deki bakiyeden, tek kart: "Ödeme Yap"). "Geldi" faturayı havaleyle tahsil eder; "Gelmedi" dersen bildirim
 // çözülene kadar durur. Hiç bildirim yoksa hiçbir şey çizmez.
 import { useMemo, useState } from 'react';
 import { Banknote, Clock } from 'lucide-react';
 import { TL } from '../../hooks/useHipposData';
 import { usePlatformCariler } from '../../hooks/usePlatformLogolari';
-import { bugunStr, donemTipi, tahminiOdeme } from '../../pages/Cariler/platformOdeme';
+import OdemeYapModal from '../OdemeYap/OdemeYapModal';
+import { bugunStr, donemTipi, odenecekBorc, tahminiOdeme } from '../../pages/Cariler/platformOdeme';
 import { m2Cagri } from '../../services/muhasebe2Koprusu';
 import './PlatformOdemeSerit.css';
 
@@ -21,6 +22,7 @@ const donemYazi = (f) => (f.donemBaslangic && f.donemBitis ? `${kisaTarih(f.done
 export default function PlatformOdemeSerit({ data }) {
   const platformCariler = usePlatformCariler();
   const [geldi, setGeldi] = useState(null); // { f, pl, bankalar, banka, yukleniyor, hata, busy }
+  const [odemeYap, setOdemeYap] = useState(null); // { cari, onerilen }
   const bugun = bugunStr();
 
   const bildirimler = useMemo(() => {
@@ -28,18 +30,21 @@ export default function PlatformOdemeSerit({ data }) {
     (data.cariFaturalar || []).forEach((f) => {
       const pl = platformCariler[f.cariId];
       if (!pl) return;
-      if (f.tutar < 0) {
-        l.push({ f, pl, tur: 'borc', sira: f.donemBitis || f.tarih || '' });
-        return;
-      }
+      if (f.tutar < 0) return; // borç aşağıda cari bakiyesinden tek kart olarak
       const kalan = Math.round((f.tutar - (f.tahsilatTutar || 0)) * 100) / 100;
       if (kalan <= 0.005 || !f.donemBitis) return;
       const t = tahminiOdeme(f.donemBitis, donemTipi(pl));
       if (!t || t > bugun) return;
       l.push({ f, pl, tur: 'odeme', kalan, beklenen: t, sira: t });
     });
+    (data.cariler || []).forEach((cari) => {
+      const pl = platformCariler[cari.id];
+      if (!pl) return;
+      const borc = odenecekBorc(data.getCariBakiye(cari.id), (data.cariHareketler || []).filter((h) => h.cariId === cari.id));
+      if (borc > 0) l.push({ f: { id: `borc-${cari.id}` }, pl, tur: 'borc', cari, borc, sira: '' });
+    });
     return l.sort((a, b) => (a.sira < b.sira ? -1 : a.sira > b.sira ? 1 : 0));
-  }, [data.cariFaturalar, platformCariler, bugun]);
+  }, [data.cariFaturalar, data.cariHareketler, data.cariOdemeler, data.cariler, platformCariler, bugun]);
 
   if (bildirimler.length === 0) return null;
 
@@ -69,11 +74,11 @@ export default function PlatformOdemeSerit({ data }) {
     <section className="po-serit">
       <div className="po-baslik"><Banknote size={18} /> Platform ödemeleri <span className="po-sayi">{bildirimler.length}</span></div>
       <div className="po-liste">
-        {bildirimler.map(({ f, pl, tur, kalan, beklenen }) => (
+        {bildirimler.map(({ f, pl, tur, kalan, beklenen, cari, borc }) => (
           <div key={f.id} className={`po-kart ${tur}`} title={tur === 'odeme' ? `${pl.ad} ${donemYazi(f)} · ${kisaTarih(beklenen)} ${gunAdi(beklenen)} yatmış olmalıydı` : undefined} style={{ '--pl-bg': pl.renk || '#444', '--pl-fg': pl.yazi || '#fff' }}>
             <div className="po-kart-ust">
               <span className="po-platform">{pl.logo && <img src={pl.logo} alt="" />}{pl.ad}</span>
-              <span className="po-donem">{donemYazi(f)}</span>
+              <span className="po-donem">{tur === 'borc' ? "Borcumuz" : donemYazi(f)}</span>
             </div>
             {tur === 'odeme' ? (
               <>
@@ -89,13 +94,17 @@ export default function PlatformOdemeSerit({ data }) {
               </>
             ) : (
               <>
-                <div className="po-tutar borc">−{TL(-f.tutar)}</div>
-                <div className="po-not" title={`${pl.ad}'a borç (yemek kartı komisyonu). Sonraki ödemeden düşülebilir ya da panelden ödenir; Cariler'den kapatılır.`}>{pl.ad}'a borç</div>
+                <div className="po-tutar borc">{TL(borc)}</div>
+                <div className="po-dugmeler">
+                  <button type="button" className="po-yap" title="Yemek kartı komisyonu borcu. Dün ve bugünün siparişleri henüz faturalanmadığı için dahil değil." onClick={() => setOdemeYap({ cari, onerilen: borc })}>Ödeme Yap</button>
+                </div>
               </>
             )}
           </div>
         ))}
       </div>
+
+      {odemeYap && <OdemeYapModal data={data} cari={odemeYap.cari} onerilen={odemeYap.onerilen} onKapat={() => setOdemeYap(null)} />}
 
       {geldi && (
         <div className="po-modal-arka" onClick={() => !geldi.busy && setGeldi(null)}>

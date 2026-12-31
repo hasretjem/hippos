@@ -1,0 +1,27 @@
+.oy-arka { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 9000; padding: 16px; }
+.oy-modal { background: #fff !important; border-radius: 16px; padding: 18px; width: min(440px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; }
+.oy-bas { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.oy-bas h3 { margin: 0; font: 800 19px 'Inter', sans-serif; color: #B5321E !important; }
+.oy-x { border: 0; background: transparent !important; color: #1F2326 !important; cursor: pointer; padding: 4px; flex: none; }
+.oy-x svg { color: #1F2326 !important; }
+.oy-satir { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; background: #F4F1EA !important; margin: 10px 0; font-size: 14px; }
+.oy-satir span { color: #4A5054 !important; }
+.oy-satir strong { color: #1F2326 !important; font-size: 16px; white-space: nowrap; }
+.oy-etiket { display: block; font-size: 13px; font-weight: 700; color: #4A5054 !important; margin: 10px 0 5px; }
+.oy-tutar { width: 100%; box-sizing: border-box; height: 48px; border: 2px solid #8B9196; border-radius: 10px; padding: 0 12px; font: 800 20px 'Inter', sans-serif; color: #1F2326 !important; background: #fff !important; }
+.oy-cipler, .oy-hesaplar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.oy-turler { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.oy-cipler button, .oy-turler button, .oy-hesaplar button { min-height: 44px; border: 2px solid #C9CCCF; border-radius: 10px; background: #fff !important; color: #1F2326 !important; font: 700 13px 'Inter', sans-serif; cursor: pointer; padding: 4px 6px; }
+.oy-turler button { display: flex; align-items: center; justify-content: center; gap: 5px; }
+.oy-turler button svg { color: #1F2326 !important; flex: none; }
+.oy-cipler small { display: block; font-size: 11px; font-weight: 500; color: #4A5054 !important; }
+.oy-cipler button.secili, .oy-turler button.secili, .oy-hesaplar button.secili { border-color: #B5321E; background: #FCEBE7 !important; color: #B5321E !important; }
+.oy-turler button.secili svg { color: #B5321E !important; }
+.oy-not { margin: 4px 0; font-size: 13px; color: #4A5054 !important; }
+.oy-hata { margin: 6px 0; font-size: 13px; font-weight: 700; color: #B5321E !important; }
+.oy-dugmeler { display: flex; gap: 8px; margin-top: 12px; }
+.oy-dugmeler button { flex: 1; }
+.oy-vazgec, .oy-onay { height: 46px; border-radius: 10px; font: 800 15px 'Inter', sans-serif; cursor: pointer; padding: 0 12px; }
+.oy-vazgec { border: 2px solid #8B9196; background: #fff !important; color: #1F2326 !important; }
+.oy-onay { border: 0; background: #B5321E !important; color: #fff !important; }
+.oy-onay:disabled { opacity: .5; cursor: default; }

@@ -15,9 +15,10 @@ import { faturaPdfIndir } from '../../utils/faturaPdf';
 import { odemeGunuDurumu, odemeSecimiGecerli, trTarih, isGunuAnahtarMs } from '../../utils/odemeTarihi';
 import { supabase } from '../../services/supabase';
 import PlatformOdemeModal from './PlatformOdeme';
+import OdemeYapModal from '../../components/OdemeYap/OdemeYapModal';
 import PlatformAyarlari, { otoFaturaAcik } from './PlatformAyarlari';
 import { platformLogolariYenile } from '../../hooks/usePlatformLogolari';
-import { bekleyenOzet, bugunStr, donemTipi, gunStr, odemeNotu, tahminiOdeme, tutarOku } from './platformOdeme';
+import { bekleyenOzet, bugunStr, donemTipi, gunStr, odemeNotu, odenecekBorc, tahminiOdeme, tutarOku } from './platformOdeme';
 
 function fmtDateTime(ts) {
   if (!ts) return '—';
@@ -86,14 +87,20 @@ function bakiyeZamaninda(cariId, T, veri, mevcutBakiye) {
   return msgKur(mevcutBakiye - h + o);
 }
 
+// Arşiv, müşterinin ödemesiyle değil bizim "Ödeme Yap" ile mi kapandı (son ödeme eksi)
+function bizimOdemeyleKapandi(g) {
+  const l = [...(g.odemelerDetay || [])].sort((a, b) => a.ts - b.ts);
+  return l.length > 0 && l[l.length - 1].tutar < 0;
+}
+
 // Takvimde hangi günlerde sipariş / tahsilat var
 function gunIsaretleriHesapla(cariId, veri) {
   const { hareketler, odemeler } = cariOlaylari(cariId, veri);
   const m = {};
   const isle = (ts, k) => { const g = msgTarihStr(ts); (m[g] = m[g] || {})[k] = true; };
   hareketler.forEach((h) => isle(h.ts, 'siparis'));
-  odemeler.forEach((o) => isle(o.ts, 'tahsilat'));
-  veri.cariGecmis.filter((g) => g.cariId === cariId).forEach((g) => (g.odemelerDetay || []).forEach((o) => isle(o.ts, 'tahsilat')));
+  odemeler.filter((o) => o.tutar > 0).forEach((o) => isle(o.ts, 'tahsilat'));
+  veri.cariGecmis.filter((g) => g.cariId === cariId).forEach((g) => (g.odemelerDetay || []).filter((o) => o.tutar > 0).forEach((o) => isle(o.ts, 'tahsilat')));
   return m;
 }
 
@@ -103,13 +110,13 @@ function gunOdemeleriHesapla(cariId, dStr, veri, mevcutBakiye) {
   const son = msgGunSon(dStr);
   const { odemeler } = cariOlaylari(cariId, veri);
   const liste = odemeler
-    .filter((o) => o.ts >= bas && o.ts <= son)
+    .filter((o) => o.tutar > 0 && o.ts >= bas && o.ts <= son)
     .map((o) => ({ ts: o.ts, tutar: o.tutar, tur: o.tur, bakiye: bakiyeZamaninda(cariId, o.saatYok ? son : o.ts, veri, mevcutBakiye) }));
   // Ödemesi tamamlanıp kapanan (arşivlenen) cariler: bakiyeyi arşiv kaydının kendi hareket/ödemelerinden hesapla
   veri.cariGecmis.filter((g) => g.cariId === cariId).forEach((g) => {
     const hd = g.hareketlerDetay || [];
     const od = g.odemelerDetay || [];
-    od.filter((o) => o.ts >= bas && o.ts <= son).forEach((o) => {
+    od.filter((o) => o.tutar > 0 && o.ts >= bas && o.ts <= son).forEach((o) => {
       const bak = msgKur(
         hd.filter((x) => x.ts <= o.ts).reduce((s, x) => s + (Number(x.tutar) || 0), 0)
         - od.filter((x) => x.ts <= o.ts).reduce((s, x) => s + (Number(x.tutar) || 0), 0)
@@ -169,7 +176,7 @@ function gecmisOzetMetni(cari, dStr, veri, mevcutBakiye) {
     ...(iskonto > 0 ? [`🏷️ %${iskonto} İskonto: -${TL(Math.round(toplamHam * (iskonto / 100)))}`, ''] : []),
     `💰 Günün Toplamı: ${TL(toplam)}`,
     ...(avansDusulen > 0 ? [`➖ Avanstan Düşülen: ${TL(avansDusulen)}`] : []),
-    ...(gunO.length > 0 ? ['', ...gunO.map((o) => `💳 Ödeme: ${TL(o.tutar)} (${o.tur})`)] : []),
+    ...(gunO.length > 0 ? ['', ...gunO.map((o) => (o.tutar < 0 ? `💸 Size yapılan ödeme: ${TL(-o.tutar)}` : `💳 Ödeme: ${TL(o.tutar)} (${o.tur})`))] : []),
     '',
     `📊 ${bakiyeEtiketi}: ${bakiyeYazi(sonBakiye)}`,
     ...(sonBakiye < 0 ? ['(Bir sonraki siparişlerinizden düşülecektir)'] : []),
@@ -432,8 +439,8 @@ export default function Cariler({ data, onNavigate }) {
     const sh = getCariSonHareket(c.id);
     const cariGerekli = telVar && !!sh && sh.ts >= bas;
     const tahsilatGerekli = telVar && (
-      cariOdemeler.some((x) => x.cariId === c.id && x.ts >= bas)
-      || cariGecmis.some((g) => g.cariId === c.id && g.ts >= bas)
+      cariOdemeler.some((x) => x.cariId === c.id && x.tutar > 0 && x.ts >= bas)
+      || cariGecmis.some((g) => g.cariId === c.id && g.ts >= bas && !bizimOdemeyleKapandi(g))
       || !!bugunTahsilatYapildi[c.id]
     );
     const cariAtildi = c.ozetTarih === gun;
@@ -519,6 +526,7 @@ export default function Cariler({ data, onNavigate }) {
 
   // ---- Ödeme Al ----
   const [odemeModalOpen, setOdemeModalOpen] = useState(false);
+  const [odemeYapOpen, setOdemeYapOpen] = useState(false); // bakiye eksi (cari alacaklı) → Ödeme Yap
   const [odemeTutar, setOdemeTutar] = useState('');
   const [odemeTur, setOdemeTur] = useState('NAKİT');
   const [odemeShareOpen, setOdemeShareOpen] = useState(false);
@@ -962,7 +970,7 @@ export default function Cariler({ data, onNavigate }) {
         .map((h) => ({ ts: h.ts, tip: 'siparis', aciklama: 'Sipariş', urunler: h.urunler, tutar: h.toplam })),
       ...cariOdemeler
         .filter((o) => o.cariId === cariId && o.kaynak !== 'fatura' && o.ts >= baslangicTs && o.ts <= bitisTs)
-        .map((o) => ({ ts: o.ts, tip: 'odeme', aciklama: `Ödeme Alındı — ${o.tur}`, urunler: null, tutar: -o.tutar })),
+        .map((o) => ({ ts: o.ts, tip: 'odeme', aciklama: `${o.tutar < 0 ? 'Ödeme Yapıldı' : 'Ödeme Alındı'} — ${o.tur}`, urunler: null, tutar: -o.tutar })),
     ].sort((a, b) => a.ts - b.ts);
     setDokumData({ cari: selectedCari, rows, baslangicTs, bitisTs });
     setDokumModalOpen(false);
@@ -1020,7 +1028,7 @@ export default function Cariler({ data, onNavigate }) {
       ...(avansDusulen > 0 ? [`➖ Avanstan Düşülen: ${TL(avansDusulen)}`] : []),
       ]),
       ...(bugunkuOdemeler.length > 0
-        ? [...(sadeceOdemeGunu ? [] : ['']), ...bugunkuOdemeler.map((o) => `💳 Bugünkü Ödeme: ${TL(o.tutar)} (${o.tur})`)]
+        ? [...(sadeceOdemeGunu ? [] : ['']), ...bugunkuOdemeler.map((o) => (o.tutar < 0 ? `💸 Bugün size yapılan ödeme: ${TL(-o.tutar)}` : `💳 Bugünkü Ödeme: ${TL(o.tutar)} (${o.tur})`))]
         : []),
       '',
       ...(() => {
@@ -1070,7 +1078,12 @@ export default function Cariler({ data, onNavigate }) {
     ? cariHareketler.filter((h) => h.cariId === selectedCari.id).sort((a, b) => b.ts - a.ts)
     : [];
   const odemelerListe = selectedCari
-    ? cariOdemeler.filter((o) => o.cariId === selectedCari.id && o.kaynak !== 'fatura').sort((a, b) => b.ts - a.ts)
+    ? cariOdemeler.filter((o) => o.cariId === selectedCari.id && o.tutar > 0 && o.kaynak !== 'fatura').sort((a, b) => b.ts - a.ts)
+    : [];
+  // Bizim yaptığımız ödemeler (eksi): borç faturalarına dağıtılan parçalar tek satırda toplanır.
+  const yapilanOdemeler = selectedCari
+    ? [...cariOdemeler.filter((o) => o.cariId === selectedCari.id && o.tutar < 0)
+      .reduce((m, o) => { const k = `${o.ts}|${o.tur}`; const v = m.get(k); m.set(k, v ? { ...v, tutar: Math.round((v.tutar + o.tutar) * 100) / 100 } : { ...o }); return m; }, new Map()).values()]
     : [];
   const toplamTahsilat = odemelerListe.reduce((s, o) => s + o.tutar, 0);
   // Hareketler ve Ödeme Hareketleri artık tek, kronolojik bir listede birleşik.
@@ -1078,6 +1091,7 @@ export default function Cariler({ data, onNavigate }) {
     ? [
         ...hareketlerListe.map((h) => ({ tip: 'siparis', ts: h.ts, data: h })),
         ...odemelerListe.map((o) => ({ tip: 'odeme', ts: o.ts, data: o })),
+        ...yapilanOdemeler.map((o) => ({ tip: 'odeme', ts: o.ts, data: o })),
       ].sort((a, b) => b.ts - a.ts)
     : [];
   const iptalEdilenler = selectedCari
@@ -1327,9 +1341,9 @@ export default function Cariler({ data, onNavigate }) {
                         return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
                       }
                       const bugunStr = localDateStr(Date.now());
-                      if (mesajTarih) return null; const bugunOdeme = cariOdemeler.find((o) => o.cariId === selectedCari.id && localDateStr(o.ts) === bugunStr);
+                      if (mesajTarih) return null; const bugunOdeme = cariOdemeler.find((o) => o.cariId === selectedCari.id && o.tutar > 0 && localDateStr(o.ts) === bugunStr);
                       // Tam ödenen cari arşivlenince ödeme kaydı silinir — bugünkü arşiv kaydına da bak
-                      const bugunArsiv = cariGecmis.filter((g) => g.cariId === selectedCari.id && localDateStr(g.ts) === bugunStr).sort((a, b) => b.ts - a.ts)[0];
+                      const bugunArsiv = cariGecmis.filter((g) => g.cariId === selectedCari.id && localDateStr(g.ts) === bugunStr && !bizimOdemeyleKapandi(g)).sort((a, b) => b.ts - a.ts)[0];
                       const tahsilatVar = bugunOdeme || bugunArsiv || bugunTahsilatYapildi[selectedCari.id];
                       if (!tahsilatVar) return null;
                       const tahsilatGonderildi = selectedCari.tahsilatMesajTarih === bugunStr;
@@ -1340,7 +1354,7 @@ export default function Cariler({ data, onNavigate }) {
                               .filter((o) => {
                                 const d = new Date(o.ts);
                                 const bugun = new Date();
-                                return o.cariId === selectedCari.id &&
+                                return o.cariId === selectedCari.id && o.tutar > 0 &&
                                   d.getFullYear() === bugun.getFullYear() &&
                                   d.getMonth() === bugun.getMonth() &&
                                   d.getDate() === bugun.getDate();
@@ -1372,14 +1386,16 @@ export default function Cariler({ data, onNavigate }) {
                         </div>
                       );
                     })()}
-                    <button className="cr-pay-btn" onClick={openOdemeModal}><Wallet size={15} /> Ödeme Al</button>
+                    {bakiye < 0
+                      ? <button className="cr-pay-btn cr-pay-btn-yap" onClick={() => setOdemeYapOpen(true)}><Wallet size={15} /> Ödeme Yap</button>
+                      : <button className="cr-pay-btn" onClick={openOdemeModal}><Wallet size={15} /> Ödeme Al</button>}
                   </div>
                 </div>
                 <div className="cr-summary-grid">
                   <div><Phone size={13} /><span>{selectedCari.telefon || '—'}</span></div>
                   <div><MapPin size={13} /><span>{selectedCari.adres || '—'}</span></div>
                   <div><Clock size={13} /><span>Son Sipariş: {sonHareket ? fmtDateTime(sonHareket.ts) : '—'}</span></div>
-                  <div><Wallet size={13} /><span>Son Tahsilat: {sonOdeme ? fmtDateTime(sonOdeme.ts) : '—'}</span></div>
+                  <div><Wallet size={13} /><span>{sonOdeme?.tutar < 0 ? 'Son Ödememiz' : 'Son Tahsilat'}: {sonOdeme ? fmtDateTime(sonOdeme.ts) : '—'}</span></div>
                   {selectedCari.tip === 'bireysel' && (
                     <button type="button" className="cr-odeme-tarih-satir" onClick={() => setOdemeTarihiModal(true)}>
                       <CalendarDays size={13} />
@@ -1466,8 +1482,8 @@ export default function Cariler({ data, onNavigate }) {
                       ) : (
                         <div key={`o-${entry.data.id}`} className="cr-odeme-row">
                           <span className="cr-odeme-date">{fmtDateTime(entry.data.ts)}</span>
-                          <span className="cr-odeme-tur">Ödeme Alındı — {entry.data.tur}</span>
-                          <strong className="cr-odeme-tutar">-{TL(entry.data.tutar)}</strong>
+                          <span className="cr-odeme-tur">{entry.data.tutar < 0 ? 'Ödeme Yapıldı' : 'Ödeme Alındı'} — {entry.data.tur}</span>
+                          <strong className="cr-odeme-tutar">{entry.data.tutar < 0 ? `+${TL(-entry.data.tutar)}` : `-${TL(entry.data.tutar)}`}</strong>
                         </div>
                       )
                     )}
@@ -1490,7 +1506,7 @@ export default function Cariler({ data, onNavigate }) {
                         const acik = cariFaturalar.filter((f) => f.cariId === selectedCari.id && f.tutar - (f.tahsilatTutar || 0) > 0.005);
                         const acikToplam = acik.reduce((t, f) => t + Math.max(0, f.tutar - (f.tahsilatTutar || 0)), 0);
                         const borclar = cariFaturalar.filter((f) => f.cariId === selectedCari.id && f.tutar < 0);
-                        const borcToplam = borclar.reduce((t, f) => t + f.tutar, 0);
+                        const borcToplam = borclar.reduce((t, f) => t + f.tutar - (f.tahsilatTutar || 0), 0);
                         // Yemeksepeti: dönemler otomatik faturalandığı için yalnızca tek satır özet (para yatınca faturadan Tahsil Et)
                         if (otoFaturaAcik(pl)) {
                           return (
@@ -1527,14 +1543,14 @@ export default function Cariler({ data, onNavigate }) {
                         const kalan = futuraKalanTutar(f);
                         const gun = futuraBekleyenGun(f);
                         const kayitVar = Array.isArray(f.hareketlerSnapshot);
-                        const tahsilatVar = (f.tahsilatTutar || 0) > 0 || (f.odemeLog || []).length > 0;
+                        const tahsilatVar = (f.tahsilatTutar || 0) !== 0 || (f.odemeLog || []).length > 0;
                         return (
                           <div key={f.id} className="cr-futura-card">
                             <div className="cr-futura-donem">{futuraDonemStr(f) || f.tarih}</div>
                             {f.faturaNo && <div className="cr-futura-no">{f.faturaNo}</div>}
                             {f.tutar < 0 && (
                               <div className="cr-po-borc">
-                                {plAd}'a borç (yemek kartı komisyonu vb.): <b>{TL(-f.tutar)}</b>. Sonraki ödemeden düşülebilir ya da panelden ödenir.
+                                {plAd}'a borç (yemek kartı komisyonu vb.): <b>{TL((f.tahsilatTutar || 0) - f.tutar)}</b>{f.tahsilatTutar < 0 ? ` (${TL(-f.tahsilatTutar)} ödendi)` : ''}. Ödediysen yukarıdaki Ödeme Yap ile işle.
                               </div>
                             )}
                             {ysCari && f.donemBitis && kalan > 0 && (() => {
@@ -1560,8 +1576,8 @@ export default function Cariler({ data, onNavigate }) {
                             )}
                             {f.tutar < 0 ? (
                               <div className="cr-futura-butonlar">
-                                <button className="cr-tahsilat-btn cr-tahsilat-tam" onClick={() => setBorcKapatModal({ faturaId: f.id, tutar: -f.tutar, ad: plAd, hata: '', busy: false })}>
-                                  Borç ödendi / düşüldü
+                                <button className="cr-tahsilat-btn cr-tahsilat-tam" onClick={() => setBorcKapatModal({ faturaId: f.id, tutar: (f.tahsilatTutar || 0) - f.tutar, ad: plAd, hata: '', busy: false })}>
+                                  Hakedişten düşüldü
                                 </button>
                               </div>
                             ) : (
@@ -1714,6 +1730,18 @@ export default function Cariler({ data, onNavigate }) {
             </div>
           </div>
         </div>
+      )}
+
+      {/* ÖDEME YAP — cari alacaklıysa */}
+      {odemeYapOpen && selectedCari && (
+        <OdemeYapModal
+          key={selectedCari.id}
+          data={data}
+          cari={selectedCari}
+          onerilen={platformCariler[selectedCari.id] ? odenecekBorc(bakiye, cariHareketler.filter((h) => h.cariId === selectedCari.id)) : 0}
+          onKapat={() => setOdemeYapOpen(false)}
+          onBitti={showToast}
+        />
       )}
 
       {/* ÖDEME AL */}
@@ -1881,8 +1909,8 @@ export default function Cariler({ data, onNavigate }) {
                   </div>
                 ) : (
                   <div key={`o-${g.data.id}`} className="cr-fh-odeme">
-                    <span>{fmtDateTime(g.data.ts)} · Ödeme Alındı — {g.data.tur}</span>
-                    <strong>-{TL(g.data.tutar)}</strong>
+                    <span>{fmtDateTime(g.data.ts)} · {g.data.tutar < 0 ? 'Ödeme Yapıldı' : 'Ödeme Alındı'} — {g.data.tur}</span>
+                    <strong>{g.data.tutar < 0 ? `+${TL(-g.data.tutar)}` : `-${TL(g.data.tutar)}`}</strong>
                   </div>
                 ))}
               </div>
@@ -1956,11 +1984,11 @@ export default function Cariler({ data, onNavigate }) {
         <div className="cr-modal-overlay" onClick={() => !borcKapatModal.busy && setBorcKapatModal(null)}>
           <div className="cr-modal" onClick={(e) => e.stopPropagation()}>
             <div className="cr-modal-head">
-              <h3 className="cr-fh-baslik">Borç ödendi mi?</h3>
+              <h3 className="cr-fh-baslik">Hakedişten düşüldü mü?</h3>
               <button className="cr-modal-x" disabled={borcKapatModal.busy} onClick={() => setBorcKapatModal(null)}><X size={16} /></button>
             </div>
             <p className="cr-fh-metin">
-              {borcKapatModal.ad}'a <strong>{TL(borcKapatModal.tutar)}</strong> borç. Panelden ödediysen ya da bir sonraki ödemeden düşüldüyse kapat.
+              {borcKapatModal.ad}'a <strong>{TL(borcKapatModal.tutar)}</strong> borç. Bir sonraki ödemeden düşüldüyse kapat. Kendin ödediysen kapatma, Ödeme Yap ile işle.
             </p>
             {borcKapatModal.hata && <p className="cr-fh-hata">{borcKapatModal.hata}</p>}
             <div className="cr-modal-footer">

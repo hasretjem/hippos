@@ -138,6 +138,7 @@ function rowToAction(r) {
 }
 function rowToCari(r) {
   return {
+    platform: !!r.platform, // online platform carisi mi (ayarların kendisi usePlatformLogolari ile okunur)
     id: r.id,
     tip: r.tip,
     ad: r.ad,
@@ -2253,7 +2254,7 @@ export default function useHipposData(scope = 'full') {
     const fatura = cariFaturalar.find((f) => f.id === faturaId);
     if (!fatura) return { ok: false, mesaj: 'Fatura bulunamadı' };
     if (!Array.isArray(fatura.hareketlerSnapshot)) return { ok: false, mesaj: 'Bu faturanın hareket kaydı yok (eski fatura), geri alınamaz' };
-    if ((fatura.tahsilatTutar || 0) > 0 || (fatura.odemeLog || []).length > 0) return { ok: false, mesaj: 'Tahsilat alınmış fatura geri alınamaz' };
+    if ((fatura.tahsilatTutar || 0) !== 0 || (fatura.odemeLog || []).length > 0) return { ok: false, mesaj: 'Ödemesi işlenmiş fatura geri alınamaz' };
     const hareketler = fatura.hareketlerSnapshot;
     const odemeler = Array.isArray(fatura.odemelerSnapshot) ? fatura.odemelerSnapshot : [];
 
@@ -2341,6 +2342,29 @@ export default function useHipposData(scope = 'full') {
     const kalanHareket = cariHareketler.filter((h) => h.cariId === fatura.cariId);
     if (kalanFatura.length === 0 && kalanHareket.length === 0) {
       archiveCari(fatura.cariId, Math.max(0, fatura.tutar - (fatura.tahsilatTutar || 0)), eklenenOdeme);
+    }
+    return { ok: true };
+  }
+
+  // Ödeme Yap: alacaklı cariye bizim ödememiz. cari_odemeler'e EKSİ yazılır; veritabanı önce eski borç faturalarını kapatır,
+  // artanı açık hareketlerden düşer (cari_odeme_yap). Fazla ödenirse bakiye artıya geçer, cari bize borçlu olur.
+  // Tahsilat olmadığı için satış geçmişine TAHSİLAT_ yazılmaz. Aynı odemeId ile tekrar denemek ikinci kayıt açmaz.
+  async function cariOdemeYap({ odemeId, cariId, tutar, tur, yontemTuru, hesapAdi, kasaGrubu, kisa }) {
+    const cari = cariler.find((c) => c.id === cariId);
+    if (!cari || !(tutar > 0)) return { ok: false, mesaj: 'Tutar girin' };
+    const bakiye = getCariBakiye(cariId);
+    try {
+      await m2Cagri('musteriOdeme', { body: { odemeId, cariId, cariAd: cari.ad, tutar, borcTutar: Math.min(tutar, Math.max(0, -bakiye)), yontemTuru, hesapAdi, kasaGrubu } });
+    } catch (e) {
+      return { ok: false, mesaj: `Muhasebe2'ye yazılamadı, ödeme kaydedilmedi: ${e.message}` };
+    }
+    const { data: sonuc, error } = await supabase.rpc('cari_odeme_yap', { p_id: odemeId, p_cari: cariId, p_tutar: tutar, p_tur: `${tur} · ${kisa || hesapAdi}` });
+    if (error) return { ok: false, muhasebeYazildi: true, mesaj: `Cariye yazılamadı, tekrar deneyin: ${error.message}` };
+    setCariOdemeler((prev) => [...prev.filter((o) => o.cariId !== cariId), ...(sonuc.odemeler || []).map(rowToOdeme)]);
+    setCariFaturalar((prev) => [...prev.filter((f) => f.cariId !== cariId), ...(sonuc.faturalar || []).map(rowToFatura)]);
+    // Platform carisi arşivlenmez: açık haftanın siparişleri hafta bitince faturalanıp bu ödemeyle kapanır.
+    if (!cari.platform && Math.abs(bakiye + tutar) < 0.005) {
+      archiveCari(cariId, null, { id: odemeId, cariId, ts: Date.now(), tutar: -tutar, tur: `${tur} · ${kisa || hesapAdi}` });
     }
     return { ok: true };
   }
@@ -2921,6 +2945,7 @@ export default function useHipposData(scope = 'full') {
     deleteCariPersonel,
     addCariFatura,
     platformBorcKapat,
+    cariOdemeYap,
     faturaKontrolYaz,
     geriAlFatura,
     futuraTamOde,
