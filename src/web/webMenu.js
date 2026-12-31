@@ -489,7 +489,7 @@ export function urunTekrarlari(urunIdleri, byId) {
 // Bal Kaymak, Ton Balıklı, Soya Soslu Tavuklu, Tiftik Tavuklu; Web Menü ayarında yapla: true/false ile değiştirilebilir.
 const YAPLA_VARSAYILAN = new Set([8, 9, 10, 11]);
 // Web Menü'den fotoğraf yüklenmemişse sitenin /kart/ klasöründeki görsel (Gemini, 30 Aralık)
-const KART_VARSAYILAN = { 8: '/kart/bal-kaymak.webp?v=1', 9: '/kart/ton-balikli.webp?v=1', 10: '/kart/soya-soslu-tavuklu.webp?v=1', 11: '/kart/tiftik-tavuklu.webp?v=1' };
+const KART_VARSAYILAN = { 8: '/kart/bal-kaymak.webp?v=2', 9: '/kart/ton-balikli.webp?v=1', 10: '/kart/soya-soslu-tavuklu.webp?v=1', 11: '/kart/tiftik-tavuklu.webp?v=1' };
 export function olSandvicleri(ol, products, ayarlar = {}) {
   if (!ol?.sandvicler) return [];
   const byId = new Map(products.map((p) => [String(p.id), p]));
